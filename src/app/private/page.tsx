@@ -108,6 +108,24 @@ export default function PrivateInboxPage() {
   const { data: pendingList, loading: pendingLoading } = useCollection(testimonialsPendingQuery);
   const { data: feedbackList, loading: feedbackLoading } = useCollection(privateFeedbacksQuery);
 
+  // Resultados do Inbox nos últimos 30 dias (calculado no navegador a partir das críticas já carregadas).
+  const inboxStats = useMemo(() => {
+    const since = Date.now() - 30 * 86400000;
+    const list = (feedbackList || []).filter((f: any) => (f.createdAt?.toMillis?.() ?? 0) >= since);
+    const resolved = list.filter((f: any) => isResolved(f));
+    const times = resolved
+      .map((f: any) => (f.resolvedAt?.toMillis?.() ?? 0) - (f.createdAt?.toMillis?.() ?? 0))
+      .filter((ms: number) => ms > 0);
+    const avgMs = times.length ? times.reduce((a: number, b: number) => a + b, 0) / times.length : null;
+    const stale = (feedbackList || []).filter((f: any) => !isResolved(f) && Date.now() - (f.createdAt?.toMillis?.() ?? Date.now()) >= 24 * 3600000).length;
+    return { received: list.length, resolved: resolved.length, rate: list.length ? Math.round((resolved.length / list.length) * 100) : null, avgMs, stale };
+  }, [feedbackList]);
+  const fmtDuration = (ms: number | null) => {
+    if (ms == null) return '—';
+    const h = ms / 3600000;
+    return h < 1 ? `${Math.max(1, Math.round(ms / 60000))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} dias`;
+  };
+
   const openCount = useMemo(() => (feedbackList || []).filter((f: any) => !isResolved(f)).length, [feedbackList]);
   const resolvedCount = (feedbackList?.length || 0) - openCount;
   const visibleFeedbacks = useMemo(
@@ -329,6 +347,20 @@ export default function PrivateInboxPage() {
           </ul>
           {!isPaid && <p className="text-[11px] text-muted-foreground">Alertas no e-mail e no celular quando chega um feedback crítico estão nos planos <Link href="/pricing" className="underline text-primary font-bold">Premium e PRO</Link>.</p>}
         </Card>
+
+        <div data-tour="i-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { label: 'Críticas (30 dias)', value: String(inboxStats.received) },
+            { label: 'Resolvidas', value: inboxStats.rate == null ? '—' : `${inboxStats.resolved} · ${inboxStats.rate}%` },
+            { label: 'Tempo médio p/ resolver', value: fmtDuration(inboxStats.avgMs) },
+            { label: 'Abertas há +24 h', value: String(inboxStats.stale), warn: inboxStats.stale > 0 },
+          ].map((s) => (
+            <Card key={s.label} className="rounded-2xl border-none shadow-sm p-4 bg-background">
+              <p className={cn('text-xl md:text-2xl font-black tabular-nums', (s as any).warn && 'text-amber-600')}>{s.value}</p>
+              <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground mt-1">{s.label}</p>
+            </Card>
+          ))}
+        </div>
 
         {pushState !== 'hidden' && (
           <div className="flex items-center gap-2 px-4 py-3 bg-primary/5 border border-primary/10 rounded-2xl text-xs font-medium">

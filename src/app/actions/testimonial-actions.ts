@@ -1,8 +1,9 @@
 'use server';
 
-import { initializeFirebase } from '@/firebase';
+import { adminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
+import { isAccessLocked } from '@/lib/trial';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { collection, query, getDocs, addDoc, serverTimestamp, doc, updateDoc, increment, getDoc, limit, where } from 'firebase/firestore';
 import { sendFeedbackAlert } from '@/lib/feedback-alert';
 import { generateReply } from '@/ai/reply';
 import { reserveAiReplies, releaseAiReplies } from '@/lib/ai-quota';
@@ -29,17 +30,29 @@ export async function submitTestimonialAction(data: {
 }) {
   try {
     await checkRateLimit('submit_testimonial', 15, 'Limite de envios excedido. Tente novamente em instantes.');
-    const { firestore } = initializeFirebase();
+    const db = adminDb();
+
+    // Validação no servidor: o formulário é público e este é o único caminho de escrita (as regras do Firestore bloqueiam o resto).
+    const idOk = (v: unknown) => typeof v === 'string' && !!v && v.length <= 128 && !v.includes('/');
+    const urlOk = (v: unknown) => v == null || v === '' || (typeof v === 'string' && v.length <= 600 && /^https:\/\//i.test(v));
+    if (!idOk(data.targetUserId)) throw new Error('Empresa não localizada.');
+    if (data.destination !== 'public' && data.destination !== 'private') throw new Error('Envio inválido.');
+    if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) throw new Error('Nota inválida.');
+    if (typeof data.text !== 'string' || data.text.length > 3000) throw new Error('Texto muito longo.');
+    if (typeof data.userName !== 'string' || data.userName.length > 100) throw new Error('Nome inválido.');
+    if (typeof data.userEmail !== 'string' || data.userEmail.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.userEmail.trim())) throw new Error('E-mail inválido.');
+    if (!urlOk(data.videoUrl) || !urlOk(data.photoUrl)) throw new Error('Mídia inválida.');
     
     if (data.destination === 'public' && data.publishConsent !== true) {
       throw new Error('É necessário autorizar a publicação do depoimento para enviar.');
     }
 
-    const userRef = doc(firestore, 'users', data.targetUserId);
-    const userSnap = await getDoc(userRef);
-    if (!userSnap.exists()) throw new Error("Empresa não localizada.");
+    const userRef = db.doc(`users/${data.targetUserId}`);
+    const userSnap = await userRef.get();
+    if (!userSnap.exists) throw new Error("Empresa não localizada.");
     
-    const userData = userSnap.data();
+    const userData = userSnap.data()!;
+    if (isAccessLocked(userData)) throw new Error('Esta página está temporariamente fora do ar.');
     const status = userData.membershipStatus || 'base';
     const isPremium = status === 'gold' || status === 'enterprise' || status === 'trial';
 
@@ -84,18 +97,16 @@ export async function submitTestimonialAction(data: {
       status: initialStatus,
       aiReply: isLowRating ? null : aiReply,
       aiReplyDraft: isLowRating ? aiReply : null,
-      createdAt: serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
       // Registro da autorização dada pelo cliente final (data e versão do texto exibido no formulário).
       consent: data.destination === 'public'
-        ? { publish: true, media: data.mediaConsent === true, textVersion: CONSENT_TEXT_VERSION, at: serverTimestamp() }
+        ? { publish: true, media: data.mediaConsent === true, textVersion: CONSENT_TEXT_VERSION, at: FieldValue.serverTimestamp() }
         : null,
     };
 
     const collectionName = isShield ? 'private_feedbacks' : 'testimonials';
-    const feedbacksRef = collection(firestore, 'users', data.targetUserId, collectionName);
-
-    await updateDoc(userRef, { testimonialsCount: increment(1) });
-    const created = await addDoc(feedbacksRef, testimonialData);
+    await userRef.update({ testimonialsCount: FieldValue.increment(1) });
+    const created = await db.collection(`users/${data.targetUserId}/${collectionName}`).add(testimonialData);
 
     // Ativação: 1ª avaliação recebida pela empresa (alimenta o funil em /admin/growth)
     if (!(userData.testimonialsCount > 0)) {
