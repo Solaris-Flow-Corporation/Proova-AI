@@ -94,7 +94,7 @@ export default function AdvancedAdminPage() {
     }
   };
 
-  if (authLoading || userDataLoading) {
+  if (authLoading || (user && !userData)) {
     return <PageSkeleton />;
   }
 

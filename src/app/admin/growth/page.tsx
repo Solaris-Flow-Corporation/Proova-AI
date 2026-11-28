@@ -183,7 +183,8 @@ export default function AdminGrowthPage() {
     catch { toast({ variant: 'destructive', title: 'Não foi possível copiar', description: text }); }
   };
 
-  if (authLoading || (user && userDataLoading)) return <PageSkeleton />;
+  // Só decide "404" com o perfil carregado: um instante sem dados não pode virar página inexistente.
+  if (authLoading || (user && !userData)) return <PageSkeleton />;
   if (!user || !isAdmin) notFound();
 
   const maxDaily = Math.max(1, ...stats.daily.map((d) => d.n));
