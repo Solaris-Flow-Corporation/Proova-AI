@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { codeMatches, MAX_ATTEMPTS } from '@/lib/billing/claim';
@@ -52,6 +53,9 @@ export async function POST(req: Request) {
     const orders = open.docs.map((d) => String(d.data().orderId || d.id));
     return { status: 200, body: { ok: true, plan }, orders };
   });
+
+  // Boas-vindas (uma vez): a compra foi resgatada e o plano ativou.
+  if (result.status === 200) await sendWelcomeEmailOnce(db.doc(`users/${uid}`), (result.body as any).plan);
 
   // Atualiza o histórico de pagamentos (admin): "Aguardando resgate" passa a "Resgatado".
   if (result.status === 200 && result.orders) {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
 import { safeEqual } from '@/lib/safe-equal';
@@ -110,6 +111,7 @@ export async function POST(request: Request) {
         else update.planRenewsAt = FieldValue.delete();
         await userRef.update(update);
         outcome = 'activated';
+        await sendWelcomeEmailOnce(userRef, decision.plan);
         reason = decision.plan;
       } else if (decision.action === 'deactivate') {
         await userRef.update({ membershipStatus: 'expired', planUpdatedAt: FieldValue.serverTimestamp(), planRenewsAt: FieldValue.delete() });
