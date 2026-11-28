@@ -51,7 +51,7 @@ export default function AdminSupportPage() {
     );
   }, [ticketsList, searchTerm]);
 
-  if (authLoading || userDataLoading) {
+  if (authLoading || (user && !userData)) {
     return <PageSkeleton />;
   }
 
