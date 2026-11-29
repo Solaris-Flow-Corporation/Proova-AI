@@ -25,10 +25,15 @@ import {
   CircleHelp,
   Bot,
   Phone,
+  Search,
+  Download,
+  Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUser, useFirestore, useDoc, useAuth, useCollection } from '@/firebase';
 import { doc, collection, query, orderBy, deleteDoc, updateDoc, getDocs, limit, arrayUnion, where, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -62,6 +67,34 @@ function contactOf(f: any): { phone: string | null; email: string | null; raw: s
   const phone = raw && !raw.includes('@') ? raw.replace(/\D/g, '') || null : null;
   const email = raw && raw.includes('@') ? raw : f?.userEmail || null;
   return { phone, email, raw };
+}
+
+/** Responsável e nota interna da crítica (só a equipe vê; o cliente nunca). Salva ao sair do campo. */
+function TeamPanel({ f, db, uid, people }: { f: any; db: any; uid: string; people: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [assignee, setAssignee] = useState<string>(f.assignee || '');
+  const [note, setNote] = useState<string>(f.internalNote || '');
+  const save = (data: Record<string, any>) =>
+    updateDoc(doc(db, 'users', uid, 'private_feedbacks', f.id), data).catch(() => toast({ variant: 'destructive', title: 'Não foi possível salvar' }));
+  return (
+    <div className="rounded-2xl border border-dashed border-primary/20 bg-primary/5 p-3 space-y-2">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary">
+        <Users className="w-3.5 h-3.5" /> Equipe{assignee ? ` · ${assignee}` : ''}{note && !open ? ' · com nota' : ''}
+        <span className="ml-auto text-muted-foreground">{open ? 'fechar' : 'abrir'}</span>
+      </button>
+      {open && (
+        <div className="space-y-2">
+          <Input list={`team-${f.id}`} value={assignee} maxLength={40} placeholder="Responsável (ex.: Ana, recepção)"
+            onChange={(e) => setAssignee(e.target.value)} onBlur={() => assignee.trim() !== (f.assignee || '') && save({ assignee: assignee.trim() || null })}
+            className="h-10 rounded-xl bg-background text-xs font-bold" />
+          <datalist id={`team-${f.id}`}>{people.map((p) => <option key={p} value={p} />)}</datalist>
+          <Textarea value={note} maxLength={600} rows={2} placeholder="Nota interna (o cliente não vê)"
+            onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (f.internalNote || '') && save({ internalNote: note.trim() || null, internalNoteAt: serverTimestamp() })}
+            className="rounded-xl bg-background text-xs font-medium" />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function PrivateInboxPage() {
@@ -130,6 +163,10 @@ export default function PrivateInboxPage() {
   const openCount = useMemo(() => (feedbackList || []).filter((f: any) => !isResolved(f)).length, [feedbackList]);
   const resolvedCount = (feedbackList?.length || 0) - openCount;
   const [sort, setSort] = useState<'urgent' | 'recent'>('urgent');
+  const [q, setQ] = useState('');
+  const [ratingF, setRatingF] = useState<'all' | '1' | '2' | '3'>('all');
+  const [assigneeF, setAssigneeF] = useState('all');
+  const people = useMemo(() => Array.from(new Set((feedbackList || []).map((f: any) => String(f.assignee || '').trim()).filter(Boolean))).sort() as string[], [feedbackList]);
   // Urgência: nota baixa, cliente que deixou contato e tempo parado. Em aberto vem antes de resolvido.
   const urgencyOf = (f: any) => {
     const hours = (Date.now() - (f.createdAt?.toMillis?.() ?? Date.now())) / 3600000;
@@ -137,10 +174,28 @@ export default function PrivateInboxPage() {
     return (4 - (Number(f.rating) || 3)) * 2 + (c.phone || (c.raw && c.raw.includes('@')) ? 2 : 0) + Math.min(hours / 24, 6);
   };
   const visibleFeedbacks = useMemo(() => {
-    const list = (feedbackList || []).filter((f: any) => (filter === 'all' ? true : filter === 'resolved' ? isResolved(f) : !isResolved(f)));
+    const needle = q.trim().toLowerCase();
+    const list = (feedbackList || []).filter((f: any) => (filter === 'all' ? true : filter === 'resolved' ? isResolved(f) : !isResolved(f)))
+      .filter((f: any) => ratingF === 'all' || String(f.rating) === ratingF)
+      .filter((f: any) => assigneeF === 'all' || (assigneeF === '_none' ? !f.assignee : f.assignee === assigneeF))
+      .filter((f: any) => !needle || [f.userName, f.text, f.contactInfo, f.userEmail, f.assignee, f.internalNote, ...categoriesOf(f).map(categoryLabel)].some((v) => String(v || '').toLowerCase().includes(needle)));
     if (sort === 'recent') return list;
     return [...list].sort((a: any, b: any) => (Number(isResolved(a)) - Number(isResolved(b))) || (isResolved(a) ? 0 : urgencyOf(b) - urgencyOf(a)));
-  }, [feedbackList, filter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [feedbackList, filter, sort, q, ratingF, assigneeF]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Exporta o que está na tela (já com busca e filtros) em CSV para o Excel (separador ;).
+  const exportCsv = () => {
+    const esc = (v: any) => { let t = String(v ?? '').replace(/\r?\n/g, ' '); if (/^[=+\-@]/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
+    const fmt = (ts: any) => (ts?.toDate ? ts.toDate().toLocaleString('pt-BR') : '');
+    const head = ['Data', 'Nome', 'Nota', 'Motivos', 'Crítica', 'Contato', 'Status', 'Responsável', 'Nota interna', 'Resolvida em'];
+    const rows = visibleFeedbacks.map((f: any) => [fmt(f.createdAt), f.userName, f.rating, categoriesOf(f).map(categoryLabel).join(' / '), f.text, contactOf(f).raw || f.userEmail || '', isResolved(f) ? 'Resolvida' : 'Aberta', f.assignee, f.internalNote, fmt(f.resolvedAt)]);
+    const csv = '\ufeff' + [head, ...rows].map((r) => r.map(esc).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `inbox-proova-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
 
   // Motivos mais citados (30 dias).
   const topReasons = useMemo(() => {
@@ -429,6 +484,23 @@ export default function PrivateInboxPage() {
               </button>
             </div>
 
+            <div className="flex flex-wrap gap-2">
+              <div className="relative flex-1 min-w-[180px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, texto, contato…" className="h-10 rounded-xl pl-9 bg-background text-xs font-bold" />
+              </div>
+              <select value={ratingF} onChange={(e) => setRatingF(e.target.value as any)} className="h-10 rounded-xl border bg-background px-3 text-xs font-bold" aria-label="Filtrar por nota">
+                <option value="all">Todas as notas</option><option value="1">1 estrela</option><option value="2">2 estrelas</option><option value="3">3 estrelas</option>
+              </select>
+              {people.length > 0 && (
+                <select value={assigneeF} onChange={(e) => setAssigneeF(e.target.value)} className="h-10 rounded-xl border bg-background px-3 text-xs font-bold" aria-label="Filtrar por responsável">
+                  <option value="all">Todos os responsáveis</option><option value="_none">Sem responsável</option>
+                  {people.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              )}
+              <Button type="button" variant="outline" onClick={exportCsv} disabled={visibleFeedbacks.length === 0} className="h-10 rounded-xl gap-2 text-[10px] font-black uppercase tracking-widest"><Download className="w-3.5 h-3.5" /> CSV</Button>
+            </div>
+
             {feedbackLoading ? (
               <div className="flex justify-center py-16"><Loader2 className="animate-spin h-9 w-9 text-primary/30" /></div>
             ) : visibleFeedbacks.length === 0 ? (
@@ -455,6 +527,7 @@ export default function PrivateInboxPage() {
                           <p className="font-bold text-sm truncate">{f.userName}</p>
                           <p className="text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3 shrink-0" />{timeAgo(date)}{date ? ` · ${date.toLocaleDateString('pt-BR')}` : ''}</p>
                         </div>
+                    {user && <TeamPanel f={f} db={db} uid={user.uid} people={people} />}
                     {categoriesOf(f).length > 0 && (
                       <div className="flex flex-wrap gap-1.5">{categoriesOf(f).map((c) => <span key={c} className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-muted-foreground">{categoryLabel(c)}</span>)}</div>
                     )}
