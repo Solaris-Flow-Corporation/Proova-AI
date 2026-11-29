@@ -5,6 +5,9 @@ import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import CollectionClient from './CollectionClient';
 import { SITE_URL } from '@/lib/site';
 
+// O envio do formulário (server action) roda com este limite; evita cortar IA + avisos.
+export const maxDuration = 60;
+
 /**
  * Server Component para gerar metadados dinâmicos (Open Graph) para WhatsApp/Redes Sociais.
  */
