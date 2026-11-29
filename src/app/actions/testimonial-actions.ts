@@ -7,6 +7,8 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { sendFeedbackAlert } from '@/lib/feedback-alert';
 import { generateReply } from '@/ai/reply';
 import { classifyCritic } from '@/ai/classify';
+import { keywordCategories } from '@/lib/critic-categories';
+import { after } from 'next/server';
 import { reserveAiReplies, releaseAiReplies } from '@/lib/ai-quota';
 import { notifyOwnerNewFeedback } from '@/lib/inbox-alert';
 
@@ -55,6 +57,11 @@ export async function submitTestimonialAction(data: {
     const userData = userSnap.data()!;
     if (isAccessLocked(userData)) throw new Error('Esta página está temporariamente fora do ar.');
     const status = userData.membershipStatus || 'base';
+    // Motivos da crítica: começa já, em paralelo com a resposta da IA (com limite de tempo e palavras-chave como reserva).
+    const shieldEarly = data.destination === 'private' || data.rating <= 3;
+    const categoriesPromise: Promise<string[] | null> = shieldEarly && data.text?.trim()
+      ? Promise.race([classifyCritic(data.text, data.rating), new Promise<string[]>((r) => setTimeout(() => r(keywordCategories(data.text)), 7000))])
+      : Promise.resolve(null);
     const isPremium = status === 'gold' || status === 'enterprise' || status === 'trial';
 
     // Piloto Automático: gera resposta por IA. Se a IA falhar, o depoimento é salvo sem resposta.
@@ -89,7 +96,7 @@ export async function submitTestimonialAction(data: {
     // Nota baixa: a resposta da IA vira rascunho (não aparece na página pública até o dono aprovar).
     const isLowRating = data.rating <= 3;
     // Motivos da crítica (IA, com palavras-chave como reserva): alimentam os resumos do Inbox.
-    const categories = isShield && data.text?.trim() ? await classifyCritic(data.text, data.rating) : null;
+    const categories = await categoriesPromise;
     const testimonialData = {
       userName: data.userName?.trim() || 'Cliente',
       userEmail: data.userEmail.trim().toLowerCase(),
@@ -133,7 +140,9 @@ export async function submitTestimonialAction(data: {
       } catch { /* métrica nunca bloqueia o envio */ }
     }
 
-    // Aviso no Inbox (contador + push nos planos pagos) e e-mail (Premium)
+    // Aviso no Inbox (contador + push nos planos pagos) e e-mail (Premium).
+    // Roda DEPOIS da resposta ao cliente (after): a avaliação é gravada e o cliente segue, e o aviso não depende do tempo da IA.
+    after(async () => {
     if (isShield) await notifyOwnerNewFeedback(data.targetUserId, { clientName: testimonialData.userName, rating: data.rating, push: isPremium });
     if (isPremium) {
       if (isShield) {
@@ -148,7 +157,8 @@ export async function submitTestimonialAction(data: {
         });
       }
     }
-    
+    });
+
     return { success: true, id: created.id, collection: collectionName };
   } catch (error: any) {
     return { success: false, error: error.message };

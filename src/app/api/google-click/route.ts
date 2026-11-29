@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 /**
  * Registra que um cliente foi encaminhado ao Google (botão "Avaliar também no Google").
@@ -8,6 +9,7 @@ import { adminDb } from '@/lib/firebase-admin';
  * por isso só incrementa e só se a empresa existir e tiver link do Google configurado.
  */
 export async function POST(req: Request) {
+  try { await checkRateLimit('google_click', 20); } catch { return NextResponse.json({ error: 'rate_limited' }, { status: 429 }); }
   let targetUserId = '';
   try {
     const body = await req.json();
