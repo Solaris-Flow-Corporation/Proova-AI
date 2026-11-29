@@ -6,6 +6,7 @@ import { safeEqual } from '@/lib/reviews/sync';
 import { SITE_URL } from '@/lib/site';
 import { runRenewalNotices } from '@/lib/plan-renewal';
 import { runStaleCriticReminders } from '@/lib/inbox-reminders';
+import { runInboxRetention } from '@/lib/inbox-retention';
 import { runPayNudges } from '@/lib/pay-nudge';
 
 export const maxDuration = 60;
@@ -38,6 +39,8 @@ export async function GET(req: Request) {
   try { payNudges = await runPayNudges(t0 + 40_000); } catch (e) { console.error('[cron pay-nudge]', (e as Error).message); }
   let staleCritics: any = null;
   try { staleCritics = await runStaleCriticReminders(t0 + 45_000); } catch (e) { console.error('[cron stale]', (e as Error).message); }
+  let retention: any = null;
+  try { retention = await runInboxRetention(t0 + 52_000); } catch (e) { console.error('[cron retention]', (e as Error).message); }
   // Encerra testes vencidos (rede de segurança: o painel também encerra ao abrir).
   let trialsExpired = 0;
   try {
@@ -48,7 +51,7 @@ export async function GET(req: Request) {
     trialsExpired = over.length;
   } catch (e) { console.error('[cron trial]', (e as Error).message); }
   const dow = new Date().getUTCDay(); // 0 = domingo, 6 = sábado
-  if (dow === 0 || dow === 6) return NextResponse.json({ ok: true, renewals, reminders: 'weekend_skip', trialsExpired, staleCritics, payNudges });
+  if (dow === 0 || dow === 6) return NextResponse.json({ ok: true, renewals, reminders: 'weekend_skip', trialsExpired, staleCritics, retention, payNudges });
   const msg = MSGS[new Date().getUTCDate() % MSGS.length];
   const snap = await adminDb().collection('users').where('membershipStatus', 'in', PAID).get();
   const targets = snap.docs.filter((d) => d.data().reminderPush !== false && !!d.data().companySlug);
@@ -78,5 +81,5 @@ export async function GET(req: Request) {
       }
     }));
   }
-  return NextResponse.json({ ok: true, sent, noTokens, failed, renewals, staleCritics, payNudges });
+  return NextResponse.json({ ok: true, sent, noTokens, failed, renewals, staleCritics, retention, payNudges });
 }
