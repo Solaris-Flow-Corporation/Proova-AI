@@ -6,6 +6,7 @@ import { isAccessLocked } from '@/lib/trial';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { sendFeedbackAlert } from '@/lib/feedback-alert';
 import { generateReply } from '@/ai/reply';
+import { classifyCritic } from '@/ai/classify';
 import { reserveAiReplies, releaseAiReplies } from '@/lib/ai-quota';
 import { notifyOwnerNewFeedback } from '@/lib/inbox-alert';
 
@@ -87,6 +88,8 @@ export async function submitTestimonialAction(data: {
 
     // Nota baixa: a resposta da IA vira rascunho (não aparece na página pública até o dono aprovar).
     const isLowRating = data.rating <= 3;
+    // Motivos da crítica (IA, com palavras-chave como reserva): alimentam os resumos do Inbox.
+    const categories = isShield && data.text?.trim() ? await classifyCritic(data.text, data.rating) : null;
     const testimonialData = {
       userName: data.userName?.trim() || 'Cliente',
       userEmail: data.userEmail.trim().toLowerCase(),
@@ -97,6 +100,7 @@ export async function submitTestimonialAction(data: {
       status: initialStatus,
       aiReply: isLowRating ? null : aiReply,
       aiReplyDraft: isLowRating ? aiReply : null,
+      categories,
       createdAt: FieldValue.serverTimestamp(),
       // Registro da autorização dada pelo cliente final (data e versão do texto exibido no formulário).
       consent: data.destination === 'public'

@@ -1,5 +1,6 @@
 'use server';
 
+import { categoriesOf, categoryLabel } from '@/lib/critic-categories';
 import { SITE_URL } from '@/lib/site';
 import { mailFrom } from '@/lib/mail';
 import { Resend } from 'resend';
@@ -73,6 +74,14 @@ export async function sendWeeklyPerformanceReport(userId: string) {
     const ratedWeek = [...currentDocs, ...privateDocs];
     const sumRating = ratedWeek.reduce((acc, t: any) => acc + (t.rating || 0), 0);
     const avgRatingWeek = ratedWeek.length > 0 ? (sumRating / ratedWeek.length).toFixed(1) : "0.0";
+
+    // Motivos mais citados nas críticas da semana
+    const reasonCount: Record<string, number> = {};
+    privateDocs.forEach((d: any) => categoriesOf(d).forEach((c) => { reasonCount[c] = (reasonCount[c] || 0) + 1; }));
+    const topReasons = Object.entries(reasonCount).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const reasonsHtml = topReasons.length
+      ? `<div style="margin: 16px 0; padding: 16px; background: #fff7ed; border-radius: 12px;"><p style="margin: 0 0 8px; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #c2410c; text-transform: uppercase;">Principais motivos das críticas</p>${topReasons.map(([id, n]) => `<p style="margin: 4px 0; font-size: 14px; color: #0f172a;">• ${categoryLabel(id)}: <b>${n}</b></p>`).join('')}</div>`
+      : '';
 
     // Melhor Depoimento
     let topT: any = null;
@@ -164,6 +173,7 @@ export async function sendWeeklyPerformanceReport(userId: string) {
                   </tr>
 
                   <!-- HIGHLIGHT -->
+                  ${reasonsHtml}
                   ${topT ? `
                   <tr>
                     <td style="padding: 24px 48px;">
