@@ -10,7 +10,7 @@ import { reserveAiReplies, releaseAiReplies } from '@/lib/ai-quota';
 import { notifyOwnerNewFeedback } from '@/lib/inbox-alert';
 
 /** Versão do texto de autorização exibido no formulário de coleta (mude ao alterar o texto). */
-const CONSENT_TEXT_VERSION = '2026-11-v1';
+const CONSENT_TEXT_VERSION = '2026-11-v2';
 
 /**
  * Salva um depoimento com resposta automática via IA.

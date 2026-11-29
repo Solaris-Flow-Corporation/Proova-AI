@@ -150,14 +150,16 @@ export default function CollectionClient({ slug }: { slug: string }) {
     if (googleMapsUrl) window.open(googleMapsUrl, '_blank', 'noopener');
   };
 
-  const handleSendContact = async () => {
-    if (!created || !targetUserId || !followContact.trim() || followState !== 'idle') return;
+  const [otherContact, setOtherContact] = useState(false);
+  const handleSendContact = async (override?: string) => {
+    const contact = (override ?? followContact).trim();
+    if (!created || !targetUserId || !contact || followState !== 'idle') return;
     setFollowState('sending');
     try {
       const res = await fetch('/api/feedback-contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetUserId, testimonialId: created.id, collection: created.collection, contact: followContact.trim() }),
+        body: JSON.stringify({ targetUserId, testimonialId: created.id, collection: created.collection, contact }),
       });
       if (res.ok) { setFollowState('sent'); return; }
       const data = await res.json().catch(() => ({}));
@@ -265,6 +267,13 @@ export default function CollectionClient({ slug }: { slug: string }) {
                 {created && (followState === 'sent' ? (
                   <p className="text-center text-xs font-bold text-green-600">Contato enviado. A clínica vai retornar assim que possível.</p>
                 ) : (
+                  <div className="space-y-3">
+                    {userEmail.trim() && (
+                      <Button onClick={() => handleSendContact(userEmail)} disabled={followState === 'sending'} variant="outline" className="w-full h-14 rounded-2xl gap-2 text-sm font-bold border-primary/30">
+                        {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : <><CheckCircle2 className="w-4 h-4" /> Quero retorno da clínica</>}
+                      </Button>
+                    )}
+                    {(!userEmail.trim() || otherContact) ? (
                   <div className="space-y-2">
                     <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">
                       {contactWhatsapp ? 'Ou prefere que a clínica entre em contato? (opcional)' : 'Quer que a clínica entre em contato? (opcional)'}
@@ -277,11 +286,15 @@ export default function CollectionClient({ slug }: { slug: string }) {
                         onKeyDown={(e) => e.key === 'Enter' && handleSendContact()}
                         className="h-12 rounded-xl bg-muted/20 border-transparent font-bold"
                       />
-                      <Button onClick={handleSendContact} disabled={!followContact.trim() || followState === 'sending'} className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] shrink-0">
+                      <Button onClick={() => handleSendContact()} disabled={!followContact.trim() || followState === 'sending'} className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] shrink-0">
                         {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : 'Enviar'}
                       </Button>
                     </div>
-                    <p className="text-[10px] text-muted-foreground font-medium ml-1 leading-snug">Usado apenas para a clínica retornar sobre este atendimento.</p>
+                  </div>
+                    ) : (
+                      <button type="button" onClick={() => setOtherContact(true)} className="mx-auto block text-[11px] font-bold text-muted-foreground underline underline-offset-4">Prefiro informar outro contato (WhatsApp)</button>
+                    )}
+                    <p className="text-[10px] text-muted-foreground font-medium text-center leading-snug">Usamos seu contato só para a clínica retornar sobre este atendimento.</p>
                   </div>
                 ))}
               </div>
@@ -458,7 +471,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
                 <label className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 cursor-pointer">
                   <input type="checkbox" checked={publishConsent} onChange={(e) => setPublishConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" />
                   <span className="text-[11px] font-medium leading-snug">
-                    Autorizo {companyNameDisplay} a publicar meu depoimento e meu nome em seu site, redes sociais e materiais de divulgação. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
+                    Autorizo {companyNameDisplay} a publicar meu depoimento e meu nome em seu site, redes sociais e materiais de divulgação. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Meu nome e e-mail ficam só com a clínica, para retorno. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
                   </span>
                 </label>
 

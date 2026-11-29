@@ -173,7 +173,7 @@ export default function PrivacyPage() {
                 <h2 className="text-xl font-black uppercase tracking-tight">Segurança e Retenção</h2>
              </div>
              <p className="text-sm md:text-base text-muted-foreground leading-relaxed font-medium">
-                Seus dados são armazenados em infraestrutura de nuvem com criptografia de ponta. Mantemos as informações apenas pelo período necessário para cumprir com as finalidades descritas nesta política ou conforme exigido por lei. Depoimentos excluídos pelo usuário são removidos permanentemente de nossos servidores ativos em até 30 dias. Você pode solicitar acesso, correção, portabilidade ou exclusão dos seus dados a qualquer momento pelo e-mail <strong>contato@useproovaai.com.br</strong>.
+                Seus dados são armazenados em infraestrutura de nuvem com criptografia de ponta. Mantemos as informações apenas pelo período necessário para cumprir com as finalidades descritas nesta política ou conforme exigido por lei. Feedbacks privados enviados por clientes são apagados em 24 meses; nome e contato do cliente são removidos 90 dias depois de o feedback ser marcado como resolvido. Depoimentos excluídos pelo usuário são removidos permanentemente de nossos servidores ativos em até 30 dias. Você pode solicitar acesso, correção, portabilidade ou exclusão dos seus dados a qualquer momento pelo e-mail <strong>contato@useproovaai.com.br</strong>.
              </p>
           </section>
 
