@@ -1,5 +1,6 @@
 'use client';
 
+import { categoriesOf, categoryLabel } from '@/lib/critic-categories';
 import { markFirstApproved } from '@/lib/activation';
 import { AppSideMenu } from '@/components/app-menu';
 import { useMemo, useEffect, useState, useRef } from 'react';
@@ -128,10 +129,27 @@ export default function PrivateInboxPage() {
 
   const openCount = useMemo(() => (feedbackList || []).filter((f: any) => !isResolved(f)).length, [feedbackList]);
   const resolvedCount = (feedbackList?.length || 0) - openCount;
-  const visibleFeedbacks = useMemo(
-    () => (feedbackList || []).filter((f: any) => (filter === 'all' ? true : filter === 'resolved' ? isResolved(f) : !isResolved(f))),
-    [feedbackList, filter],
-  );
+  const [sort, setSort] = useState<'urgent' | 'recent'>('urgent');
+  // Urgência: nota baixa, cliente que deixou contato e tempo parado. Em aberto vem antes de resolvido.
+  const urgencyOf = (f: any) => {
+    const hours = (Date.now() - (f.createdAt?.toMillis?.() ?? Date.now())) / 3600000;
+    const c = contactOf(f);
+    return (4 - (Number(f.rating) || 3)) * 2 + (c.phone || (c.raw && c.raw.includes('@')) ? 2 : 0) + Math.min(hours / 24, 6);
+  };
+  const visibleFeedbacks = useMemo(() => {
+    const list = (feedbackList || []).filter((f: any) => (filter === 'all' ? true : filter === 'resolved' ? isResolved(f) : !isResolved(f)));
+    if (sort === 'recent') return list;
+    return [...list].sort((a: any, b: any) => (Number(isResolved(a)) - Number(isResolved(b))) || (isResolved(a) ? 0 : urgencyOf(b) - urgencyOf(a)));
+  }, [feedbackList, filter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Motivos mais citados (30 dias).
+  const topReasons = useMemo(() => {
+    const since = Date.now() - 30 * 86400000;
+    const count: Record<string, number> = {};
+    (feedbackList || []).filter((f: any) => (f.createdAt?.toMillis?.() ?? 0) >= since).forEach((f: any) => categoriesOf(f).forEach((c) => { count[c] = (count[c] || 0) + 1; }));
+    const rows = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    return { rows, max: Math.max(1, ...rows.map((r) => r[1])) };
+  }, [feedbackList]);
 
   // O selo do menu lê `inboxNewCount` do perfil (sem leituras extras): aqui ele se corrige sozinho.
   useEffect(() => {
@@ -362,6 +380,18 @@ export default function PrivateInboxPage() {
           ))}
         </div>
 
+        {topReasons.rows.length > 0 && (
+          <Card data-tour="i-reasons" className="rounded-2xl border-none shadow-sm p-4 md:p-5 bg-background space-y-3">
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Motivos mais citados · 30 dias</p>
+            {topReasons.rows.map(([id, n]) => (
+              <div key={id} className="space-y-1">
+                <div className="flex justify-between text-xs font-bold"><span>{categoryLabel(id)}</span><span className="tabular-nums text-muted-foreground">{n}</span></div>
+                <div className="h-2 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-primary" style={{ width: `${(n / topReasons.max) * 100}%` }} /></div>
+              </div>
+            ))}
+          </Card>
+        )}
+
         {pushState !== 'hidden' && (
           <div className="flex items-center gap-2 px-4 py-3 bg-primary/5 border border-primary/10 rounded-2xl text-xs font-medium">
             <BellRing className="w-4 h-4 text-primary shrink-0" />
@@ -394,6 +424,9 @@ export default function PrivateInboxPage() {
                   {label}
                 </button>
               ))}
+              <button type="button" onClick={() => setSort((s) => (s === 'urgent' ? 'recent' : 'urgent'))} className="ml-auto shrink-0 rounded-full border px-4 py-2 text-[11px] font-black uppercase tracking-wide bg-background text-muted-foreground hover:text-foreground">
+                {sort === 'urgent' ? 'Mais urgentes' : 'Mais recentes'}
+              </button>
             </div>
 
             {feedbackLoading ? (
@@ -422,9 +455,21 @@ export default function PrivateInboxPage() {
                           <p className="font-bold text-sm truncate">{f.userName}</p>
                           <p className="text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3 shrink-0" />{timeAgo(date)}{date ? ` · ${date.toLocaleDateString('pt-BR')}` : ''}</p>
                         </div>
+                    {categoriesOf(f).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">{categoriesOf(f).map((c) => <span key={c} className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-muted-foreground">{categoryLabel(c)}</span>)}</div>
+                    )}
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <div className="flex gap-0.5">{[1, 2, 3, 4, 5].map((s) => <Star key={s} className={cn('w-3.5 h-3.5', s <= f.rating ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground/20')} />)}</div>
+                        {!resolved && (() => {
+                          const h = date ? (Date.now() - date.getTime()) / 3600000 : 0;
+                          const hot = f.rating <= 1 || h >= 72;
+                          return h >= 24 || f.rating <= 1 ? (
+                            <Badge className={cn('border-none text-[9px] font-black uppercase h-5', hot ? 'bg-destructive/15 text-destructive' : 'bg-amber-500/15 text-amber-600')}>
+                              {hot ? 'Urgente · ' : ''}aberta há {h < 48 ? `${Math.max(1, Math.floor(h))} h` : `${Math.floor(h / 24)} dias`}
+                            </Badge>
+                          ) : null;
+                        })()}
                         {resolved && <Badge className="bg-green-500/15 text-green-600 border-none text-[9px] font-black uppercase h-5 gap-1"><CheckCircle2 className="w-3 h-3" />Resolvido</Badge>}
                       </div>
                     </div>
