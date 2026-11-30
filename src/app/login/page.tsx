@@ -40,7 +40,8 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      router.replace('/dash');
+      const convite = new URLSearchParams(window.location.search).get('convite');
+      router.replace(convite ? `/private?owner=${encodeURIComponent(convite)}` : '/dash');
     }
   }, [user, authLoading, router]);
 
@@ -91,7 +92,7 @@ export default function LoginPage() {
     try {
       const { isNew, userData, user } = await continueWithGoogle(auth, db);
       toast({ title: isNew ? 'Conta criada!' : 'Bem-vindo de volta!', description: isNew ? 'Escolha seu plano para começar.' : 'Login realizado com sucesso.' });
-      router.push(await postLoginPath(db, user, isNew, userData));
+      router.push(await postLoginPath(db, user, isNew, userData, new URLSearchParams(window.location.search).get('convite')));
     } catch (error: any) {
       if (!isGoogleCancel(error)) {
         console.error('Erro no Login Google:', error);

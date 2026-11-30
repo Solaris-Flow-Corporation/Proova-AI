@@ -41,7 +41,8 @@ import Link from 'next/link';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { PageSkeleton } from '@/components/page-skeleton';
+import { InboxSkeleton } from '@/components/inbox-skeleton';
+import { signOut } from 'firebase/auth';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { getPushToken } from '@/lib/push-client';
@@ -165,7 +166,7 @@ export default function PrivateInboxPage() {
   const tour = usePageTour(isMember ? null : userDocRef, userData, 'inboxTourDone');
 
   useEffect(() => {
-    if (!authLoading && !user) router.replace('/login');
+    if (!authLoading && !user) { const o = new URLSearchParams(window.location.search).get('owner'); router.replace(o ? `/login?convite=${encodeURIComponent(o)}` : '/login'); }
   }, [user, authLoading, router]);
 
   const membershipLabel = useMemo(() => {
@@ -407,13 +408,14 @@ export default function PrivateInboxPage() {
     [],
   );
 
-  if (authLoading || !paramReady || userDataLoading || (user && !userData)) return <PageSkeleton />;
+  if (authLoading || !paramReady || userDataLoading || (user && !userData)) return <InboxSkeleton />;
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
       {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
       <header className="bg-background border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-background/95">
         <div className="flex items-center gap-2 flex-1">
+          {!isMember && (
           <button
             ref={toggleButtonRef}
             type="button"
@@ -429,7 +431,8 @@ export default function PrivateInboxPage() {
               <line x1="4" y1="17" x2="20" y2="17" className={cn('origin-center transition-all', isMenuOpen ? '-translate-y-[5px] -rotate-45' : '')} />
             </svg>
           </button>
-          <Link href="/dash" className="flex items-center group -ml-2">
+          )}
+          <Link href={isMember ? '#' : '/dash'} className={cn('flex items-center group', !isMember && '-ml-2')}>
             <div className="relative w-[140px] h-[46px] md:w-[280px] md:h-[93px]">
               <Image src="/logo-proovaai-whitemode.png" alt="Logo" fill className="object-contain object-left dark:hidden" priority />
               <Image src="/logo-proovaai-darkmode.png" alt="Logo" fill className="object-contain object-left hidden dark:block" priority />
@@ -439,10 +442,11 @@ export default function PrivateInboxPage() {
 
         <div className="ml-auto flex items-center gap-2 md:gap-4">
           <ThemeToggle className="flex border-none bg-transparent shadow-none hover:bg-transparent" />
+          {isMember && <Button variant="ghost" onClick={() => auth && signOut(auth).then(() => router.replace('/login'))} className="h-9 rounded-xl text-[10px] font-black uppercase tracking-widest">Sair</Button>}
         </div>
       </header>
 
-      <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} pendingCount={pendingList?.length || 0} />
+      {!isMember && <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} pendingCount={pendingList?.length || 0} />}
 
       <main className="flex-1 p-4 md:p-8 space-y-6 max-w-3xl mx-auto w-full pt-24 md:pt-32 pb-16">
         <div className="flex items-start justify-between gap-3">
@@ -529,11 +533,11 @@ export default function PrivateInboxPage() {
             <div data-tour="i-filters" className="sticky top-[4.25rem] md:top-24 z-30 -mx-4 px-4 py-2 bg-background/95 backdrop-blur flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {([['open', `Novas${openCount ? ` (${openCount})` : ''}`], ['resolved', `Resolvidas${resolvedCount ? ` (${resolvedCount})` : ''}`], ['all', 'Todas']] as const).map(([k, label]) => (
                 <button key={k} type="button" onClick={() => setFilter(k)}
-                  className={cn('shrink-0 rounded-full border px-4 py-2 text-[11px] font-black uppercase tracking-wide transition-all', filter === k ? 'bg-primary text-white border-primary shadow-md' : 'bg-background hover:border-primary/30')}>
+                  className={cn('shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-wide transition-all', filter === k ? 'bg-primary text-white border-primary shadow-md' : 'bg-background hover:border-primary/30')}>
                   {label}
                 </button>
               ))}
-              <button type="button" onClick={() => setSort((s) => (s === 'urgent' ? 'recent' : 'urgent'))} className="ml-auto shrink-0 rounded-full border px-4 py-2 text-[11px] font-black uppercase tracking-wide bg-background text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={() => setSort((s) => (s === 'urgent' ? 'recent' : 'urgent'))} className="ml-auto shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-wide bg-background text-muted-foreground hover:text-foreground">
                 {sort === 'urgent' ? 'Mais urgentes' : 'Mais recentes'}
               </button>
             </div>
@@ -576,23 +580,19 @@ export default function PrivateInboxPage() {
                   <Card key={f.id} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={cn('h-11 w-11 rounded-2xl flex items-center justify-center font-black text-xs uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').substring(0, 2)}</div>
+                        <div className={cn('h-9 w-9 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl flex items-center justify-center font-black text-[10px] sm:text-xs uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').substring(0, 2)}</div>
                         <div className="min-w-0">
-                          <p className="font-bold text-sm truncate">{f.userName}</p>
-                          <p className="text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3 shrink-0" />{timeAgo(date)}{date ? ` · ${date.toLocaleDateString('pt-BR')}` : ''}</p>
+                          <p className="font-bold text-[13px] sm:text-sm truncate">{f.userName}</p>
+                          <p className="text-[9px] sm:text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="w-2.5 h-2.5 shrink-0" />{timeAgo(date)}{date ? ` · ${date.toLocaleDateString('pt-BR')}` : ''}</p>
                         </div>
-                    {user && <TeamPanel f={f} db={db} uid={ownerUid} people={people} />}
-                    {categoriesOf(f).length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">{categoriesOf(f).map((c) => <span key={c} className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-muted-foreground">{categoryLabel(c)}</span>)}</div>
-                    )}
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
-                        <div className="flex gap-0.5">{[1, 2, 3, 4, 5].map((s) => <Star key={s} className={cn('w-3.5 h-3.5', s <= f.rating ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground/20')} />)}</div>
+                        <div className="flex gap-0.5">{[1, 2, 3, 4, 5].map((s) => <Star key={s} className={cn('w-3 h-3 sm:w-3.5 sm:h-3.5', s <= f.rating ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground/20')} />)}</div>
                         {!resolved && (() => {
                           const h = date ? (Date.now() - date.getTime()) / 3600000 : 0;
                           const hot = f.rating <= 1 || h >= 72;
                           return h >= 24 || f.rating <= 1 ? (
-                            <Badge className={cn('border-none text-[9px] font-black uppercase h-5', hot ? 'bg-destructive/15 text-destructive' : 'bg-amber-500/15 text-amber-600')}>
+                            <Badge className={cn('border-none text-[8px] sm:text-[9px] font-black uppercase h-4 sm:h-5 px-1.5', hot ? 'bg-destructive/15 text-destructive' : 'bg-amber-500/15 text-amber-600')}>
                               {hot ? 'Urgente · ' : ''}aberta há {h < 48 ? `${Math.max(1, Math.floor(h))} h` : `${Math.floor(h / 24)} dias`}
                             </Badge>
                           ) : null;
@@ -600,6 +600,11 @@ export default function PrivateInboxPage() {
                         {resolved && <Badge className="bg-green-500/15 text-green-600 border-none text-[9px] font-black uppercase h-5 gap-1"><CheckCircle2 className="w-3 h-3" />Resolvido</Badge>}
                       </div>
                     </div>
+
+                    {user && <TeamPanel f={f} db={db} uid={ownerUid} people={people} />}
+                    {categoriesOf(f).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">{categoriesOf(f).map((c) => <span key={c} className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-muted-foreground">{categoryLabel(c)}</span>)}</div>
+                    )}
 
                     {f.text?.trim() ? (
                       <div className="p-4 rounded-2xl bg-muted/30 border border-muted"><p className="text-sm leading-relaxed font-medium italic break-words">"{f.text}"</p></div>
@@ -654,13 +659,13 @@ export default function PrivateInboxPage() {
                         </a>
                       ) : null}
                       <Button variant={resolved ? 'outline' : 'default'} onClick={() => handleToggleResolved(f)} disabled={!!isProcessing}
-                        className={cn('h-11 rounded-xl font-black uppercase tracking-widest text-[10px] gap-2', !resolved && !c.phone && !c.email && 'col-span-2')}>
+                        className={cn('h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-2', !resolved && !c.phone && !c.email && 'col-span-2')}>
                         {isProcessing === f.id ? <Loader2 className="animate-spin w-4 h-4" /> : resolved ? <Undo2 className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                         {resolved ? 'Reabrir' : 'Marcar resolvido'}
                       </Button>
                       {!isMember && (
                       <div className="flex gap-2">
-                        <Button variant="outline" onClick={() => handlePromoteToPublic(f)} disabled={!!isProcessing} className="flex-1 h-11 rounded-xl font-black uppercase tracking-widest text-[10px] gap-1.5"><Globe className="w-3.5 h-3.5" /> Publicar</Button>
+                        <Button variant="outline" onClick={() => handlePromoteToPublic(f)} disabled={!!isProcessing} className="flex-1 h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-1.5"><Globe className="w-3.5 h-3.5" /> Publicar</Button>
                         <Button variant="ghost" onClick={() => handleDeleteFeedback(f.id)} className="h-11 w-11 rounded-xl text-destructive hover:bg-destructive/10" aria-label="Excluir"><Trash2 className="w-4 h-4" /></Button>
                       </div>
                       )}

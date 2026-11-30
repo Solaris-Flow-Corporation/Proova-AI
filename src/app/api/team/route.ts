@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       await new Resend(apiKey).emails.send({
         from: mailFrom('Proova AI'), to: [email],
         subject: `${owner.companyName || 'Uma empresa'} convidou você para o Inbox no Proova AI`,
-        html: `<div style="font-family:Arial,sans-serif;max-width:520px;line-height:1.5;color:#111"><p>Olá!</p><p><b>${escapeHtml(owner.companyName || 'Uma empresa')}</b> deu a você acesso ao Inbox privado de críticas no Proova AI, para ajudar a responder os clientes.</p><p style="margin:20px 0"><a href="${SITE_URL}/private?owner=${uid}" style="background:#f97316;color:#fff;padding:11px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Abrir o Inbox</a></p><p style="color:#666;font-size:12px">Entre com o Google usando este e-mail (${escapeHtml(email)}).</p></div>`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:520px;line-height:1.5;color:#111"><p>Olá!</p><p><b>${escapeHtml(owner.companyName || 'Uma empresa')}</b> deu a você acesso ao Inbox privado de críticas no Proova AI, para ajudar a responder os clientes.</p><p style="margin:20px 0"><a href="${SITE_URL}/login?convite=${uid}" style="background:#f97316;color:#fff;padding:11px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Abrir o Inbox</a></p><p style="color:#666;font-size:12px">Entre com o Google usando este e-mail (${escapeHtml(email)}).</p></div>`,
       });
     }
   } catch (e) { console.error('[team] convite', (e as Error).message); }
