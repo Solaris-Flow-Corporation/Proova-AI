@@ -406,9 +406,11 @@ export default function PrivateInboxPage() {
       { target: 'i-reasons', title: 'Motivos mais citados', text: 'A IA identifica o motivo de cada crítica (espera, atendimento, preço…) e mostra o que mais incomoda seus clientes.' },
       { target: 'i-team', title: 'Equipe', text: 'Convide até 5 pessoas pelo e-mail Google para ajudar a responder. Elas veem só o Inbox, nada de planos ou configurações.' },
       { target: 'i-tabs', title: 'Duas filas', text: 'Críticas: clientes que precisam de atenção. Curadoria: avaliações aguardando você aprovar antes de aparecerem no mural.', onEnter: () => setTab('critics') },
+      { target: 'i-curation', title: 'Curadoria', text: 'Avaliações de 4 e 5 estrelas que vieram só com a nota ficam aqui. Você aprova antes de elas aparecerem no mural público.' },
       { target: 'i-filters', title: 'Novas, resolvidas e urgentes', text: 'Veja o que ainda precisa de resposta. "Mais urgentes" coloca no topo notas baixas, clientes com contato e críticas paradas há mais tempo.' },
       { target: 'i-search', title: 'Busque, filtre e exporte', text: 'Procure por nome, texto ou motivo, filtre por nota ou responsável e baixe tudo em CSV para o Excel.' },
       { target: 'i-card', title: 'Cada crítica', text: 'O selo mostra há quanto tempo está aberta. Em "Equipe" você define o responsável e deixa uma nota interna. Responda em 1 toque pelo WhatsApp ou e-mail, copie a sugestão da IA e marque como resolvido.' },
+      { target: 'i-help', title: 'Pronto! 🎉', text: 'Para rever este tour quando quiser, toque no ? ao lado do título do Inbox.' },
     ],
     [],
   );
@@ -461,7 +463,7 @@ export default function PrivateInboxPage() {
             </h1>
             <p className="text-sm text-muted-foreground font-medium">Feedbacks críticos e avaliações para aprovar.</p>
           </div>
-          <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-xl shrink-0 text-muted-foreground" onClick={tour.start} aria-label="Como funciona">
+          <Button data-tour="i-help" type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-xl shrink-0 text-muted-foreground" onClick={tour.start} aria-label="Como funciona">
             <CircleHelp className="w-4 h-4" />
           </Button>
         </div>
@@ -527,7 +529,7 @@ export default function PrivateInboxPage() {
               <Shield className="w-4 h-4" /> Críticas
               {openCount > 0 && <Badge className="bg-destructive text-white border-none text-[9px] h-4 min-w-4 justify-center px-1">{openCount}</Badge>}
             </TabsTrigger>
-{!isMember && (            <TabsTrigger value="curatorship" className="flex-1 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2">
+{!isMember && (            <TabsTrigger data-tour="i-curation" value="curatorship" className="flex-1 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2">
               <Sparkles className="w-4 h-4" /> Curadoria
               {pendingList && pendingList.length > 0 && <Badge className="bg-primary text-white border-none text-[9px] h-4 min-w-4 justify-center px-1">{pendingList.length}</Badge>}
             </TabsTrigger>)}
@@ -575,14 +577,14 @@ export default function PrivateInboxPage() {
                 </p>
               </Card>
             ) : (
-              visibleFeedbacks.map((f: any) => {
+              visibleFeedbacks.map((f: any, idx: number) => {
                 const c = contactOf(f);
                 const date: Date | null = f.createdAt?.toDate?.() || null;
                 const resolved = isResolved(f);
                 const first = String(f.userName || '').split(' ')[0] || 'Cliente';
                 const msg = defaultMessage(f.userName);
                 return (
-                  <Card key={f.id} data-tour={f.id === visibleFeedbacks[0]?.id ? 'i-card' : undefined} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
+                  <Card key={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={cn('h-9 w-9 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl flex items-center justify-center font-black text-[10px] sm:text-xs uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').substring(0, 2)}</div>
