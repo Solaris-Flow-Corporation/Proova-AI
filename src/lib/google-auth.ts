@@ -1,5 +1,6 @@
 import { GoogleAuthProvider, signInWithPopup, type Auth, type User } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp, type Firestore } from 'firebase/firestore';
+import { isAccessLocked } from '@/lib/trial';
 import { getAttribution } from '@/lib/attribution';
 import { trackEvent } from '@/lib/track';
 
@@ -10,6 +11,19 @@ import { trackEvent } from '@/lib/track';
 export function isInAppBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
   return /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|Bytedance|Snapchat|MicroMessenger|Line\//i.test(navigator.userAgent);
+}
+
+/** Para onde ir depois do login: painel (plano ativo), Inbox da equipe (convidado) ou planos. */
+export async function postLoginPath(db: Firestore, user: User, isNew: boolean, userData: any): Promise<string> {
+  if (!isNew && !isAccessLocked(userData)) return '/dash';
+  try {
+    const email = (user.email || '').toLowerCase();
+    if (email) {
+      const owners = (await getDoc(doc(db, 'team_access', email))).data()?.owners;
+      if (Array.isArray(owners) && owners.length) return `/private?owner=${owners[0]}`;
+    }
+  } catch { /* sem acesso de equipe */ }
+  return '/pricing';
 }
 
 export type GoogleAuthResult = { user: User; isNew: boolean; userData: any };

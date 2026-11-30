@@ -144,10 +144,19 @@ service cloud.firestore {
       }
 
       // Feedbacks Privados (Inbox)
+      // Equipe com acesso ao Inbox: convites gravados só pelo servidor (/api/team). Chave = e-mail em minúsculas.
+      match /team/{memberId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if false;
+      }
+
       match /private_feedbacks/{feedbackId} {
         // Criação só pelo servidor (Admin SDK). Ninguém grava direto aqui.
         allow create: if false;
-        allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+        allow read, update: if request.auth != null && (request.auth.uid == userId
+          || (request.auth.token.email_verified == true
+              && exists(/databases/$(database)/documents/users/$(userId)/team/$(request.auth.token.email.lower()))));
+        allow delete: if request.auth != null && request.auth.uid == userId;
       }
 
       // Configurações de Widgets (Abertos para leitura do script oficial)
@@ -182,6 +191,13 @@ service cloud.firestore {
     match /{document=**} {
       allow read, write: if request.auth != null && 
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    // Índice "em quais Inboxes este e-mail tem acesso": só o servidor grava; o próprio e-mail lê.
+    match /team_access/{emailId} {
+      allow read: if request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == emailId;
+      allow write: if false;
     }
   }
 }

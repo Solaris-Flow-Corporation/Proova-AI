@@ -7,7 +7,7 @@ import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { continueWithGoogle, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
+import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
 import { isAccessLocked } from '@/lib/trial';
 import { trackEvent } from '@/lib/track';
 
@@ -52,9 +52,9 @@ export function GoogleButton({
 
     setLoading(true);
     try {
-      const { isNew, userData } = await continueWithGoogle(auth, db);
+      const { isNew, userData, user } = await continueWithGoogle(auth, db);
       toast({ title: isNew ? 'Conta criada!' : 'Bem-vindo de volta!', description: isNew ? 'Escolha seu plano para começar.' : undefined });
-      router.push(isNew || isAccessLocked(userData) ? '/pricing' : '/dash');
+      router.push(await postLoginPath(db, user, isNew, userData));
     } catch (e: any) {
       if (!isGoogleCancel(e)) {
         console.error('[google]', e?.code || e);

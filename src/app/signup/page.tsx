@@ -1,6 +1,6 @@
 'use client';
 
-import { continueWithGoogle, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
+import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
 import { isAccessLocked } from '@/lib/trial';
 import { useState, useEffect } from "react";
 import Image from "next/image";
@@ -177,9 +177,9 @@ export default function SignupPage() {
     }
     setIsGoogleLoading(true);
     try {
-      const { isNew, userData } = await continueWithGoogle(auth, db);
+      const { isNew, userData, user } = await continueWithGoogle(auth, db);
       toast({ title: isNew ? 'Bem-vindo!' : 'Bem-vindo de volta!', description: isNew ? 'Conta criada. Escolha seu plano para começar.' : undefined });
-      router.push(isNew || isAccessLocked(userData) ? '/pricing' : '/dash');
+      router.push(await postLoginPath(db, user, isNew, userData));
     } catch (error: any) {
       if (!isGoogleCancel(error)) {
         console.error(error);
