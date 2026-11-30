@@ -14,15 +14,19 @@ export function isInAppBrowser(): boolean {
 }
 
 /** Para onde ir depois do login: painel (plano ativo), Inbox da equipe (convidado) ou planos. */
-export async function postLoginPath(db: Firestore, user: User, isNew: boolean, userData: any): Promise<string> {
-  if (!isNew && !isAccessLocked(userData)) return '/dash';
+export async function postLoginPath(db: Firestore, user: User, isNew: boolean, userData: any, invitedOwner?: string | null): Promise<string> {
+  // Convidado da equipe (link do e-mail traz ?convite=UID): vai direto ao Inbox, mesmo sem plano próprio.
   try {
     const email = (user.email || '').toLowerCase();
     if (email) {
       const owners = (await getDoc(doc(db, 'team_access', email))).data()?.owners;
-      if (Array.isArray(owners) && owners.length) return `/private?owner=${owners[0]}`;
+      if (Array.isArray(owners) && owners.length) {
+        if (invitedOwner && owners.includes(invitedOwner)) return `/private?owner=${invitedOwner}`;
+        if (isNew || isAccessLocked(userData)) return `/private?owner=${owners[0]}`;
+      }
     }
   } catch { /* sem acesso de equipe */ }
+  if (!isNew && !isAccessLocked(userData)) return '/dash';
   return '/pricing';
 }
 
