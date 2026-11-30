@@ -1,6 +1,6 @@
 'use client';
 
-import { continueWithGoogle, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
+import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
 import { isAccessLocked } from '@/lib/trial';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
@@ -89,9 +89,9 @@ export default function LoginPage() {
     }
     setIsGoogleLoading(true);
     try {
-      const { isNew, userData } = await continueWithGoogle(auth, db);
+      const { isNew, userData, user } = await continueWithGoogle(auth, db);
       toast({ title: isNew ? 'Conta criada!' : 'Bem-vindo de volta!', description: isNew ? 'Escolha seu plano para começar.' : 'Login realizado com sucesso.' });
-      router.push(isNew || isAccessLocked(userData) ? '/pricing' : '/dash');
+      router.push(await postLoginPath(db, user, isNew, userData));
     } catch (error: any) {
       if (!isGoogleCancel(error)) {
         console.error('Erro no Login Google:', error);

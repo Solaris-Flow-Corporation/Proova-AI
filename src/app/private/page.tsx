@@ -97,6 +97,49 @@ function TeamPanel({ f, db, uid, people }: { f: any; db: any; uid: string; peopl
   );
 }
 
+/** Dono: convida pessoas (por e-mail Google) para ajudar a responder o Inbox. Até 5. */
+function TeamAccess({ uid, db, user }: { uid: string; db: any; user: any }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const q = useMemo(() => (db ? query(collection(db, 'users', uid, 'team')) : null), [db, uid]);
+  const { data: members } = useCollection(q);
+  const call = async (action: 'invite' | 'remove', mail: string) => {
+    setBusy(true);
+    try {
+      const idToken = await user.getIdToken();
+      const r = await fetch('/api/team', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ action, email: mail }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error === 'limit' ? 'Limite de 5 pessoas.' : j.error === 'self' ? 'Esse é o seu e-mail.' : j.error === 'bad_request' ? 'E-mail inválido.' : 'Não foi possível salvar.');
+      if (action === 'invite') { setEmail(''); toast({ title: 'Convite enviado', description: 'A pessoa entra com o Google usando este e-mail.' }); }
+    } catch (e: any) { toast({ variant: 'destructive', title: e.message || 'Erro' }); }
+    setBusy(false);
+  };
+  return (
+    <Card className="rounded-2xl border-none shadow-sm p-4 bg-background space-y-3">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-[10px] font-black uppercase tracking-widest">
+        <Users className="w-4 h-4 text-primary" /> Equipe com acesso ao Inbox ({members?.length || 0}/5)
+        <span className="ml-auto text-muted-foreground">{open ? 'fechar' : 'gerenciar'}</span>
+      </button>
+      {open && (
+        <div className="space-y-3">
+          <p className="text-[11px] text-muted-foreground font-medium leading-snug">Quem você convidar entra com o Google e vê só as críticas: responde e marca como resolvido. Não vê planos, pagamentos nem configurações.</p>
+          <div className="flex gap-2">
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@gmail.com" className="h-11 rounded-xl text-xs font-bold" />
+            <Button onClick={() => call('invite', email)} disabled={busy || !email.includes('@')} className="h-11 rounded-xl text-[10px] font-black uppercase tracking-widest">{busy ? <Loader2 className="animate-spin w-4 h-4" /> : 'Convidar'}</Button>
+          </div>
+          {(members || []).map((m: any) => (
+            <div key={m.id} className="flex items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2 text-xs font-bold">
+              <span className="truncate">{m.email || m.id}</span>
+              <button type="button" onClick={() => call('remove', m.email || m.id)} disabled={busy} className="shrink-0 text-destructive text-[10px] font-black uppercase">Remover</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function PrivateInboxPage() {
   const { user, loading: authLoading } = useUser();
   const db = useFirestore();
@@ -111,9 +154,15 @@ export default function PrivateInboxPage() {
   const [pushState, setPushState] = useState<'hidden' | 'ask' | 'busy'>('hidden');
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
-  const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
+  // Convidado da equipe: abre o Inbox de outra conta com ?owner=UID (só críticas; sem curadoria, promover ou excluir).
+  const [ownerParam, setOwnerParam] = useState<string | null>(null);
+  const [paramReady, setParamReady] = useState(false);
+  useEffect(() => { setOwnerParam(new URLSearchParams(window.location.search).get('owner')); setParamReady(true); }, []);
+  const isMember = !!ownerParam && !!user && ownerParam !== user.uid;
+  const ownerUid = (isMember ? ownerParam : user?.uid) as string;
+  const userDocRef = useMemo(() => (db && user && paramReady ? doc(db, 'users', ownerUid) : null), [db, user, paramReady, ownerUid]);
   const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
-  const tour = usePageTour(userDocRef, userData, 'inboxTourDone');
+  const tour = usePageTour(isMember ? null : userDocRef, userData, 'inboxTourDone');
 
   useEffect(() => {
     if (!authLoading && !user) router.replace('/login');
@@ -131,12 +180,12 @@ export default function PrivateInboxPage() {
 
   const testimonialsPendingQuery = useMemo(() => {
     if (!db || !user) return null;
-    return query(collection(db, 'users', user.uid, 'testimonials'), where('status', '==', 'pending'), orderBy('createdAt', 'desc'));
+    return query(collection(db, 'users', ownerUid, 'testimonials'), where('status', '==', 'pending'), orderBy('createdAt', 'desc'));
   }, [db, user]);
 
   const privateFeedbacksQuery = useMemo(() => {
     if (!db || !user) return null;
-    return query(collection(db, 'users', user.uid, 'private_feedbacks'), orderBy('createdAt', 'desc'), limit(200));
+    return query(collection(db, 'users', ownerUid, 'private_feedbacks'), orderBy('createdAt', 'desc'), limit(200));
   }, [db, user]);
 
   const { data: pendingList, loading: pendingLoading } = useCollection(testimonialsPendingQuery);
@@ -209,7 +258,7 @@ export default function PrivateInboxPage() {
   // O selo do menu lê `inboxNewCount` do perfil (sem leituras extras): aqui ele se corrige sozinho.
   useEffect(() => {
     if (!userDocRef || !userData || feedbackLoading || !feedbackList) return;
-    if ((Number(userData.inboxNewCount) || 0) !== openCount) updateDoc(userDocRef, { inboxNewCount: openCount }).catch(() => {});
+    if (!isMember && (Number(userData.inboxNewCount) || 0) !== openCount) updateDoc(userDocRef, { inboxNewCount: openCount }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openCount, feedbackLoading, !!userData]);
 
@@ -247,7 +296,7 @@ export default function PrivateInboxPage() {
 
   const firstWidgetInject = async (id: string) => {
     if (!db || !user) return;
-    const widgetsSnap = await getDocs(query(collection(db, 'users', user.uid, 'widgets'), limit(1)));
+    const widgetsSnap = await getDocs(query(collection(db, 'users', ownerUid, 'widgets'), limit(1)));
     if (!widgetsSnap.empty) await updateDoc(widgetsSnap.docs[0].ref, { selectedTestimonialIds: arrayUnion(id) });
   };
 
@@ -255,7 +304,7 @@ export default function PrivateInboxPage() {
     if (!db || !user || isProcessing) return;
     setIsProcessing(id);
     try {
-      await updateDoc(doc(db, 'users', user.uid, 'testimonials', id), { status: 'approved' });
+      await updateDoc(doc(db, 'users', ownerUid, 'testimonials', id), { status: 'approved' });
       await firstWidgetInject(id);
       markFirstApproved(userDocRef, userData);
       toast({ title: 'Publicado!', description: 'Avaliação aprovada e adicionada ao seu mural.' });
@@ -270,7 +319,7 @@ export default function PrivateInboxPage() {
     if (!db || !user || isProcessing) return;
     setIsProcessing(id);
     try {
-      await updateDoc(doc(db, 'users', user.uid, 'testimonials', id), { status: 'archived' });
+      await updateDoc(doc(db, 'users', ownerUid, 'testimonials', id), { status: 'archived' });
       toast({ title: 'Arquivado', description: 'A avaliação saiu da fila.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao arquivar' });
@@ -284,7 +333,7 @@ export default function PrivateInboxPage() {
     setIsProcessing(f.id);
     try {
       const nowResolved = !isResolved(f);
-      await updateDoc(doc(db, 'users', user.uid, 'private_feedbacks', f.id), nowResolved ? { status: 'resolved', resolvedAt: serverTimestamp() } : { status: 'new', resolvedAt: null });
+      await updateDoc(doc(db, 'users', ownerUid, 'private_feedbacks', f.id), nowResolved ? { status: 'resolved', resolvedAt: serverTimestamp() } : { status: 'new', resolvedAt: null });
       toast({ title: nowResolved ? 'Marcado como resolvido' : 'Reaberto', description: nowResolved ? 'Boa! Esse cliente foi atendido.' : 'O feedback voltou para as novas.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao atualizar' });
@@ -299,7 +348,7 @@ export default function PrivateInboxPage() {
     if (!window.confirm(`Publicar este feedback de ${feedback.rating} estrela(s) na sua página pública? Ele ficará visível para qualquer pessoa.${warn}`)) return;
     setIsProcessing(feedback.id);
     try {
-      const newDocRef = await addDoc(collection(db, 'users', user.uid, 'testimonials'), {
+      const newDocRef = await addDoc(collection(db, 'users', ownerUid, 'testimonials'), {
         userName: feedback.userName,
         userEmail: feedback.userEmail || '',
         rating: feedback.rating,
@@ -313,7 +362,7 @@ export default function PrivateInboxPage() {
       });
       await firstWidgetInject(newDocRef.id);
       markFirstApproved(userDocRef, userData);
-      await deleteDoc(doc(db, 'users', user.uid, 'private_feedbacks', feedback.id));
+      await deleteDoc(doc(db, 'users', ownerUid, 'private_feedbacks', feedback.id));
       toast({ title: 'Feedback publicado', description: 'O item foi movido para os depoimentos públicos.' });
     } catch (err) {
       console.error(err);
@@ -327,7 +376,7 @@ export default function PrivateInboxPage() {
     if (!db || !user) return;
     if (!window.confirm('Excluir este feedback para sempre?')) return;
     try {
-      await deleteDoc(doc(db, 'users', user.uid, 'private_feedbacks', id));
+      await deleteDoc(doc(db, 'users', ownerUid, 'private_feedbacks', id));
       toast({ title: 'Removido', description: 'O feedback foi excluído.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao remover' });
@@ -358,7 +407,7 @@ export default function PrivateInboxPage() {
     [],
   );
 
-  if (authLoading || userDataLoading || (user && !userData)) return <PageSkeleton />;
+  if (authLoading || !paramReady || userDataLoading || (user && !userData)) return <PageSkeleton />;
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
@@ -421,6 +470,11 @@ export default function PrivateInboxPage() {
           {!isPaid && <p className="text-[11px] text-muted-foreground">Alertas no e-mail e no celular quando chega um feedback crítico estão nos planos <Link href="/pricing" className="underline text-primary font-bold">Premium e PRO</Link>.</p>}
         </Card>
 
+        {isMember && (
+          <div className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs font-bold">Você está no Inbox de <b>{userData?.companyName || 'outra conta'}</b> como equipe: pode responder e marcar como resolvido.</div>
+        )}
+        {!isMember && user && <TeamAccess uid={user.uid} db={db} user={user} />}
+
         <div data-tour="i-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
             { label: 'Críticas (30 dias)', value: String(inboxStats.received) },
@@ -464,15 +518,15 @@ export default function PrivateInboxPage() {
               <Shield className="w-4 h-4" /> Críticas
               {openCount > 0 && <Badge className="bg-destructive text-white border-none text-[9px] h-4 min-w-4 justify-center px-1">{openCount}</Badge>}
             </TabsTrigger>
-            <TabsTrigger value="curatorship" className="flex-1 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2">
+{!isMember && (            <TabsTrigger value="curatorship" className="flex-1 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2">
               <Sparkles className="w-4 h-4" /> Curadoria
               {pendingList && pendingList.length > 0 && <Badge className="bg-primary text-white border-none text-[9px] h-4 min-w-4 justify-center px-1">{pendingList.length}</Badge>}
-            </TabsTrigger>
+            </TabsTrigger>)}
           </TabsList>
 
           {/* ---------------- Críticas (Reputation Shield) ---------------- */}
           <TabsContent value="critics" className="pt-5 space-y-4">
-            <div data-tour="i-filters" className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div data-tour="i-filters" className="sticky top-[4.25rem] md:top-24 z-30 -mx-4 px-4 py-2 bg-background/95 backdrop-blur flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {([['open', `Novas${openCount ? ` (${openCount})` : ''}`], ['resolved', `Resolvidas${resolvedCount ? ` (${resolvedCount})` : ''}`], ['all', 'Todas']] as const).map(([k, label]) => (
                 <button key={k} type="button" onClick={() => setFilter(k)}
                   className={cn('shrink-0 rounded-full border px-4 py-2 text-[11px] font-black uppercase tracking-wide transition-all', filter === k ? 'bg-primary text-white border-primary shadow-md' : 'bg-background hover:border-primary/30')}>
@@ -485,20 +539,20 @@ export default function PrivateInboxPage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <div className="relative flex-1 min-w-[180px]">
+              <div className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[180px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, texto, contato…" className="h-10 rounded-xl pl-9 bg-background text-xs font-bold" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, texto, contato…" className="h-11 rounded-xl pl-9 bg-background text-xs font-bold" />
               </div>
-              <select value={ratingF} onChange={(e) => setRatingF(e.target.value as any)} className="h-10 rounded-xl border bg-background px-3 text-xs font-bold" aria-label="Filtrar por nota">
+              <select value={ratingF} onChange={(e) => setRatingF(e.target.value as any)} className="h-11 flex-1 min-w-[8.5rem] rounded-xl border bg-background px-3 text-xs font-bold" aria-label="Filtrar por nota">
                 <option value="all">Todas as notas</option><option value="1">1 estrela</option><option value="2">2 estrelas</option><option value="3">3 estrelas</option>
               </select>
               {people.length > 0 && (
-                <select value={assigneeF} onChange={(e) => setAssigneeF(e.target.value)} className="h-10 rounded-xl border bg-background px-3 text-xs font-bold" aria-label="Filtrar por responsável">
+                <select value={assigneeF} onChange={(e) => setAssigneeF(e.target.value)} className="h-11 flex-1 min-w-[8.5rem] rounded-xl border bg-background px-3 text-xs font-bold" aria-label="Filtrar por responsável">
                   <option value="all">Todos os responsáveis</option><option value="_none">Sem responsável</option>
                   {people.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
               )}
-              <Button type="button" variant="outline" onClick={exportCsv} disabled={visibleFeedbacks.length === 0} className="h-10 rounded-xl gap-2 text-[10px] font-black uppercase tracking-widest"><Download className="w-3.5 h-3.5" /> CSV</Button>
+              <Button type="button" variant="outline" onClick={exportCsv} disabled={visibleFeedbacks.length === 0} className="h-11 rounded-xl gap-2 text-[10px] font-black uppercase tracking-widest" aria-label="Exportar CSV"><Download className="w-3.5 h-3.5" /><span className="hidden sm:inline">CSV</span></Button>
             </div>
 
             {feedbackLoading ? (
@@ -519,7 +573,7 @@ export default function PrivateInboxPage() {
                 const first = String(f.userName || '').split(' ')[0] || 'Cliente';
                 const msg = defaultMessage(f.userName);
                 return (
-                  <Card key={f.id} className={cn('rounded-[2rem] border-none shadow-sm overflow-hidden p-5 md:p-7 space-y-4 bg-background', resolved && 'opacity-70')}>
+                  <Card key={f.id} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={cn('h-11 w-11 rounded-2xl flex items-center justify-center font-black text-xs uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').substring(0, 2)}</div>
@@ -527,7 +581,7 @@ export default function PrivateInboxPage() {
                           <p className="font-bold text-sm truncate">{f.userName}</p>
                           <p className="text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3 shrink-0" />{timeAgo(date)}{date ? ` · ${date.toLocaleDateString('pt-BR')}` : ''}</p>
                         </div>
-                    {user && <TeamPanel f={f} db={db} uid={user.uid} people={people} />}
+                    {user && <TeamPanel f={f} db={db} uid={ownerUid} people={people} />}
                     {categoriesOf(f).length > 0 && (
                       <div className="flex flex-wrap gap-1.5">{categoriesOf(f).map((c) => <span key={c} className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-muted-foreground">{categoryLabel(c)}</span>)}</div>
                     )}
@@ -604,10 +658,12 @@ export default function PrivateInboxPage() {
                         {isProcessing === f.id ? <Loader2 className="animate-spin w-4 h-4" /> : resolved ? <Undo2 className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                         {resolved ? 'Reabrir' : 'Marcar resolvido'}
                       </Button>
+                      {!isMember && (
                       <div className="flex gap-2">
                         <Button variant="outline" onClick={() => handlePromoteToPublic(f)} disabled={!!isProcessing} className="flex-1 h-11 rounded-xl font-black uppercase tracking-widest text-[10px] gap-1.5"><Globe className="w-3.5 h-3.5" /> Publicar</Button>
                         <Button variant="ghost" onClick={() => handleDeleteFeedback(f.id)} className="h-11 w-11 rounded-xl text-destructive hover:bg-destructive/10" aria-label="Excluir"><Trash2 className="w-4 h-4" /></Button>
                       </div>
+                      )}
                     </div>
                   </Card>
                 );
