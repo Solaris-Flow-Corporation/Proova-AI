@@ -401,9 +401,13 @@ export default function PrivateInboxPage() {
     () => [
       { title: 'Seu Inbox 🛡️', text: 'Aqui chegam os feedbacks de 1 a 3 estrelas. Eles ficam só com você, não aparecem na sua página pública, e dá tempo de resolver antes de virar crítica aberta.' },
       { target: 'i-info', title: 'O que chega aqui', text: 'Críticas vão para a aba "Críticas". Avaliações de 4 e 5 estrelas só com nota (sem comentário) esperam sua aprovação na "Curadoria".' },
+      { target: 'i-stats', title: 'Seus números dos últimos 30 dias', text: 'Veja quantas críticas chegaram, quantas já foram resolvidas, o tempo médio para resolver e quantas estão abertas há mais de 24 horas. Esse último número fica laranja quando há algo esperando.' },
+      { target: 'i-reasons', title: 'Motivos mais citados', text: 'Mostra os assuntos que mais aparecem nas críticas (atendimento, espera, preço...). Use para descobrir o que vale corrigir primeiro.' },
       { target: 'i-tabs', title: 'Duas filas', text: 'Críticas: clientes que precisam de atenção. Curadoria: avaliações aguardando você aprovar antes de aparecerem no mural.', onEnter: () => setTab('critics') },
-      { target: 'i-filters', title: 'Novas e resolvidas', text: 'Veja o que ainda precisa de resposta e o que já foi resolvido. Marque como resolvido quando terminar.' },
-      { title: 'Responda em 1 toque', text: 'Se o cliente deixou contato, o botão abre o WhatsApp ou o e-mail com uma mensagem pronta. A sugestão da IA também fica disponível para copiar.' },
+      { target: 'i-curation', title: 'Curadoria', text: 'Avaliações de 4 e 5 estrelas que vieram só com a nota ficam aqui. Você aprova antes de elas aparecerem no mural público.' },
+      { target: 'i-filters', title: 'Novas e resolvidas', text: 'Veja o que ainda precisa de resposta e o que já foi resolvido. Marque como resolvido quando terminar. Você também pode ordenar por mais urgentes ou mais recentes.' },
+      { target: 'i-card', title: 'Responda em 1 toque', text: 'Se o cliente deixou contato, o botão abre o WhatsApp ou o e-mail com uma mensagem pronta. A sugestão da IA também fica disponível para copiar, e daqui você marca como resolvido, publica ou exclui.' },
+      { target: 'i-help', title: 'Pronto! 🎉', text: 'Para rever este tour quando quiser, toque no ? ao lado do título do Inbox.' },
     ],
     [],
   );
@@ -456,7 +460,7 @@ export default function PrivateInboxPage() {
             </h1>
             <p className="text-sm text-muted-foreground font-medium">Feedbacks críticos e avaliações para aprovar.</p>
           </div>
-          <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-xl shrink-0 text-muted-foreground" onClick={tour.start} aria-label="Como funciona">
+          <Button data-tour="i-help" type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-xl shrink-0 text-muted-foreground" onClick={tour.start} aria-label="Como funciona">
             <CircleHelp className="w-4 h-4" />
           </Button>
         </div>
@@ -522,7 +526,7 @@ export default function PrivateInboxPage() {
               <Shield className="w-4 h-4" /> Críticas
               {openCount > 0 && <Badge className="bg-destructive text-white border-none text-[9px] h-4 min-w-4 justify-center px-1">{openCount}</Badge>}
             </TabsTrigger>
-{!isMember && (            <TabsTrigger value="curatorship" className="flex-1 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2">
+{!isMember && (            <TabsTrigger data-tour="i-curation" value="curatorship" className="flex-1 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2">
               <Sparkles className="w-4 h-4" /> Curadoria
               {pendingList && pendingList.length > 0 && <Badge className="bg-primary text-white border-none text-[9px] h-4 min-w-4 justify-center px-1">{pendingList.length}</Badge>}
             </TabsTrigger>)}
@@ -570,14 +574,14 @@ export default function PrivateInboxPage() {
                 </p>
               </Card>
             ) : (
-              visibleFeedbacks.map((f: any) => {
+              visibleFeedbacks.map((f: any, idx: number) => {
                 const c = contactOf(f);
                 const date: Date | null = f.createdAt?.toDate?.() || null;
                 const resolved = isResolved(f);
                 const first = String(f.userName || '').split(' ')[0] || 'Cliente';
                 const msg = defaultMessage(f.userName);
                 return (
-                  <Card key={f.id} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
+                  <Card key={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={cn('h-9 w-9 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl flex items-center justify-center font-black text-[10px] sm:text-xs uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').substring(0, 2)}</div>
