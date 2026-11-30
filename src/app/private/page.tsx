@@ -117,7 +117,7 @@ function TeamAccess({ uid, db, user }: { uid: string; db: any; user: any }) {
     setBusy(false);
   };
   return (
-    <Card className="rounded-2xl border-none shadow-sm p-4 bg-background space-y-3">
+    <Card data-tour="i-team" className="rounded-2xl border-none shadow-sm p-4 bg-background space-y-3">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-[10px] font-black uppercase tracking-widest">
         <Users className="w-4 h-4 text-primary" /> Equipe com acesso ao Inbox ({members?.length || 0}/5)
         <span className="ml-auto text-muted-foreground">{open ? 'fechar' : 'gerenciar'}</span>
@@ -163,7 +163,7 @@ export default function PrivateInboxPage() {
   const ownerUid = (isMember ? ownerParam : user?.uid) as string;
   const userDocRef = useMemo(() => (db && user && paramReady ? doc(db, 'users', ownerUid) : null), [db, user, paramReady, ownerUid]);
   const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
-  const tour = usePageTour(isMember ? null : userDocRef, userData, 'inboxTourDone');
+  const tour = usePageTour(isMember ? null : userDocRef, userData, 'inboxTourV2Done');
 
   useEffect(() => {
     if (!authLoading && !user) { const o = new URLSearchParams(window.location.search).get('owner'); router.replace(o ? `/login?convite=${encodeURIComponent(o)}` : '/login'); }
@@ -397,13 +397,18 @@ export default function PrivateInboxPage() {
   const defaultMessage = (name: string) =>
     `Olá, ${String(name || '').split(' ')[0] || 'tudo bem'}! Aqui é da ${company}. Vimos o seu feedback e queremos entender melhor o que aconteceu para resolver. Pode nos contar mais?`;
 
+  // Passos cujo alvo não existe na tela (ex.: motivos sem críticas, equipe para convidado) são pulados pelo tour.
   const tourSteps: TourStep[] = useMemo(
     () => [
-      { title: 'Seu Inbox 🛡️', text: 'Aqui chegam os feedbacks de 1 a 3 estrelas. Eles ficam só com você, não aparecem na sua página pública, e dá tempo de resolver antes de virar crítica aberta.' },
+      { title: 'Seu Inbox 🛡️', text: 'Aqui chegam os feedbacks de 1 a 3 estrelas. Eles ficam só com você, não aparecem na sua página pública, e você é avisado na hora (e lembrado se algum ficar parado).' },
       { target: 'i-info', title: 'O que chega aqui', text: 'Críticas vão para a aba "Críticas". Avaliações de 4 e 5 estrelas só com nota (sem comentário) esperam sua aprovação na "Curadoria".' },
+      { target: 'i-stats', title: 'Seus números', text: 'Críticas dos últimos 30 dias, quantas foram resolvidas, o tempo médio para resolver e quantas estão abertas há mais de 24 horas.' },
+      { target: 'i-reasons', title: 'Motivos mais citados', text: 'A IA identifica o motivo de cada crítica (espera, atendimento, preço…) e mostra o que mais incomoda seus clientes.' },
+      { target: 'i-team', title: 'Equipe', text: 'Convide até 5 pessoas pelo e-mail Google para ajudar a responder. Elas veem só o Inbox, nada de planos ou configurações.' },
       { target: 'i-tabs', title: 'Duas filas', text: 'Críticas: clientes que precisam de atenção. Curadoria: avaliações aguardando você aprovar antes de aparecerem no mural.', onEnter: () => setTab('critics') },
-      { target: 'i-filters', title: 'Novas e resolvidas', text: 'Veja o que ainda precisa de resposta e o que já foi resolvido. Marque como resolvido quando terminar.' },
-      { title: 'Responda em 1 toque', text: 'Se o cliente deixou contato, o botão abre o WhatsApp ou o e-mail com uma mensagem pronta. A sugestão da IA também fica disponível para copiar.' },
+      { target: 'i-filters', title: 'Novas, resolvidas e urgentes', text: 'Veja o que ainda precisa de resposta. "Mais urgentes" coloca no topo notas baixas, clientes com contato e críticas paradas há mais tempo.' },
+      { target: 'i-search', title: 'Busque, filtre e exporte', text: 'Procure por nome, texto ou motivo, filtre por nota ou responsável e baixe tudo em CSV para o Excel.' },
+      { target: 'i-card', title: 'Cada crítica', text: 'O selo mostra há quanto tempo está aberta. Em "Equipe" você define o responsável e deixa uma nota interna. Responda em 1 toque pelo WhatsApp ou e-mail, copie a sugestão da IA e marque como resolvido.' },
     ],
     [],
   );
@@ -543,7 +548,7 @@ export default function PrivateInboxPage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <div className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[180px]">
+              <div data-tour="i-search" className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[180px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, texto, contato…" className="h-11 rounded-xl pl-9 bg-background text-xs font-bold" />
               </div>
@@ -577,7 +582,7 @@ export default function PrivateInboxPage() {
                 const first = String(f.userName || '').split(' ')[0] || 'Cliente';
                 const msg = defaultMessage(f.userName);
                 return (
-                  <Card key={f.id} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
+                  <Card key={f.id} data-tour={f.id === visibleFeedbacks[0]?.id ? 'i-card' : undefined} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={cn('h-9 w-9 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl flex items-center justify-center font-black text-[10px] sm:text-xs uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').substring(0, 2)}</div>
