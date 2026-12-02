@@ -1045,7 +1045,7 @@ export default function PPEditorPage() {
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body w-full overflow-hidden text-foreground">
-      <header className="bg-background border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-background/95">
+      <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
           <button 
             ref={toggleButtonRef}
@@ -1094,7 +1094,7 @@ export default function PPEditorPage() {
       <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} pendingCount={currentSelection.filter(t => t.status === 'pending').length} />
 
       <main className="flex-1 flex overflow-hidden relative w-full h-full pt-16 md:pt-20">
-        <aside data-tour="e-panel" className="hidden lg:flex w-[340px] bg-background border-r flex flex-col shrink-0 h-full shadow-2xl z-50">
+        <aside data-tour="e-panel" className="hidden lg:flex w-[340px] bg-surface border-r flex flex-col shrink-0 h-full shadow-2xl z-50">
           <PublicPageSettings 
             themeColor={themeColor} setThemeColor={setThemeColor} secondaryColor={secondaryColor} setSecondaryColor={setSecondaryColor}
             layout={layout} setLayout={setLayout} logoUrl={logoUrl} setLogoUrl={setLogoUrl}

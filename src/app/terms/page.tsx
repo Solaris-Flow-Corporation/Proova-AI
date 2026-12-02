@@ -67,7 +67,7 @@ export default function TermsPage() {
 
         <div className="grid gap-6">
           {/* 1. OBJETO */}
-          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-background group hover:shadow-md transition-shadow">
+          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-surface group hover:shadow-md transition-shadow">
             <CardHeader className="p-6 md:p-8 pb-3">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary shadow-inner">
@@ -84,7 +84,7 @@ export default function TermsPage() {
           </Card>
 
           {/* 2. GOOGLE */}
-          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-background group hover:shadow-md transition-shadow">
+          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-surface group hover:shadow-md transition-shadow">
             <CardHeader className="p-6 md:p-8 pb-3">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary shadow-inner">
@@ -103,7 +103,7 @@ export default function TermsPage() {
           </Card>
 
           {/* 3. IA */}
-          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-background group hover:shadow-md transition-shadow">
+          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-surface group hover:shadow-md transition-shadow">
             <CardHeader className="p-6 md:p-8 pb-3">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary shadow-inner">
@@ -124,7 +124,7 @@ export default function TermsPage() {
           </Card>
 
           {/* 4. PROVA SOCIAL */}
-          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-background group hover:shadow-md transition-shadow">
+          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-surface group hover:shadow-md transition-shadow">
             <CardHeader className="p-6 md:p-8 pb-3">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary shadow-inner">
@@ -143,7 +143,7 @@ export default function TermsPage() {
           </Card>
 
           {/* 5. PAGAMENTOS */}
-          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-background group hover:shadow-md transition-shadow">
+          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-surface group hover:shadow-md transition-shadow">
             <CardHeader className="p-6 md:p-8 pb-3">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary shadow-inner">
@@ -160,7 +160,7 @@ export default function TermsPage() {
           </Card>
 
           {/* 6. RESPONSABILIDADE */}
-          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-background group hover:shadow-md transition-shadow">
+          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-surface group hover:shadow-md transition-shadow">
             <CardHeader className="p-6 md:p-8 pb-3">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary shadow-inner">
@@ -177,7 +177,7 @@ export default function TermsPage() {
           </Card>
 
           {/* 7. VINCULAÇÃO DA COMPRA */}
-          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-background group hover:shadow-md transition-shadow">
+          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-surface group hover:shadow-md transition-shadow">
             <CardHeader className="p-6 md:p-8 pb-3">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary shadow-inner">

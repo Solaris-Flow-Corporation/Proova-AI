@@ -209,7 +209,7 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
 
   return (
     <div className="h-screen flex flex-col font-body bg-muted/30 overflow-hidden">
-      <header className="bg-background border-b h-16 md:h-24 flex items-center px-4 md:px-6 shrink-0 z-50 shadow-sm backdrop-blur-md bg-background/95">
+      <header className="bg-surface border-b h-16 md:h-24 flex items-center px-4 md:px-6 shrink-0 z-50 shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-4 flex-1">
           <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-full h-10 w-10 text-muted-foreground hover:text-primary">
             <ArrowLeft className="w-5 h-5" />

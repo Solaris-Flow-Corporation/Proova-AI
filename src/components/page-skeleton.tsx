@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export function PageSkeleton() {
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col" role="status" aria-label="Carregando">
-      <div className="fixed top-0 w-full h-16 md:h-20 border-b bg-background flex items-center gap-3 px-3 z-[120]">
+      <div className="fixed top-0 w-full h-16 md:h-20 border-b bg-surface flex items-center gap-3 px-3 z-[120]">
         <Skeleton className="h-10 w-10 rounded-xl" />
         <Skeleton className="h-8 w-36 md:w-52" />
         <Skeleton className="ml-auto h-9 w-9 rounded-full" />
