@@ -131,9 +131,9 @@ export function ScrollProgress() {
 export function Aurora() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-0 overflow-hidden">
-      <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-[420px] w-[720px] max-w-[140vw] rounded-full bg-primary/20 blur-[110px] animate-orb" />
-      <div className="absolute top-40 -left-24 h-72 w-72 rounded-full bg-orange-400/15 blur-[90px] animate-orb-slow" />
-      <div className="absolute top-20 -right-24 h-72 w-72 rounded-full bg-amber-300/15 blur-[90px] animate-orb-slow [animation-delay:-6s]" />
+      <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-[420px] w-[720px] max-w-[140vw] rounded-full bg-primary/30 blur-[110px] animate-orb" />
+      <div className="absolute top-40 -left-24 h-72 w-72 rounded-full bg-orange-400/25 blur-[90px] animate-orb-slow" />
+      <div className="absolute top-20 -right-24 h-72 w-72 rounded-full bg-amber-300/25 blur-[90px] animate-orb-slow [animation-delay:-6s]" />
     </div>
   );
 }

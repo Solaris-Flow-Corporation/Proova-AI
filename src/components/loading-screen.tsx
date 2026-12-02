@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
  */
 export function LoadingScreen({ fullScreen = true, className }: { fullScreen?: boolean; className?: string }) {
   return (
-    <div className={cn(
+    <div data-loading-screen className={cn(
       "flex flex-col items-center justify-center bg-background transition-colors duration-500",
       fullScreen ? "fixed inset-0 z-[100]" : "w-full h-full py-20",
       className
