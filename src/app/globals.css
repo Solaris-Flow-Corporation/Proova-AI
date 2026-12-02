@@ -77,3 +77,20 @@
   .animate-orb, .animate-orb-slow, .animate-float, .animate-text-shine, .animate-pop { animation: none !important; }
 }
 
+
+/* Modo claro: o app inteiro usa o fundo da hero da landing (branco com brilhos laranja suaves).
+   O brilho fica fixo no topo da tela; as páginas ficam transparentes para ele aparecer.
+   Cartões, cabeçalhos e campos continuam brancos. O modo escuro não muda. */
+:root:not(.dark) body {
+  background-color: #fff;
+  background-image:
+    radial-gradient(70% 440px at 50% -90px, hsl(var(--primary) / 0.20), transparent 72%),
+    radial-gradient(340px 340px at -6% 240px, hsl(26 95% 58% / 0.15), transparent 70%),
+    radial-gradient(340px 340px at 106% 150px, hsl(40 95% 62% / 0.15), transparent 70%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+:root:not(.dark) .min-h-screen.bg-muted\/20,
+:root:not(.dark) .min-h-screen.bg-background {
+  background-color: transparent;
+}
