@@ -8,7 +8,7 @@
     color-scheme: light;
     --background: 27 100% 97.5%;
     --foreground: 0 0% 3.9%;
-    --card: 27 100% 97.5%;
+    --card: 26 100% 94%;
     --card-foreground: 0 0% 3.9%;
     --popover: 27 100% 97.5%;
     --popover-foreground: 0 0% 3.9%;
@@ -79,8 +79,9 @@
 
 
 /* Modo claro: o app inteiro usa o fundo da hero da landing (pêssego com brilhos laranja).
-   Páginas e a tela de carregamento mostram esse fundo; cartões, cabeçalhos e campos usam a versão mais clara
-   da mesma cor (--background/--card). O modo escuro não muda. */
+   Páginas e a tela de carregamento mostram esse fundo; cabeçalhos e campos usam a versão mais clara
+   da mesma cor (--background). Os cartões (--card) usam a cor base do fundo (26 100% 94%) só no modo claro.
+   O modo escuro não muda. */
 :root:not(.dark) body,
 :root:not(.dark) [data-loading-screen] {
   background-color: hsl(26 100% 94%);
