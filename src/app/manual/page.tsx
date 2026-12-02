@@ -116,7 +116,7 @@ export default function ManualPage() {
            </TabsList>
 
            <TabsContent value="introducao" className="animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
-              <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-background">
+              <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-surface">
                  <div className="grid md:grid-cols-2 gap-0">
                     <div className="p-8 md:p-12 space-y-6">
                        <Badge className="bg-primary/10 text-primary border-none text-[10px] font-black uppercase tracking-widest">Passo Inicial</Badge>
@@ -184,7 +184,7 @@ export default function ManualPage() {
            </TabsContent>
 
            <TabsContent value="cards" className="animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
-              <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-background">
+              <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-surface">
                  <div className="p-8 md:p-16 text-center space-y-8 max-w-3xl mx-auto">
                     <div className="mx-auto w-16 h-16 rounded-2xl bg-primary text-white flex items-center justify-center shadow-lg shadow-primary/20"><Share2 className="w-8 h-8" /></div>
                     <div className="space-y-4">

@@ -459,7 +459,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
       {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
-      <header className="bg-background border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-background/95">
+      <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
           <button 
             ref={toggleButtonRef}
@@ -522,7 +522,7 @@ export default function SettingsPage() {
            </TabsList>
 
            <TabsContent value="perfil" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
-              <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-background">
+              <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-4">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Fingerprint className="w-5 h-5 text-primary" /> Dados do Usuário</CardTitle>
                     <CardDescription className="text-xs font-medium">Informações básicas da sua conta de acesso.</CardDescription>
@@ -579,7 +579,7 @@ export default function SettingsPage() {
               </Card>
 
               {userData?.membershipStatus !== 'gold' && userData?.membershipStatus !== 'enterprise' && (
-                <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-background">
+                <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                    <CardHeader className="p-6 md:p-8 pb-4">
                       <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Mail className="w-5 h-5 text-primary" /> Pagou com outro e-mail?</CardTitle>
                       <CardDescription className="text-xs font-medium">Informe o e-mail usado na compra. Enviaremos um código para ele e, ao confirmar, o plano é ativado nesta conta.</CardDescription>
@@ -608,7 +608,7 @@ export default function SettingsPage() {
               )}
 
               {(userData?.membershipStatus === 'gold' || userData?.membershipStatus === 'enterprise') && (
-                <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-background">
+                <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                    <CardHeader className="p-6 md:p-8 pb-4">
                       <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Shield className="w-5 h-5 text-primary" /> Garantia de 7 dias</CardTitle>
                       <CardDescription className="text-xs font-medium">Não gostou? Você pode pedir o reembolso em até 7 dias após a contratação.</CardDescription>
@@ -637,7 +637,7 @@ export default function SettingsPage() {
            </TabsContent>
 
            <TabsContent value="negocio" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
-              <Card data-tour="s-business" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-background">
+              <Card data-tour="s-business" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-4">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Identidade Comercial</CardTitle>
                     <CardDescription className="text-xs font-medium">Como sua empresa é vista na web e seus links oficiais.</CardDescription>
@@ -735,7 +735,7 @@ export default function SettingsPage() {
            </TabsContent>
 
            <TabsContent value="google" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
-              <Card data-tour="s-google" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-background">
+              <Card data-tour="s-google" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-4">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Globe className="w-5 h-5 text-primary" /> Automação G-Boost</CardTitle>
                     <CardDescription className="text-xs font-medium">Conecte seu perfil do Google Maps para impulsionar seu SEO Local.</CardDescription>

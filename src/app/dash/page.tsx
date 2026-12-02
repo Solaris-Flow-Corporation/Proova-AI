@@ -669,7 +669,7 @@ export default function DashPage() {
         </div>
       )}
 
-      <header className="bg-background border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-background/95">
+      <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2">
           <button 
             data-tour="menu"
@@ -735,7 +735,7 @@ export default function DashPage() {
               </button>
             </header>
 
-            <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden bg-background">
+            <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden bg-surface">
               <div className={cn(activeHash === 'qr' ? 'p-3' : 'p-5', 'sm:p-8 md:p-12')}>
                 {activeHash === 'link-coleta' && (
                   <div className="max-w-md mx-auto space-y-8">
@@ -929,7 +929,7 @@ export default function DashPage() {
             {/* Topo Compacto: Métricas Lado a Lado */}
             <div className="grid grid-cols-2 gap-3 md:gap-6" data-tour="metrics">
               {/* Card 1: Elogios Coletados */}
-              <Card className="border-none shadow-xl rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-8 transition-all group relative overflow-hidden bg-background">
+              <Card className="border-none shadow-xl rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-8 transition-all group relative overflow-hidden bg-surface">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
                 <div className="flex items-center justify-between mb-4 relative z-10">
                   <div className="p-2 rounded-xl bg-primary/10 text-primary"><Star className="w-4 h-4 fill-primary" /></div>
@@ -945,7 +945,7 @@ export default function DashPage() {
               </Card>
 
               {/* Card 2: Respostas IA (Automação Ativa) */}
-              <Card className="border-none shadow-xl rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-8 transition-all group relative overflow-hidden bg-background border border-primary/10">
+              <Card className="border-none shadow-xl rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-8 transition-all group relative overflow-hidden bg-surface border border-primary/10">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
                 <div className="flex items-center justify-between mb-4 relative z-10">
                   <div className="p-2 rounded-xl bg-primary/10 text-primary"><Bot className="w-4 h-4" /></div>
@@ -1005,7 +1005,7 @@ export default function DashPage() {
                 {apiSuggestions.map((r: any) => {
                   const reply: string = localReplies[r.id] ?? r.aiReply ?? '';
                   return (
-                  <Card key={r.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-background group hover:shadow-xl transition-all border-l-4 border-l-primary/30">
+                  <Card key={r.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-surface group hover:shadow-xl transition-all border-l-4 border-l-primary/30">
                      <CardContent className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                            <div className="flex items-center gap-3">
@@ -1085,7 +1085,7 @@ export default function DashPage() {
 
                 {/* Renderizar Depoimentos do Firestore */}
                 {approvedTestimonials.map((t: any) => (
-                  <Card key={t.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-background group hover:shadow-xl transition-all">
+                  <Card key={t.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-surface group hover:shadow-xl transition-all">
                      <CardContent className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                            <div className="flex items-center gap-3">

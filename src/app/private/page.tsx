@@ -117,7 +117,7 @@ function TeamAccess({ uid, db, user }: { uid: string; db: any; user: any }) {
     setBusy(false);
   };
   return (
-    <Card data-tour="i-team" className="rounded-2xl border-none shadow-sm p-4 bg-background space-y-3">
+    <Card data-tour="i-team" className="rounded-2xl border-none shadow-sm p-4 bg-surface space-y-3">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-[10px] font-black uppercase tracking-widest">
         <Users className="w-4 h-4 text-primary" /> Equipe com acesso ao Inbox ({members?.length || 0}/5)
         <span className="ml-auto text-muted-foreground">{open ? 'fechar' : 'gerenciar'}</span>
@@ -420,7 +420,7 @@ export default function PrivateInboxPage() {
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
       {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
-      <header className="bg-background border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-background/95">
+      <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
           {!isMember && (
           <button
@@ -468,7 +468,7 @@ export default function PrivateInboxPage() {
           </Button>
         </div>
 
-        <Card data-tour="i-info" className="rounded-3xl border-none shadow-sm p-5 md:p-6 space-y-3 bg-background">
+        <Card data-tour="i-info" className="rounded-3xl border-none shadow-sm p-5 md:p-6 space-y-3 bg-surface">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><Shield className="w-5 h-5" /></div>
             <p className="text-sm font-black uppercase tracking-tight">Reputation Shield</p>
@@ -493,7 +493,7 @@ export default function PrivateInboxPage() {
             { label: 'Tempo médio p/ resolver', value: fmtDuration(inboxStats.avgMs) },
             { label: 'Abertas há +24 h', value: String(inboxStats.stale), warn: inboxStats.stale > 0 },
           ].map((s) => (
-            <Card key={s.label} className="rounded-2xl border-none shadow-sm p-4 bg-background">
+            <Card key={s.label} className="rounded-2xl border-none shadow-sm p-4 bg-surface">
               <p className={cn('text-xl md:text-2xl font-black tabular-nums', (s as any).warn && 'text-amber-600')}>{s.value}</p>
               <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground mt-1">{s.label}</p>
             </Card>
@@ -501,7 +501,7 @@ export default function PrivateInboxPage() {
         </div>
 
         {topReasons.rows.length > 0 && (
-          <Card data-tour="i-reasons" className="rounded-2xl border-none shadow-sm p-4 md:p-5 bg-background space-y-3">
+          <Card data-tour="i-reasons" className="rounded-2xl border-none shadow-sm p-4 md:p-5 bg-surface space-y-3">
             <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Motivos mais citados · 30 dias</p>
             {topReasons.rows.map(([id, n]) => (
               <div key={id} className="space-y-1">
@@ -584,7 +584,7 @@ export default function PrivateInboxPage() {
                 const first = String(f.userName || '').split(' ')[0] || 'Cliente';
                 const msg = defaultMessage(f.userName);
                 return (
-                  <Card key={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-background break-words', resolved && 'opacity-70')}>
+                  <Card key={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-surface break-words', resolved && 'opacity-70')}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={cn('h-9 w-9 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl flex items-center justify-center font-black text-[10px] sm:text-xs uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').substring(0, 2)}</div>
@@ -696,7 +696,7 @@ export default function PrivateInboxPage() {
               </Card>
             ) : (
               pendingList?.map((t: any) => (
-                <Card key={t.id} className="rounded-[2rem] border-none shadow-sm overflow-hidden p-5 md:p-7 space-y-4 bg-background">
+                <Card key={t.id} className="rounded-[2rem] border-none shadow-sm overflow-hidden p-5 md:p-7 space-y-4 bg-surface">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="h-10 w-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary font-black text-xs uppercase shrink-0">{String(t.userName || 'C').substring(0, 2)}</div>
