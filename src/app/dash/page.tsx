@@ -118,7 +118,7 @@ import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { REVIEW_RETENTION_DAYS, REVIEW_RETENTION_MS } from '@/lib/reviews/types';
 import { saveGooglePlace } from '@/lib/google-place-client';
 import { normalizeBrWhatsapp, whatsappLink, maskBrPhone } from '@/lib/whatsapp';
-import { doc, collection, query, updateDoc, orderBy, limit, where, getDocs, Timestamp, serverTimestamp, arrayUnion, deleteField } from 'firebase/firestore';
+import { doc, collection, query, updateDoc, orderBy, limit, where, getDocs, startAfter, getCountFromServer, Timestamp, serverTimestamp, arrayUnion, deleteField } from 'firebase/firestore';
 import Link from 'next/link';
 import { Switch } from '@/components/ui/switch';
 import { signOut } from 'firebase/auth';
@@ -134,6 +134,9 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { useNotifications } from '@/hooks/use-notifications';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { regenerateReplyAction } from '@/app/actions/ai-reply-actions';
+
+/** Quantos depoimentos aparecem por vez no painel (e quantos "Carregar mais" traz). */
+const TESTIMONIALS_PAGE_SIZE = 15;
 
 /** Dias restantes até a avaliação do Google ser apagada (null se ainda não há data do servidor). */
 function reviewDaysLeft(r: any): number | null {
@@ -292,25 +295,86 @@ export default function DashPage() {
       })[0] || null;
   }, [announcementsList]);
 
-  const allTestimonialsQuery = useMemo(() => (db && user ? collection(db, 'users', user.uid, 'testimonials') : null), [db, user]);
-  const { data: allFetchedTestimonials, loading: testimonialsLoading } = useCollection(allTestimonialsQuery);
+  // Depoimentos do link de coleta: nunca lemos a coleção inteira (cada documento lido é cobrado).
+  // A 1ª página (15, mais novos primeiro) fica em tempo real; "Carregar mais" busca as próximas 15 por vez.
+  // Índice composto necessário no Firestore (testimonials): status ASC + createdAt DESC.
+  const testimonialsCol = useMemo(() => (db && user ? collection(db, 'users', user.uid, 'testimonials') : null), [db, user]);
+  const firstPageQuery = useMemo(
+    () => (testimonialsCol ? query(testimonialsCol, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), limit(TESTIMONIALS_PAGE_SIZE)) : null),
+    [testimonialsCol]
+  );
+  const { data: firstPageTestimonials, loading: testimonialsLoading } = useCollection(firstPageQuery);
+  const [olderTestimonials, setOlderTestimonials] = useState<any[]>([]);
+  const [loadingMoreTestimonials, setLoadingMoreTestimonials] = useState(false);
+  const [reachedEndOfTestimonials, setReachedEndOfTestimonials] = useState(false);
 
-  const pendingTestimonialsCount = useMemo(() => (allFetchedTestimonials || []).filter((t: any) => t.status === 'pending').length, [allFetchedTestimonials]);
   const approvedTestimonials = useMemo(() => {
-    return (allFetchedTestimonials || [])
-      .filter((t: any) => t.status === 'approved')
-      .sort((a: any, b: any) => {
-        const dateA = a.createdAt?.toDate?.() || new Date(0);
-        const dateB = b.createdAt?.toDate?.() || new Date(0);
-        return dateB.getTime() - dateA.getTime();
-      });
-  }, [allFetchedTestimonials]);
+    const byId = new Map<string, any>();
+    // A 1ª página (tempo real) entra por último e vence em caso de id repetido.
+    [...olderTestimonials, ...((firstPageTestimonials as any[]) || [])].forEach((t) => byId.set(t.id, t));
+    return Array.from(byId.values()).sort((a: any, b: any) => {
+      const dateA = a.createdAt?.toDate?.() || new Date(0);
+      const dateB = b.createdAt?.toDate?.() || new Date(0);
+      return dateB.getTime() - dateA.getTime();
+    });
+  }, [firstPageTestimonials, olderTestimonials]);
+
+  const hasMoreTestimonials = !reachedEndOfTestimonials && ((firstPageTestimonials as any[] | null)?.length ?? 0) >= TESTIMONIALS_PAGE_SIZE;
+
+  const loadMoreTestimonials = async () => {
+    if (!testimonialsCol || loadingMoreTestimonials || !hasMoreTestimonials) return;
+    const last = approvedTestimonials[approvedTestimonials.length - 1];
+    if (!last?.createdAt) return;
+    setLoadingMoreTestimonials(true);
+    try {
+      const snap = await getDocs(query(testimonialsCol, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), startAfter(last.createdAt), limit(TESTIMONIALS_PAGE_SIZE)));
+      setOlderTestimonials((prev) => [...prev, ...snap.docs.map((d) => ({ id: d.id, ...d.data() }))]);
+      if (snap.size < TESTIMONIALS_PAGE_SIZE) setReachedEndOfTestimonials(true);
+    } catch {
+      shadcnToast({ variant: "destructive", title: "Não foi possível carregar mais", description: "Tente novamente em instantes." });
+    } finally {
+      setLoadingMoreTestimonials(false);
+    }
+  };
+
+  // As páginas carregadas por "Carregar mais" não são em tempo real: ao editar um depoimento, atualiza a cópia local também.
+  const patchLoadedTestimonial = (id: string, patch: Record<string, any>) =>
+    setOlderTestimonials((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+
+  // Contadores por agregação (1 leitura a cada 1.000 documentos), em vez de baixar todos os depoimentos.
+  const [pendingTestimonialsCount, setPendingTestimonialsCount] = useState(0);
+  const [aiTestimonialsCount, setAiTestimonialsCount] = useState<number | null>(null);
+  const [periodTestimonialsCount, setPeriodTestimonialsCount] = useState<number | null>(null);
+  const newestApprovedId = (firstPageTestimonials as any[] | null)?.[0]?.id;
+
+  useEffect(() => {
+    if (!testimonialsCol) return;
+    let cancelled = false;
+    getCountFromServer(query(testimonialsCol, where('status', '==', 'pending')))
+      .then((s) => { if (!cancelled) setPendingTestimonialsCount(s.data().count); })
+      .catch(() => {});
+    // Índice composto: status ASC + aiReply ASC. Sem ele, cai no que já está carregado.
+    getCountFromServer(query(testimonialsCol, where('status', '==', 'approved'), where('aiReply', '>', '')))
+      .then((s) => { if (!cancelled) setAiTestimonialsCount(s.data().count); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [testimonialsCol, newestApprovedId]);
+
+  useEffect(() => {
+    if (!testimonialsCol || period === 'all') { setPeriodTestimonialsCount(null); return; }
+    let cancelled = false;
+    const cutoff = Timestamp.fromMillis(Date.now() - parseInt(period) * 24 * 60 * 60 * 1000);
+    getCountFromServer(query(testimonialsCol, where('status', '==', 'approved'), where('createdAt', '>=', cutoff)))
+      .then((s) => { if (!cancelled) setPeriodTestimonialsCount(s.data().count); })
+      .catch(() => { if (!cancelled) setPeriodTestimonialsCount(null); });
+    return () => { cancelled = true; };
+  }, [testimonialsCol, period, newestApprovedId]);
 
   const aiRepliesCount = useMemo(() => {
-    const firestoreCount = (approvedTestimonials || []).filter((t: any) => !!t.aiReply).length;
+    const firestoreCount = aiTestimonialsCount ?? approvedTestimonials.filter((t: any) => !!t.aiReply).length;
     const apiCount = apiSuggestions.filter((r: any) => !!r.aiReply).length;
     return firestoreCount + apiCount;
-  }, [approvedTestimonials, apiSuggestions]);
+  }, [aiTestimonialsCount, approvedTestimonials, apiSuggestions]);
 
   const membershipLabel = useMemo(() => {
     const status = userData?.membershipStatus;
@@ -478,12 +542,16 @@ export default function DashPage() {
     if (!db || !user) return;
     try {
       await updateDoc(doc(db, 'users', user.uid, 'testimonials', id), { aiReply: draft, aiReplyDraft: deleteField() });
+      patchLoadedTestimonial(id, { aiReply: draft, aiReplyDraft: undefined });
       shadcnToast({ title: "Resposta publicada", description: "Ela já aparece na sua página pública." });
     } catch { shadcnToast({ variant: "destructive", title: "Erro ao publicar" }); }
   };
   const discardDraft = async (id: string) => {
     if (!db || !user) return;
-    try { await updateDoc(doc(db, 'users', user.uid, 'testimonials', id), { aiReplyDraft: deleteField() }); }
+    try {
+      await updateDoc(doc(db, 'users', user.uid, 'testimonials', id), { aiReplyDraft: deleteField() });
+      patchLoadedTestimonial(id, { aiReplyDraft: undefined });
+    }
     catch { shadcnToast({ variant: "destructive", title: "Erro ao descartar" }); }
   };
 
@@ -553,7 +621,9 @@ export default function DashPage() {
         // Nota baixa ainda sem resposta publicada: a nova versão continua sendo rascunho.
         const current: any = (approvedTestimonials || []).find((x: any) => x.id === id);
         const stayDraft = stars <= 3 && !current?.aiReply;
-        await updateDoc(tRef, stayDraft ? { aiReplyDraft: result.reply } : { aiReply: result.reply });
+        const patch = stayDraft ? { aiReplyDraft: result.reply } : { aiReply: result.reply };
+        await updateDoc(tRef, patch);
+        patchLoadedTestimonial(id, patch);
       }
 
       shadcnToast({ title: "Resposta Atualizada ✨", description: `Nova sugestão gerada. Restam ${result.remaining} de ${result.limit} respostas por IA neste mês.` });
@@ -568,9 +638,10 @@ export default function DashPage() {
   const filteredMetrics = useMemo(() => {
     if (period === 'all') return { count: (userData?.testimonialsCount || 0) + apiSuggestions.length, label: 'Total acumulado' };
     const cutoff = new Date(Date.now() - parseInt(period) * 24 * 60 * 60 * 1000);
-    const count = (approvedTestimonials || []).filter((t: any) => (t.createdAt?.toDate?.() || new Date()) >= cutoff).length + apiSuggestions.length;
-    return { count, label: `Últimos ${period} dias` };
-  }, [approvedTestimonials, period, userData, apiSuggestions]);
+    // Contagem por agregação; enquanto ela não chega (ou se falhar), usa o que já está carregado.
+    const firestoreCount = periodTestimonialsCount ?? (approvedTestimonials || []).filter((t: any) => (t.createdAt?.toDate?.() || new Date()) >= cutoff).length;
+    return { count: firestoreCount + apiSuggestions.length, label: `Últimos ${period} dias` };
+  }, [approvedTestimonials, period, userData, apiSuggestions, periodTestimonialsCount]);
 
   if (authLoading || userDataLoading || !userData) return <PageSkeleton />;
 
@@ -1013,7 +1084,7 @@ export default function DashPage() {
                 })}
 
                 {/* Renderizar Depoimentos do Firestore */}
-                {approvedTestimonials.slice(0, 5).map((t: any) => (
+                {approvedTestimonials.map((t: any) => (
                   <Card key={t.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-background group hover:shadow-xl transition-all">
                      <CardContent className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1108,6 +1179,24 @@ export default function DashPage() {
                      </CardContent>
                   </Card>
                 ))}
+
+                {approvedTestimonials.length > 0 && (
+                  hasMoreTestimonials ? (
+                    <Button
+                      variant="outline"
+                      onClick={loadMoreTestimonials}
+                      disabled={loadingMoreTestimonials}
+                      className="w-full h-12 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-2"
+                    >
+                      {loadingMoreTestimonials && <Loader2 className="w-4 h-4 animate-spin" />}
+                      Carregar mais
+                    </Button>
+                  ) : (
+                    <p className="py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                      Você chegou ao fim dos depoimentos
+                    </p>
+                  )
+                )}
               </div>
             </section>
           </div>
