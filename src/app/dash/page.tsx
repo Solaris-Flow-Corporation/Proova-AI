@@ -337,6 +337,20 @@ export default function DashPage() {
     }
   };
 
+  // Lista única do painel: avaliações do Google primeiro, depois os depoimentos. O limite de 15 vale para o total
+  // visível (Google + depoimentos); "Carregar mais" mostra +15 e só busca mais depoimentos no Firestore quando precisa.
+  const [visibleFeedCount, setVisibleFeedCount] = useState(TESTIMONIALS_PAGE_SIZE);
+  const feedTotal = apiSuggestions.length + approvedTestimonials.length;
+  const visibleGoogleCount = Math.min(visibleFeedCount, apiSuggestions.length);
+  const visibleTestimonialsCount = Math.max(0, visibleFeedCount - apiSuggestions.length);
+  const hasMoreFeed = visibleFeedCount < feedTotal || hasMoreTestimonials;
+
+  const handleLoadMoreFeed = async () => {
+    const next = visibleFeedCount + TESTIMONIALS_PAGE_SIZE;
+    if (next > feedTotal && hasMoreTestimonials) await loadMoreTestimonials();
+    setVisibleFeedCount(next);
+  };
+
   // As páginas carregadas por "Carregar mais" não são em tempo real: ao editar um depoimento, atualiza a cópia local também.
   const patchLoadedTestimonial = (id: string, patch: Record<string, any>) =>
     setOlderTestimonials((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
@@ -914,10 +928,10 @@ export default function DashPage() {
               </div>
               <div className="w-full sm:w-48">
                 <Select value={period} onValueChange={(val: any) => setPeriod(val)}>
-                  <SelectTrigger className="h-11 rounded-xl bg-background border-primary/20 text-[11px] font-bold uppercase tracking-wider">
+                  <SelectTrigger className="h-11 rounded-xl bg-surface border-primary/20 text-[11px] font-bold uppercase tracking-wider">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent align="end">
+                  <SelectContent align="end" className="bg-surface">
                     <SelectItem value="7">Últimos 7 dias</SelectItem>
                     <SelectItem value="30">Últimos 30 dias</SelectItem>
                     <SelectItem value="all">Todo o período</SelectItem>
@@ -1002,7 +1016,7 @@ export default function DashPage() {
                 )}
 
                 {/* Avaliações do Google Maps com rascunho de resposta da IA */}
-                {apiSuggestions.map((r: any) => {
+                {apiSuggestions.slice(0, visibleGoogleCount).map((r: any) => {
                   const reply: string = localReplies[r.id] ?? r.aiReply ?? '';
                   return (
                   <Card key={r.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-surface group hover:shadow-xl transition-all border-l-4 border-l-primary/30">
@@ -1084,7 +1098,7 @@ export default function DashPage() {
                 })}
 
                 {/* Renderizar Depoimentos do Firestore */}
-                {approvedTestimonials.map((t: any) => (
+                {approvedTestimonials.slice(0, visibleTestimonialsCount).map((t: any) => (
                   <Card key={t.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-surface group hover:shadow-xl transition-all">
                      <CardContent className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1180,11 +1194,11 @@ export default function DashPage() {
                   </Card>
                 ))}
 
-                {approvedTestimonials.length > 0 && (
-                  hasMoreTestimonials ? (
+                {(hasMoreFeed || feedTotal > TESTIMONIALS_PAGE_SIZE) && (
+                  hasMoreFeed ? (
                     <Button
                       variant="outline"
-                      onClick={loadMoreTestimonials}
+                      onClick={handleLoadMoreFeed}
                       disabled={loadingMoreTestimonials}
                       className="w-full h-12 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-2"
                     >
@@ -1193,7 +1207,7 @@ export default function DashPage() {
                     </Button>
                   ) : (
                     <p className="py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                      Você chegou ao fim dos depoimentos
+                      Você chegou ao fim das avaliações
                     </p>
                   )
                 )}
