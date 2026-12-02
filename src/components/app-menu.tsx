@@ -213,7 +213,7 @@ export function AppSideMenu({
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
       <SheetContent
         side="left"
-        className="w-full max-w-[300px] border-none shadow-2xl bg-background p-0 flex flex-col h-[100dvh] overflow-hidden z-[110]"
+        className="w-full max-w-[300px] border-none shadow-2xl bg-surface p-0 flex flex-col h-[100dvh] overflow-hidden z-[110]"
         onPointerDownOutside={(e) => {
           if (toggleRef.current?.contains(e.target as Node)) {
             e.preventDefault();

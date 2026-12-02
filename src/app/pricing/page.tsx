@@ -199,7 +199,7 @@ export default function PricingPage() {
 
   return (
     <div className="min-h-screen bg-background font-body text-foreground flex flex-col overflow-x-hidden">
-      <header className="bg-background border-b h-16 md:h-28 flex items-center px-2 md:px-4 fixed top-0 w-full z-[100] shadow-sm backdrop-blur-md bg-background/95">
+      <header className="bg-surface border-b h-16 md:h-28 flex items-center px-2 md:px-4 fixed top-0 w-full z-[100] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 md:gap-4 flex-1">
           <Link href={user ? "/dash" : "/"}>
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary transition-all border-none shadow-none bg-transparent hover:bg-transparent select-none">
