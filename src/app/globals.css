@@ -6,24 +6,24 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: 0 0% 100%;
+    --background: 27 100% 97.5%;
     --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
+    --card: 27 100% 97.5%;
     --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
+    --popover: 27 100% 97.5%;
     --popover-foreground: 0 0% 3.9%;
     --primary: 24.6 95% 53.1%;
     --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
+    --secondary: 26 70% 93%;
     --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
+    --muted: 26 70% 93%;
     --muted-foreground: 0 0% 45.1%;
     --accent: 24.6 95% 53.1%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
+    --border: 26 45% 85%;
+    --input: 26 45% 85%;
     --ring: 24.6 95% 53.1%;
     --radius: 0.5rem;
   }
@@ -78,15 +78,16 @@
 }
 
 
-/* Modo claro: o app inteiro usa o fundo da hero da landing (branco com brilhos laranja suaves).
-   O brilho fica fixo no topo da tela; as páginas ficam transparentes para ele aparecer.
-   Cartões, cabeçalhos e campos continuam brancos. O modo escuro não muda. */
-:root:not(.dark) body {
-  background-color: #fff;
+/* Modo claro: o app inteiro usa o fundo da hero da landing (pêssego com brilhos laranja).
+   Páginas e a tela de carregamento mostram esse fundo; cartões, cabeçalhos e campos usam a versão mais clara
+   da mesma cor (--background/--card). O modo escuro não muda. */
+:root:not(.dark) body,
+:root:not(.dark) [data-loading-screen] {
+  background-color: hsl(26 100% 94%);
   background-image:
-    radial-gradient(70% 440px at 50% -90px, hsl(var(--primary) / 0.20), transparent 72%),
-    radial-gradient(340px 340px at -6% 240px, hsl(26 95% 58% / 0.15), transparent 70%),
-    radial-gradient(340px 340px at 106% 150px, hsl(40 95% 62% / 0.15), transparent 70%);
+    radial-gradient(70% 460px at 50% -90px, hsl(var(--primary) / 0.30), transparent 72%),
+    radial-gradient(360px 360px at -6% 240px, hsl(26 95% 58% / 0.24), transparent 70%),
+    radial-gradient(360px 360px at 106% 150px, hsl(40 95% 62% / 0.24), transparent 70%);
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
