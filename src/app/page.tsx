@@ -614,7 +614,7 @@ const FaqSection = () => (
 
 const Footer = () => {
   return (
-    <footer className="py-20 border-t bg-background">
+    <footer className="py-20 border-t bg-transparent dark:bg-background">
       <div className="container px-4 mx-auto flex flex-col items-center gap-12 text-center">
         <div className="relative w-[200px] h-[60px] opacity-40 grayscale">
            <Image src="/logo-proovaai-whitemode.png" alt="Logo Proova Footer Light" fill className="dark:hidden object-contain" />
