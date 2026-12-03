@@ -1,4 +1,4 @@
-import { getToken, isSupported, onMessage } from 'firebase/messaging';
+import { deleteToken, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { initializeFirebase } from '@/firebase';
 
 /** Pede permissão, registra o service worker e devolve o token FCM deste dispositivo. Lança Error com mensagem amigável. */
@@ -16,6 +16,31 @@ export async function getPushToken(): Promise<string> {
   const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration: reg });
   if (!token) throw new Error('Token não gerado.');
   return token;
+}
+
+const OFF_KEY = 'proova_push_off';
+/** True se o usuário desligou os avisos neste aparelho (a permissão do navegador segue concedida, então guardamos o desligado). */
+export function isPushOff(uid?: string | null): boolean {
+  try { return !!uid && localStorage.getItem(OFF_KEY) === uid; } catch { return false; }
+}
+export function setPushOff(uid: string, off: boolean) {
+  try { if (off) localStorage.setItem(OFF_KEY, uid); else if (localStorage.getItem(OFF_KEY) === uid) localStorage.removeItem(OFF_KEY); } catch { /* ignore */ }
+}
+
+/**
+ * Desativa os avisos NESTE aparelho: devolve o token atual (para o servidor esquecê-lo) e o invalida no FCM.
+ * A permissão do navegador continua concedida (só o usuário pode revogá-la), por isso o chamador guarda um "desligado" local.
+ * Devolve null se não havia token.
+ */
+export async function revokePushToken(): Promise<string | null> {
+  const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+  if (!vapidKey || typeof window === 'undefined' || !('Notification' in window) || !(await isSupported())) return null;
+  const { messaging } = initializeFirebase();
+  if (!messaging) return null;
+  const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
+  const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration: reg }).catch(() => '');
+  try { await deleteToken(messaging); } catch { /* já invalidado */ }
+  return token || null;
 }
 
 /**

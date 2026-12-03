@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'firebase/auth';
 import {
-  BarChart3, BookOpen, Copy, ExternalLink, Gem, Globe, Headphones, ImageIcon, Inbox, LayoutGrid, Link2, LogOut, QrCode, Settings, Shield, Sparkles, BellRing,
+  BarChart3, BookOpen, Copy, ExternalLink, Gem, Globe, Headphones, ImageIcon, Inbox, LayoutGrid, Link2, LogOut, QrCode, Settings, Shield, Sparkles, BellRing, BellOff,
   type LucideIcon,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
@@ -12,10 +12,11 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth, useUser, useFirestore, useDoc } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { getPushToken, listenForeground } from '@/lib/push-client';
+import { trackEvent } from '@/lib/track';
+import { getPushToken, isPushOff, listenForeground, revokePushToken, setPushOff } from '@/lib/push-client';
 
 /** Cor do selo de acordo com o plano (membershipLabel das páginas). */
 const PLAN_STYLE: Record<string, string> = {
@@ -105,6 +106,7 @@ export function AppSideMenu({
   const isPaid = ['gold', 'enterprise', 'trial'].includes(me?.membershipStatus);
   const [pushPerm, setPushPerm] = useState<'' | 'granted' | 'default' | 'denied' | 'unsupported'>('');
   const [pushBusy, setPushBusy] = useState(false);
+  const [pushOff, setPushOffState] = useState(false);
   const registerToken = async () => {
     const idToken = await auth?.currentUser?.getIdToken();
     if (!idToken) throw new Error('Sessão expirada. Entre novamente.');
@@ -116,7 +118,9 @@ export function AppSideMenu({
     if (!user || !isPaid || typeof window === 'undefined') return;
     if (!('Notification' in window) || !process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY) { setPushPerm('unsupported'); return; }
     setPushPerm(Notification.permission as any);
-    if (Notification.permission === 'granted') {
+    const off = isPushOff(user.uid);
+    setPushOffState(off);
+    if (Notification.permission === 'granted' && !off) {
       let done = false;
       try { done = sessionStorage.getItem('proova_push_synced') === user.uid; } catch {}
       if (!done) registerToken().then(() => { try { sessionStorage.setItem('proova_push_synced', user.uid); } catch {} }).catch(() => {});
@@ -125,18 +129,20 @@ export function AppSideMenu({
   }, [user, isPaid]);
   // Aviso recebido com o app aberto: mostra na tela (o FCM não aciona o service worker em primeiro plano).
   useEffect(() => {
-    if (pushPerm !== 'granted') return;
+    if (pushPerm !== 'granted' || pushOff) return;
     let unsub: (() => void) | undefined;
     let dead = false;
     listenForeground((m) => {
       toast({ title: m.title, description: m.body });
     }).then((u) => { if (dead) u(); else unsub = u; });
     return () => { dead = true; unsub?.(); };
-  }, [pushPerm]);
+  }, [pushPerm, pushOff]);
   const enablePush = async () => {
     setPushBusy(true);
     try {
       await registerToken();
+      if (user) setPushOff(user.uid, false);
+      setPushOffState(false);
       setPushPerm('granted');
       toast({ title: 'Avisos ativados', description: 'Você receberá alertas de críticas e lembretes neste aparelho.' });
     } catch (e: any) {
@@ -144,15 +150,36 @@ export function AppSideMenu({
       toast({ variant: 'destructive', title: 'Não foi possível ativar', description: e?.message || 'Tente novamente.' });
     } finally { setPushBusy(false); }
   };
+  const disablePush = async () => {
+    if (!user) return;
+    setPushBusy(true);
+    try {
+      const idToken = await auth?.currentUser?.getIdToken();
+      const token = await revokePushToken();
+      if (token && idToken) {
+        const r = await fetch('/api/push-token', { method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ token }) });
+        if (!r.ok) throw new Error('Não foi possível desativar neste aparelho.');
+      }
+      setPushOff(user.uid, true);
+      setPushOffState(true);
+      try { sessionStorage.removeItem('proova_push_synced'); } catch {}
+      toast({ title: 'Avisos desativados', description: 'Este aparelho não receberá mais alertas. Você pode reativar quando quiser.' });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Não foi possível desativar', description: e?.message || 'Tente novamente.' });
+    } finally { setPushBusy(false); }
+  };
   const logoUrl: string | null = ppData?.logoUrl && !/\.(mp4|webm|mov)(\?|$)/i.test(ppData.logoUrl) ? ppData.logoUrl : null;
   const [logoFailed, setLogoFailed] = useState(false);
   useEffect(() => { setLogoFailed(false); }, [logoUrl]);
 
-  const publicUrl = companySlug && typeof window !== 'undefined' ? `${window.location.origin}/pp/${companySlug}` : '';
-  const copyPublicUrl = async () => {
+  const collectionUrl = companySlug && typeof window !== 'undefined' ? `${window.location.origin}/c/${companySlug}` : '';
+  const copyCollectionUrl = async () => {
     try {
-      await navigator.clipboard.writeText(publicUrl);
-      toast({ title: 'Link copiado!', description: 'O link da sua página pública está na área de transferência.' });
+      await navigator.clipboard.writeText(collectionUrl);
+      trackEvent('link_copied');
+      // Mesma ativação do painel: a 1ª vez que o link de coleta é copiado/enviado fica gravada.
+      if (meRef && me && !me.firstLinkSharedAt) updateDoc(meRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
+      toast({ title: 'Link de coleta copiado!', description: 'Pronto para enviar ao cliente por WhatsApp.' });
     } catch {
       toast({ variant: 'destructive', title: 'Não foi possível copiar' });
     }
@@ -249,17 +276,21 @@ export function AppSideMenu({
                   className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-background hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
                   <ExternalLink className="w-3.5 h-3.5 text-primary" /> Ver página
                 </a>
-                <button type="button" onClick={copyPublicUrl}
+                <button type="button" onClick={copyCollectionUrl} title="Copia o link para o cliente avaliar"
                   className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-background hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
-                  <Copy className="w-3.5 h-3.5 text-primary" /> Copiar link
+                  <Copy className="w-3.5 h-3.5 text-primary" /> Link de coleta
                 </button>
               </div>
             )}
 
             {isPaid && pushPerm && pushPerm !== 'unsupported' && (
-              pushPerm === 'granted' ? (
-                <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2 text-[10px] font-black uppercase tracking-wider">
-                  <BellRing className="w-3.5 h-3.5 text-primary" /> <span className="flex-1">Avisos ativos neste aparelho</span>
+              pushPerm === 'granted' && !pushOff ? (
+                <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-1.5 text-[10px] font-black uppercase tracking-wider">
+                  <BellRing className="w-3.5 h-3.5 text-primary shrink-0" /> <span className="flex-1">Avisos ativos neste aparelho</span>
+                  <button type="button" onClick={disablePush} disabled={pushBusy} aria-label="Desativar avisos neste aparelho"
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground hover:text-destructive hover:border-destructive/30 transition-all disabled:opacity-50">
+                    <BellOff className="w-3 h-3" /> Desativar
+                  </button>
                 </div>
               ) : pushPerm === 'denied' ? (
                 <p className="rounded-xl border bg-muted/40 px-3 py-2 text-[10px] font-medium text-muted-foreground leading-snug">Avisos bloqueados no navegador. Libere as notificações deste site nas configurações para receber alertas de críticas.</p>

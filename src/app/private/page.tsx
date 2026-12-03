@@ -45,7 +45,7 @@ import { InboxSkeleton } from '@/components/inbox-skeleton';
 import { signOut } from 'firebase/auth';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
-import { getPushToken } from '@/lib/push-client';
+import { getPushToken, isPushOff, setPushOff } from '@/lib/push-client';
 
 type Filter = 'open' | 'resolved' | 'all';
 
@@ -87,11 +87,11 @@ function TeamPanel({ f, db, uid, people }: { f: any; db: any; uid: string; peopl
         <div className="space-y-2">
           <Input list={`team-${f.id}`} value={assignee} maxLength={40} placeholder="Responsável (ex.: Ana, recepção)"
             onChange={(e) => setAssignee(e.target.value)} onBlur={() => assignee.trim() !== (f.assignee || '') && save({ assignee: assignee.trim() || null })}
-            className="h-10 rounded-xl bg-background text-xs font-bold" />
+            className="h-10 rounded-xl bg-surface text-xs font-bold" />
           <datalist id={`team-${f.id}`}>{people.map((p) => <option key={p} value={p} />)}</datalist>
           <Textarea value={note} maxLength={600} rows={2} placeholder="Nota interna (o cliente não vê)"
             onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (f.internalNote || '') && save({ internalNote: note.trim() || null, internalNoteAt: serverTimestamp() })}
-            className="rounded-xl bg-background text-xs font-medium" />
+            className="rounded-xl bg-surface text-xs font-medium" />
         </div>
       )}
     </div>
@@ -272,7 +272,7 @@ export default function PrivateInboxPage() {
   useEffect(() => {
     if (!user || !isPaid || typeof window === 'undefined' || !('Notification' in window) || !process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY) return;
     if (Notification.permission === 'granted') {
-      getPushToken().then(sendTokenToServer).catch(() => {});
+      if (!isPushOff(user.uid)) getPushToken().then(sendTokenToServer).catch(() => {});
     } else if (Notification.permission === 'default') {
       try { if (localStorage.getItem('proova_push_dismissed') === '1') return; } catch {}
       setPushState('ask');
@@ -283,6 +283,7 @@ export default function PrivateInboxPage() {
     setPushState('busy');
     try {
       await sendTokenToServer(await getPushToken());
+      setPushOff(user!.uid, false);
       setPushState('hidden');
       toast({ title: 'Avisos ativados', description: 'Você será avisado no celular quando chegar um feedback crítico.' });
     } catch (e: any) {
@@ -524,7 +525,7 @@ export default function PrivateInboxPage() {
         )}
 
         <Tabs value={tab} onValueChange={setTab} className="w-full">
-          <TabsList data-tour="i-tabs" className="bg-background border rounded-2xl h-14 p-1 gap-2 w-full">
+          <TabsList data-tour="i-tabs" className="bg-surface border rounded-2xl h-14 p-1 gap-2 w-full">
             <TabsTrigger value="critics" className="flex-1 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2">
               <Shield className="w-4 h-4" /> Críticas
               {openCount > 0 && <Badge className="bg-destructive text-white border-none text-[9px] h-4 min-w-4 justify-center px-1">{openCount}</Badge>}
@@ -540,11 +541,11 @@ export default function PrivateInboxPage() {
             <div data-tour="i-filters" className="sticky top-[4.25rem] md:top-24 z-30 -mx-4 px-4 py-2 bg-background/95 backdrop-blur flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {([['open', `Novas${openCount ? ` (${openCount})` : ''}`], ['resolved', `Resolvidas${resolvedCount ? ` (${resolvedCount})` : ''}`], ['all', 'Todas']] as const).map(([k, label]) => (
                 <button key={k} type="button" onClick={() => setFilter(k)}
-                  className={cn('shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-wide transition-all', filter === k ? 'bg-primary text-white border-primary shadow-md' : 'bg-background hover:border-primary/30')}>
+                  className={cn('shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-wide transition-all', filter === k ? 'bg-primary text-white border-primary shadow-md' : 'bg-surface hover:border-primary/30')}>
                   {label}
                 </button>
               ))}
-              <button type="button" onClick={() => setSort((s) => (s === 'urgent' ? 'recent' : 'urgent'))} className="ml-auto shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-wide bg-background text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={() => setSort((s) => (s === 'urgent' ? 'recent' : 'urgent'))} className="ml-auto shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-wide bg-surface text-muted-foreground hover:text-foreground">
                 {sort === 'urgent' ? 'Mais urgentes' : 'Mais recentes'}
               </button>
             </div>
@@ -552,13 +553,13 @@ export default function PrivateInboxPage() {
             <div className="flex flex-wrap gap-2">
               <div data-tour="i-search" className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[180px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, texto, contato…" className="h-11 rounded-xl pl-9 bg-background text-xs font-bold" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, texto, contato…" className="h-11 rounded-xl pl-9 bg-surface text-xs font-bold" />
               </div>
-              <select value={ratingF} onChange={(e) => setRatingF(e.target.value as any)} className="h-11 flex-1 min-w-[8.5rem] rounded-xl border bg-background px-3 text-xs font-bold" aria-label="Filtrar por nota">
+              <select value={ratingF} onChange={(e) => setRatingF(e.target.value as any)} className="h-11 flex-1 min-w-[8.5rem] rounded-xl border bg-surface px-3 text-xs font-bold" aria-label="Filtrar por nota">
                 <option value="all">Todas as notas</option><option value="1">1 estrela</option><option value="2">2 estrelas</option><option value="3">3 estrelas</option>
               </select>
               {people.length > 0 && (
-                <select value={assigneeF} onChange={(e) => setAssigneeF(e.target.value)} className="h-11 flex-1 min-w-[8.5rem] rounded-xl border bg-background px-3 text-xs font-bold" aria-label="Filtrar por responsável">
+                <select value={assigneeF} onChange={(e) => setAssigneeF(e.target.value)} className="h-11 flex-1 min-w-[8.5rem] rounded-xl border bg-surface px-3 text-xs font-bold" aria-label="Filtrar por responsável">
                   <option value="all">Todos os responsáveis</option><option value="_none">Sem responsável</option>
                   {people.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>

@@ -63,7 +63,7 @@ import { getConsultantResponse, matchConsultantKey } from '@/lib/consultant-rule
 import { ppPlanOf } from '@/lib/pp-plans';
 import { toast } from '@/hooks/use-toast';
 import { PageSkeleton } from '@/components/page-skeleton';
-import { getPushToken } from '@/lib/push-client';
+import { getPushToken, isPushOff, setPushOff } from '@/lib/push-client';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { formatMessage } from '@/components/support/format-message';
@@ -193,7 +193,7 @@ export default function SupportPage() {
   useEffect(() => {
     if (!user || typeof window === 'undefined' || !('Notification' in window) || !process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY) return;
     if (Notification.permission === 'granted') {
-      getPushToken().then(sendTokenToServer).catch(() => {});
+      if (!isPushOff(user.uid)) getPushToken().then(sendTokenToServer).catch(() => {});
     } else if (Notification.permission === 'default') {
       try { if (localStorage.getItem('proova_push_dismissed') === '1') return; } catch {}
       setPushState('ask');
@@ -205,6 +205,7 @@ export default function SupportPage() {
     setPushState('busy');
     try {
       await sendTokenToServer(await getPushToken());
+      setPushOff(user!.uid, false);
       setPushState('hidden');
       toast({ title: 'Avisos ativados', description: 'Você será notificado quando o atendente entrar no chat.' });
     } catch (e: any) {
