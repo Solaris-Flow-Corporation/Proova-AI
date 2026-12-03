@@ -3,8 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { doc } from 'firebase/firestore';
-import { Lock, ArrowRight, Headphones } from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import { Lock, ArrowRight, Headphones, Loader2, ShieldCheck } from 'lucide-react';
+import { signOut } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/firebase';
+import { upgradePilotWithGoogle } from '@/lib/pilot';
+import { isGoogleCancel, isInAppBrowser, postLoginPath } from '@/lib/google-auth';
+import { toast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useDoc } from '@/firebase';
 import { lockReason } from '@/lib/trial';
 import { Button } from '@/components/ui/button';
@@ -21,6 +27,10 @@ const COPY = {
   trial_ended: {
     title: 'Seu teste terminou',
     text: 'Sem um plano ativo, o painel, o seu link de coleta, a página pública e o widget estão fora do ar. Seus depoimentos e configurações estão salvos e tudo volta na hora depois da assinatura.',
+  },
+  pilot_ended: {
+    title: 'Seu piloto de 5 minutos terminou',
+    text: 'O Proova AI é uma ferramenta 100% paga. Para continuar, escolha um plano.',
   },
   expired: {
     title: 'Seu plano não está ativo',
@@ -40,7 +50,31 @@ export function TrialGate() {
   const { data } = useDoc(ref);
   const u = data as any;
 
+  // Piloto: relógio para travar a tela no instante em que os 5 minutos acabam.
+  const [, setTick] = useState(0);
+  const isPilot = u?.membershipStatus === 'pilot';
+  useEffect(() => {
+    if (!isPilot) return;
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [isPilot]);
+
+  // Google já vinculado mas o servidor ainda não tirou a conta do modo piloto (falha de rede no passo final): conclui sozinho.
+  const pilotNeedsConvert = isPilot && !!user && !user.isAnonymous;
+  useEffect(() => {
+    if (!pilotNeedsConvert || !user) return;
+    user.getIdToken(true).then((t: string) => fetch('/api/pilot/convert', { method: 'POST', headers: { Authorization: `Bearer ${t}` } })).catch(() => {});
+  }, [pilotNeedsConvert, user]);
+
   if (!u) return null;
+  if (pilotNeedsConvert) return null;
+  if (isPilot && user?.isAnonymous) {
+    // Piloto acabou: trava qualquer tela (menos os textos legais). Piloto ativo: só a tela de planos exige conta real.
+    const ended = lockReason(u) === 'pilot_ended';
+    const legal = pathname.startsWith('/terms') || pathname.startsWith('/privacy');
+    if (!legal && (ended || pathname.startsWith('/pricing'))) return <PilotUpgradeScreen ended={ended} />;
+    return null;
+  }
   // Convidado da equipe abrindo o Inbox de outra conta: o acesso é decidido pelas regras do banco, não pelo plano dele.
   try { const o = new URLSearchParams(window.location.search).get('owner'); if (pathname.startsWith('/private') && o && o !== user?.uid) return null; } catch { /* ignore */ }
   if (!LOCKED.some((p) => pathname === p || pathname.startsWith(p + '/'))) return null;
@@ -48,6 +82,69 @@ export function TrialGate() {
   if (!reason) return null;
   const copy = COPY[reason];
   return <GateScreen copy={copy} email={u.email} pathname={pathname} />;
+}
+
+/**
+ * Conta anônima do piloto: o Proova AI é 100% pago, então para seguir é preciso virar conta real (Google) e assinar.
+ * Depois de vincular o Google a conta vai para /pricing, onde segue o fluxo de sempre (plano, pagamento, ativação pelo servidor).
+ */
+function PilotUpgradeScreen({ ended }: { ended: boolean }) {
+  const auth = useAuth();
+  const db = useFirestore();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  const upgrade = async () => {
+    if (!auth || !db || busy) return;
+    if (isInAppBrowser()) {
+      toast({ title: 'Abra no Chrome ou Safari', description: 'O Google não deixa entrar por dentro do Instagram/TikTok. Toque nos 3 pontos e escolha "Abrir no navegador".' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const { existing } = await upgradePilotWithGoogle(auth);
+      if (existing && auth.currentUser) {
+        const snap = await getDoc(doc(db, 'users', auth.currentUser.uid));
+        router.replace(await postLoginPath(db, auth.currentUser, false, snap.data()));
+        toast({ title: 'Bem-vindo de volta!', description: 'Você entrou na sua conta existente.' });
+      } else {
+        toast({ title: 'Conta criada!', description: 'Agora escolha seu plano para continuar.' });
+        router.replace('/pricing');
+      }
+    } catch (e: any) {
+      if (!isGoogleCancel(e)) toast({ variant: 'destructive', title: 'Não foi possível continuar', description: e?.message || 'Tente novamente.' });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-md p-6 overflow-y-auto">
+      <div className="w-full max-w-md text-center space-y-6">
+        <div className="mx-auto w-16 h-16 rounded-3xl bg-primary/10 text-primary flex items-center justify-center"><Lock className="w-8 h-8" /></div>
+        <div className="space-y-3">
+          <h1 className="text-2xl md:text-3xl font-black font-headline tracking-tight">{ended ? 'Seu piloto de 5 minutos terminou' : 'Para assinar, crie sua conta'}</h1>
+          <p className="text-sm text-muted-foreground font-medium leading-relaxed">
+            O Proova AI é uma <strong className="text-foreground">ferramenta 100% paga</strong>: não existe plano gratuito. O piloto foi só uma demonstração rápida.
+            Para continuar, crie sua conta com o Google, escolha um plano e conclua o pagamento. O seu painel abre assim que o pagamento for confirmado.
+          </p>
+        </div>
+        <div className="space-y-3">
+          <Button onClick={upgrade} disabled={busy} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest gap-3">
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+              <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#fff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09zM12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23zM5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62zM12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+              </svg>
+            )}
+            Continuar com Google
+          </Button>
+          <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground font-bold"><ShieldCheck className="w-3.5 h-3.5" /> Garantia de 7 dias com reembolso integral.</p>
+          <div className="flex items-center justify-center gap-4 pt-1">
+            {!ended && <button type="button" onClick={() => router.push('/dash')} className="text-xs font-bold text-muted-foreground hover:text-primary">Voltar ao piloto</button>}
+            <button type="button" onClick={() => auth && signOut(auth).then(() => router.replace('/login'))} className="text-xs font-bold text-muted-foreground hover:text-destructive">Sair</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** Chegou do pagamento (?pago=1 ou clicou no checkout há pouco)? Então espera o webhook em vez de mostrar o bloqueio. */

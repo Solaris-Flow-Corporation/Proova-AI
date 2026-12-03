@@ -133,7 +133,8 @@ export default function PricingPage() {
   const membershipLabel = useMemo(() => {
     if (status === 'enterprise' || status === 'pro') return 'PRO';
     if (status === 'gold') return 'PREMIUM';
-    if (status === 'trial') return 'TESTE GRÁTIS';
+    if (status === 'trial') return 'MINHA CONTA';
+    if (status === 'pilot') return 'PILOTO';
     if (status === 'guest') return 'Visitante';
     return 'SEM PLANO';
   }, [status]);

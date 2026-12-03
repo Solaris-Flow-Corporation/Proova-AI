@@ -6,7 +6,8 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, Loader2, Mail, Lock, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Loader2, Mail, Lock, Eye, EyeOff, CheckCircle2, Timer } from 'lucide-react';
+import { startPilot, pilotUsedHere } from '@/lib/pilot';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { getAttribution } from '@/lib/attribution';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
@@ -37,6 +38,9 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isPilotLoading, setIsPilotLoading] = useState(false);
+  const [pilotUsed, setPilotUsed] = useState(false);
+  useEffect(() => { setPilotUsed(pilotUsedHere()); }, []);
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -100,6 +104,18 @@ export default function LoginPage() {
       }
     } finally {
       setIsGoogleLoading(false);
+    }
+  };
+
+  const handlePilot = async () => {
+    if (!auth || isPilotLoading) return;
+    setIsPilotLoading(true);
+    try {
+      await startPilot(auth);
+      router.push('/dash'); // a tela de login também redireciona sozinha quando a conta anônima entra
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Piloto indisponível', description: e?.message || 'Tente novamente.' });
+      setIsPilotLoading(false);
     }
   };
 
@@ -253,6 +269,16 @@ export default function LoginPage() {
             Novo por aqui?{' '}
             <Link href="/signup" className="text-primary font-bold hover:underline">Criar conta</Link>
           </p>
+
+          {!pilotUsed && (
+            <p className="text-center">
+              <button type="button" onClick={handlePilot} disabled={isPilotLoading || isLoading || isGoogleLoading}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground/70 hover:text-primary transition-colors disabled:opacity-50">
+                {isPilotLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Timer className="h-3 w-3" />}
+                Fazer um piloto de 5 minutos
+              </button>
+            </p>
+          )}
         </div>
       </main>
     </div>
