@@ -37,8 +37,7 @@ import {
   Smartphone,
   RotateCcw,
   Scissors,
-  UserRound,
-  Loader2
+  UserRound
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
