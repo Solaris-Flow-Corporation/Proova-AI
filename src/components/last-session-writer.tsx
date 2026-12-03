@@ -12,6 +12,6 @@ export function LastSessionWriter() {
   const ref = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const { data } = useDoc(ref);
   const u = data as any;
-  useEffect(() => { if (u) saveLastSession(u); }, [u?.email, u?.name, u?.companyName, u?.membershipStatus, u?.testimonialsCount, u?.isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (u && u.membershipStatus !== 'pilot') saveLastSession(u); }, [u?.email, u?.name, u?.companyName, u?.membershipStatus, u?.testimonialsCount, u?.isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }

@@ -1,0 +1,71 @@
+import { NextResponse } from 'next/server';
+import { createHash } from 'node:crypto';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { adminAuth, adminDb } from '@/lib/firebase-admin';
+import { PILOT_MS } from '@/lib/trial';
+
+/** Máximo de pilotos novos por IP por dia (cada piloto é uma conta anônima nova). */
+const MAX_PER_IP_PER_DAY = 5;
+
+/**
+ * Começa o piloto de 5 minutos de uma conta ANÔNIMA recém-criada no navegador.
+ * O prazo é decidido aqui (relógio do servidor) e gravado em users/{uid}.pilotEndsAt; o cliente não escreve o plano.
+ * Chamar de novo para o mesmo uid devolve o prazo já gravado (não reinicia o contador).
+ */
+export async function POST(req: Request) {
+  const idToken = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!idToken) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  let decoded: any;
+  try { decoded = await adminAuth().verifyIdToken(idToken); } catch { return NextResponse.json({ error: 'unauthorized' }, { status: 401 }); }
+  if (decoded?.firebase?.sign_in_provider !== 'anonymous') return NextResponse.json({ error: 'not_anonymous' }, { status: 403 });
+  const uid: string = decoded.uid;
+
+  try {
+    const db = adminDb();
+    const ref = db.doc(`users/${uid}`);
+    const existing = await ref.get();
+    if (existing.exists) {
+      const ends = existing.data()?.pilotEndsAt?.toMillis?.() ?? 0;
+      return NextResponse.json({ ok: true, endsAt: ends, now: Date.now() });
+    }
+
+    // Limite diário por IP (hash curto, nunca o IP em texto puro).
+    const ip = (req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip') ?? 'unknown').split(',')[0].trim();
+    const ipHash = createHash('sha256').update(ip).digest('hex').slice(0, 16);
+    const day = new Date().toISOString().slice(0, 10);
+    const limitRef = db.doc(`rate_limits/pilot_${ipHash}_${day}`);
+    let blocked = false;
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(limitRef);
+      const count = (snap.exists ? (snap.data()!.count as number) : 0) || 0;
+      if (count >= MAX_PER_IP_PER_DAY) { blocked = true; return; }
+      tx.set(limitRef, { action: 'pilot', count: count + 1, expireAt: new Date(Date.now() + 2 * 86400000) }, { merge: true });
+    });
+    if (blocked) return NextResponse.json({ error: 'limit' }, { status: 429 });
+
+    const endsAt = Date.now() + PILOT_MS;
+    await ref.create({
+      name: 'Piloto',
+      companyName: 'Minha Empresa',
+      companySlug: `piloto-${Math.random().toString(36).substring(2, 8)}`,
+      email: null,
+      businessType: 'clinica_estetica',
+      isAdmin: false,
+      onboardingDone: false,
+      membershipStatus: 'pilot',
+      pilotStartedAt: FieldValue.serverTimestamp(),
+      pilotEndsAt: Timestamp.fromMillis(endsAt),
+      isSetupProcessDone: false,
+      testimonialsCount: 0,
+      googleRedirectCount: 0,
+      createdAt: FieldValue.serverTimestamp(),
+      termsAccepted: true,
+      termsAcceptedAt: FieldValue.serverTimestamp(),
+      googleConnected: false,
+    });
+    return NextResponse.json({ ok: true, endsAt, now: Date.now() });
+  } catch (e) {
+    console.error('[pilot:start]', (e as Error).message);
+    return NextResponse.json({ error: 'server_error' }, { status: 500 });
+  }
+}
