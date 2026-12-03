@@ -69,9 +69,11 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
   return (
     <header className={cn(
       "px-4 lg:px-8 h-20 flex items-center justify-between fixed top-0 w-full z-[100] transition-all duration-300",
-      (isScrolled || isMenuOpen)
-        ? "bg-background/95 backdrop-blur-md border-b shadow-sm" 
-        : "bg-transparent border-b-transparent"
+      isMenuOpen
+        ? "bg-background/95 backdrop-blur-md border-b shadow-sm"
+        : isScrolled
+          ? "bg-transparent backdrop-blur-md border-b-transparent"
+          : "bg-transparent border-b-transparent"
     )}>
       <nav className="flex items-center w-full justify-between max-w-7xl mx-auto">
         <div className="flex items-center">
