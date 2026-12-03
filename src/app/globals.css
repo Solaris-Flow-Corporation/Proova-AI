@@ -29,6 +29,17 @@
     --radius: 0.5rem;
   }
 
+  /* Preenchimento automático do navegador (e-mail salvo no login) pinta o campo de branco/azul: mantém a cor do tema. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px hsl(var(--surface)) inset;
+    -webkit-text-fill-color: hsl(var(--foreground));
+    caret-color: hsl(var(--foreground));
+    transition: background-color 9999s ease-out 0s;
+  }
+
   .dark {
     color-scheme: dark;
     --background: 0 0% 0%;

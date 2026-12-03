@@ -1058,7 +1058,7 @@ export default function DashPage() {
                               <button
                                 onClick={() => handleRegenerateResponse(r.id, r.authorName, r.text || '', r.rating, true)}
                                 disabled={isRegenerating === r.id}
-                                className="p-2 rounded-xl bg-background border shadow-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50"
+                                className="p-2 rounded-xl bg-surface border shadow-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50"
                                 title="Regerar Resposta"
                               >
                                 <RefreshCw className={cn("w-3.5 h-3.5 text-primary", isRegenerating === r.id && "animate-spin")} />
@@ -1066,7 +1066,7 @@ export default function DashPage() {
                               {reply && (
                                 <button
                                   onClick={() => copyReviewReply(r.id, reply)}
-                                  className="p-2 rounded-xl bg-background border shadow-sm hover:bg-muted transition-all active:scale-95"
+                                  className="p-2 rounded-xl bg-surface border shadow-sm hover:bg-muted transition-all active:scale-95"
                                   title="Copiar Resposta"
                                 >
                                   <Copy className="w-3.5 h-3.5 text-primary" />
@@ -1150,7 +1150,7 @@ export default function DashPage() {
                               <button
                                 onClick={() => handleRegenerateResponse(t.id, t.userName, t.text, t.rating)}
                                 disabled={isRegenerating === t.id}
-                                className="p-2 rounded-xl bg-background border shadow-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50 shrink-0"
+                                className="p-2 rounded-xl bg-surface border shadow-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50 shrink-0"
                                 title="Gerar outra versão"
                               >
                                 <RefreshCw className={cn("w-3.5 h-3.5 text-primary", isRegenerating === t.id && "animate-spin")} />
@@ -1177,12 +1177,12 @@ export default function DashPage() {
                                  <button 
                                   onClick={() => handleRegenerateResponse(t.id, t.userName, t.text, t.rating)}
                                   disabled={isRegenerating === t.id}
-                                  className="p-2 rounded-xl bg-background border shadow-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50"
+                                  className="p-2 rounded-xl bg-surface border shadow-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50"
                                   title="Regerar Resposta"
                                  >
                                     <RefreshCw className={cn("w-3.5 h-3.5 text-primary", isRegenerating === t.id && "animate-spin")} />
                                  </button>
-                                 <button onClick={() => copyToClipboard(t.aiReply, "Resposta IA")} className="p-2 rounded-xl bg-background border shadow-sm hover:bg-muted transition-all active:scale-95"><Copy className="w-3.5 h-3.5 text-primary" /></button>
+                                 <button onClick={() => copyToClipboard(t.aiReply, "Resposta IA")} className="p-2 rounded-xl bg-surface border shadow-sm hover:bg-muted transition-all active:scale-95"><Copy className="w-3.5 h-3.5 text-primary" /></button>
                               </div>
                            </div>
                              <p className="text-xs md:text-sm font-bold leading-relaxed text-foreground/90">

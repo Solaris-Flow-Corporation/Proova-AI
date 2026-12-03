@@ -509,7 +509,7 @@ export default function SettingsPage() {
         </header>
 
         <Tabs value={settingsTab} onValueChange={setSettingsTab} className="w-full">
-           <TabsList data-tour="s-tabs" className="bg-background border rounded-2xl h-auto p-1.5 gap-1 mb-8 shadow-sm flex flex-wrap md:flex-row md:h-16">
+           <TabsList data-tour="s-tabs" className="bg-surface border rounded-2xl h-auto p-1.5 gap-1 mb-8 shadow-sm flex flex-wrap md:flex-row md:h-16">
               <TabsTrigger value="perfil" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <User className="w-3.5 h-3.5 md:w-4 md:h-4" /> Perfil
               </TabsTrigger>
