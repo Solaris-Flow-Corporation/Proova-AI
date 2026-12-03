@@ -37,7 +37,8 @@ import {
   Smartphone,
   RotateCcw,
   Scissors,
-  UserRound
+  UserRound,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,7 +56,8 @@ import {
 } from '@/components/ui/sheet';
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useUser, useFirestore, useCollection, useDoc, useAuth } from '@/firebase';
-import { doc, collection, query, where, orderBy } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit, startAfter, getDocs } from 'firebase/firestore';
+import { isReviewExpired } from '@/lib/reviews/types';
 import { signOut } from 'firebase/auth';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -99,6 +101,9 @@ function shortenText(text: string, max = 140) {
   const cut = t.slice(0, max - 1);
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), 30)).replace(/[\s,;:.\-–]+$/, '') + '…';
 }
+
+/** Quantos cards aparecem por vez (e quantos "Carregar mais" traz). */
+const CARDS_PAGE_SIZE = 15;
 
 export default function SocialCardsPage() {
   const { user, loading: authLoading } = useUser();
@@ -165,12 +170,31 @@ export default function SocialCardsPage() {
     return status === 'gold' || status === 'enterprise' || status === 'trial';
   }, [userData]);
 
-  const testimonialsQuery = useMemo(() => {
-    if (!db || !user) return null;
-    return collection(db, 'users', user.uid, 'testimonials');
-  }, [db, user]);
+  // Nunca lemos a coleção inteira (cada documento lido é cobrado): 1ª página de 15 em tempo real
+  // (índice status ASC + createdAt DESC) e "Carregar mais" busca as próximas 15 por vez.
+  const testimonialsCol = useMemo(() => (db && user ? collection(db, 'users', user.uid, 'testimonials') : null), [db, user]);
+  const firstPageQuery = useMemo(
+    () => (testimonialsCol ? query(testimonialsCol, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), limit(CARDS_PAGE_SIZE)) : null),
+    [testimonialsCol]
+  );
+  const { data: firstPage, loading: testimonialsLoading } = useCollection(firstPageQuery);
+  const [olderTestimonials, setOlderTestimonials] = useState<any[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [reachedEnd, setReachedEnd] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(CARDS_PAGE_SIZE);
 
-  const { data: rawTestimonials, loading: testimonialsLoading } = useCollection(testimonialsQuery);
+  // Avaliações do Google (já guardadas só por 30 dias e apagadas pelo cron diário): entram como cards as de 4 e 5 estrelas com texto.
+  const googleQuery = useMemo(
+    () => (db && user ? query(collection(db, 'users', user.uid, 'googleReviews'), orderBy('fetchedAt', 'desc'), limit(30)) : null),
+    [db, user]
+  );
+  const { data: googleReviews } = useCollection(googleQuery);
+  const googleCards = useMemo(
+    () => (googleReviews || [])
+      .filter((r: any) => Number(r.rating) >= 4 && String(r.text || '').trim().length > 0 && !isReviewExpired(r))
+      .map((r: any) => ({ id: `g-${r.id}`, userName: r.authorName || 'Cliente Google', text: r.text, rating: r.rating, source: 'google' })),
+    [googleReviews]
+  );
 
   // Carrega templates
   useEffect(() => {
@@ -187,25 +211,52 @@ export default function SocialCardsPage() {
   }, []);
 
   const allApprovedTestimonials = useMemo(() => {
-    if (!rawTestimonials) return [];
-    return rawTestimonials
-      .filter((t: any) => t.status === 'approved')
-      .sort((a: any, b: any) => {
-        const da = a.createdAt?.toDate?.() || new Date(0);
-        const db = b.createdAt?.toDate?.() || new Date(0);
-        return db.getTime() - da.getTime();
-      });
-  }, [rawTestimonials]);
+    const byId = new Map<string, any>();
+    // A 1ª página (tempo real) entra por último e vence em caso de id repetido.
+    [...olderTestimonials, ...((firstPage as any[]) || [])].forEach((t) => byId.set(t.id, t));
+    return Array.from(byId.values()).sort((x: any, y: any) => {
+      const dx = x.createdAt?.toDate?.() || new Date(0);
+      const dy = y.createdAt?.toDate?.() || new Date(0);
+      return dy.getTime() - dx.getTime();
+    });
+  }, [firstPage, olderTestimonials]);
 
+  const hasMoreTestimonials = !reachedEnd && ((firstPage as any[] | null)?.length ?? 0) >= CARDS_PAGE_SIZE;
+
+  // Lista única: avaliações do Google primeiro, depois os depoimentos. A busca olha só o que já foi carregado.
   const filteredTestimonials = useMemo(() => {
-    const list = allApprovedTestimonials;
+    const list = [...googleCards, ...allApprovedTestimonials];
     if (!searchTerm.trim()) return list;
     const term = searchTerm.toLowerCase();
-    return list.filter((t: any) => 
-      t.userName?.toLowerCase().includes(term) || 
+    return list.filter((t: any) =>
+      t.userName?.toLowerCase().includes(term) ||
       t.text?.toLowerCase().includes(term)
     );
-  }, [allApprovedTestimonials, searchTerm]);
+  }, [googleCards, allApprovedTestimonials, searchTerm]);
+
+  const hasMore = visibleCount < filteredTestimonials.length || hasMoreTestimonials;
+
+  const loadMoreCards = async () => {
+    if (loadingMore) return;
+    const next = visibleCount + CARDS_PAGE_SIZE;
+    if (next > filteredTestimonials.length && hasMoreTestimonials && testimonialsCol) {
+      const last = allApprovedTestimonials[allApprovedTestimonials.length - 1];
+      if (last?.createdAt) {
+        setLoadingMore(true);
+        try {
+          const snap = await getDocs(query(testimonialsCol, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), startAfter(last.createdAt), limit(CARDS_PAGE_SIZE)));
+          setOlderTestimonials((prev) => [...prev, ...snap.docs.map((d) => ({ id: d.id, ...d.data() }))]);
+          if (snap.size < CARDS_PAGE_SIZE) setReachedEnd(true);
+        } catch {
+          shadcnToast({ variant: 'destructive', title: 'Não foi possível carregar mais', description: 'Tente novamente em instantes.' });
+          setLoadingMore(false);
+          return;
+        }
+        setLoadingMore(false);
+      }
+    }
+    setVisibleCount(next);
+  };
 
   useEffect(() => {
     if (!authLoading && !user) router.replace('/login');
@@ -370,7 +421,7 @@ export default function SocialCardsPage() {
       </header>
 
       {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
-      <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} pendingCount={allApprovedTestimonials.filter(t => t.status === 'pending').length} />
+      <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-8 pt-24 md:pt-32 pb-20">
         <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-700">
@@ -386,7 +437,7 @@ export default function SocialCardsPage() {
               placeholder="Pesquisar por nome do cliente ou trecho do relato..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-14 pl-12 rounded-2xl bg-background border-primary/10 focus:ring-primary/20 font-bold text-sm shadow-sm"
+              className="h-14 pl-12 rounded-2xl bg-surface border-primary/10 focus:ring-primary/20 font-bold text-sm shadow-sm"
             />
           </div>
 
@@ -397,13 +448,14 @@ export default function SocialCardsPage() {
                 <p className="text-sm font-black uppercase tracking-widest">Nenhum depoimento qualificado</p>
               </div>
             ) : (
-              filteredTestimonials.map((t: any) => (
+              filteredTestimonials.slice(0, visibleCount).map((t: any) => (
                 <Card key={t.id} className="rounded-[2.5rem] border-none shadow-sm hover:shadow-2xl transition-all cursor-pointer group bg-card overflow-hidden active:scale-[0.98]" onClick={() => openShareDialog(t)}>
                    <CardContent className="p-6 space-y-5">
                       <div className="flex items-center justify-between">
                          <div className="flex items-center gap-3">
                             <div className="h-10 w-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-inner"><User className="w-5 h-5" /></div>
                             <p className="text-xs font-black uppercase tracking-tight truncate max-w-[120px]">{t.userName}</p>
+                            {t.source === 'google' && <span className="rounded-full bg-muted px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-muted-foreground">Google</span>}
                          </div>
                          <div className="flex gap-0.5">{[1,2,3,4,5].map(s => <Star key={s} className={cn("w-3.5 h-3.5", s <= t.rating ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground/20")} />)}</div>
                       </div>
@@ -419,6 +471,18 @@ export default function SocialCardsPage() {
               ))
             )}
           </div>
+
+          {filteredTestimonials.length > 0 && (hasMore ? (
+            <Button variant="outline" onClick={loadMoreCards} disabled={loadingMore}
+              className="w-full h-12 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-2">
+              {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />} Carregar mais
+            </Button>
+          ) : filteredTestimonials.length > CARDS_PAGE_SIZE ? (
+            <p className="py-2 text-center text-[10px] font-black uppercase tracking-widest text-muted-foreground">Você chegou ao fim dos depoimentos</p>
+          ) : null)}
+          {searchTerm.trim() && hasMoreTestimonials && (
+            <p className="text-center text-[10px] font-medium text-muted-foreground">A busca olha só os cards já carregados. Use "Carregar mais" para incluir os anteriores.</p>
+          )}
         </div>
       </main>
 
