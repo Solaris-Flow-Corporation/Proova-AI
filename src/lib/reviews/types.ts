@@ -33,3 +33,9 @@ export const REVIEW_RETENTION_MS = REVIEW_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
 /** Planos que recebem a busca automática ('trial' só por compatibilidade com contas antigas; não é mais vendido). */
 export const AUTO_FETCH_PLANS = ['gold', 'enterprise', 'trial'] as const;
+
+/** True se a avaliação do Google já passou dos 30 dias guardados (o cron diário a apaga; até lá, esconde da tela). */
+export function isReviewExpired(r: { fetchedAt?: { toMillis?: () => number } | null }): boolean {
+  const ms = r?.fetchedAt?.toMillis?.();
+  return !!ms && ms + REVIEW_RETENTION_MS <= Date.now();
+}

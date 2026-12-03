@@ -322,10 +322,10 @@ export default function MetricsPage() {
           <div className="flex flex-col items-end gap-3 w-full sm:w-auto">
             <div data-tour="m-period" className="w-full sm:w-48">
               <Select value={period} onValueChange={(val: any) => setPeriod(val)}>
-                <SelectTrigger className="h-11 rounded-xl bg-background border-primary/20 text-[11px] font-bold uppercase tracking-wider focus:ring-0 focus:ring-offset-0 focus-visible:ring-0">
+                <SelectTrigger className="h-11 rounded-xl bg-surface border-primary/20 text-[11px] font-bold uppercase tracking-wider focus:ring-0 focus:ring-offset-0 focus-visible:ring-0">
                   <SelectValue placeholder="Período" />
                 </SelectTrigger>
-                <SelectContent align="end" className="rounded-xl">
+                <SelectContent align="end" className="rounded-xl bg-surface">
                   <SelectItem value="7" className="text-xs font-medium">Últimos 7 dias</SelectItem>
                   <SelectItem value="30" className="text-xs font-medium">Últimos 30 dias</SelectItem>
                   <SelectItem value="all" className="text-xs font-medium">Todo o período</SelectItem>
