@@ -273,11 +273,11 @@ export function AppSideMenu({
             {companySlug && (
               <div className="grid grid-cols-2 gap-2">
                 <a href={`/pp/${companySlug}`} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-background hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-surface hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
                   <ExternalLink className="w-3.5 h-3.5 text-primary" /> Ver página
                 </a>
                 <button type="button" onClick={copyCollectionUrl} title="Copia o link para o cliente avaliar"
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-background hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-surface hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
                   <Copy className="w-3.5 h-3.5 text-primary" /> Link de coleta
                 </button>
               </div>
@@ -285,7 +285,7 @@ export function AppSideMenu({
 
             {isPaid && pushPerm && pushPerm !== 'unsupported' && (
               pushPerm === 'granted' && !pushOff ? (
-                <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-1.5 text-[10px] font-black uppercase tracking-wider">
+                <div className="flex items-center gap-2 rounded-xl border bg-surface px-3 py-1.5 text-[10px] font-black uppercase tracking-wider">
                   <BellRing className="w-3.5 h-3.5 text-primary shrink-0" /> <span className="flex-1">Avisos ativos neste aparelho</span>
                   <button type="button" onClick={disablePush} disabled={pushBusy} aria-label="Desativar avisos neste aparelho"
                     className="shrink-0 inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground hover:text-destructive hover:border-destructive/30 transition-all disabled:opacity-50">
