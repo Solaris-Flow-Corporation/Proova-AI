@@ -423,7 +423,7 @@ export default function SocialCardsPage() {
       </main>
 
       <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-        <DialogContent className="!z-[200] !flex flex-col gap-0 p-0 overflow-hidden bg-background border-none shadow-2xl w-screen max-w-none h-[100dvh] max-h-[100dvh] rounded-none !left-0 !top-0 !translate-x-0 !translate-y-0 sm:!left-[50%] sm:!top-[50%] sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:w-full sm:max-w-md sm:h-auto sm:max-h-[92vh] sm:rounded-[2.5rem]">
+        <DialogContent className="!z-[200] !flex flex-col gap-0 p-0 overflow-hidden bg-surface border-none shadow-2xl w-screen max-w-none h-[100dvh] max-h-[100dvh] rounded-none !left-0 !top-0 !translate-x-0 !translate-y-0 sm:!left-[50%] sm:!top-[50%] sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:w-full sm:max-w-md sm:h-auto sm:max-h-[92vh] sm:rounded-[2.5rem]">
           <DialogHeader className="px-12 pt-4 pb-2 sm:p-8 sm:pb-2 text-center shrink-0">
             <div className="flex items-center justify-center gap-2 mb-1">
                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
@@ -539,7 +539,7 @@ export default function SocialCardsPage() {
 
           </div>
           
-          <div className="shrink-0 border-t bg-background/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-4">
+          <div className="shrink-0 border-t bg-surface/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-4">
             <div className="w-full space-y-2">
               <Button
                 className="w-full h-12 sm:h-14 rounded-xl sm:rounded-2xl font-black uppercase tracking-widest shadow-2xl gap-3 transition-all active:scale-95 text-[10px] sm:text-xs bg-primary hover:bg-primary/90 text-white"
