@@ -8,6 +8,10 @@ import { Card } from "@/components/ui/card";
 import Image from "next/image";
 import Link from "next/link";
 import { 
+  Volume2,
+  VolumeX,
+  Maximize,
+  Minimize,
   Star, 
   Zap, 
   Loader2, 
@@ -245,49 +249,112 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
 };
 
 const HowItWorksVideo = () => {
+  const boxRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [isFull, setIsFull] = useState(false);
 
-  // Toca só quando está visível na tela (economiza dados no celular).
+  // Pausa quando sai da tela (o vídeo tem áudio e não toca sozinho).
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) v.play().catch(() => {});
-      else v.pause();
-    }, { threshold: 0.35 });
+    const io = new IntersectionObserver(([e]) => { if (!e.isIntersecting && !document.fullscreenElement) v.pause(); }, { threshold: 0.1 });
     io.observe(v);
     return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onFs = () => setIsFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
   const toggle = () => {
     const v = ref.current;
     if (!v) return;
-    if (v.paused) { v.play().catch(() => {}); setPlaying(true); } else { v.pause(); setPlaying(false); }
+    if (v.paused) { setStarted(true); v.play().catch(() => {}); } else v.pause();
+  };
+
+  const toggleMute = () => {
+    const v = ref.current;
+    if (!v) return;
+    v.muted = !v.muted;
+    setMuted(v.muted);
+  };
+
+  const toggleFullscreen = () => {
+    const box = boxRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    const v = ref.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    if (!box || !v) return;
+    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+    if (box.requestFullscreen) box.requestFullscreen().catch(() => {});
+    else if (box.webkitRequestFullscreen) box.webkitRequestFullscreen();
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone: só o player nativo do vídeo vai a tela cheia
+  };
+
+  const seek = (e: React.MouseEvent<HTMLDivElement>) => {
+    const v = ref.current;
+    if (!v || !v.duration) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    v.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * v.duration;
   };
 
   return (
     <section id="como-funciona" className="w-full pb-16 md:pb-24">
       <Reveal className="container px-4 mx-auto max-w-5xl space-y-6">
-        <div className="relative rounded-2xl md:rounded-[2rem] overflow-hidden border bg-zinc-950 shadow-2xl shadow-primary/10 ring-1 ring-primary/10 transition-transform duration-500 hover:scale-[1.01]">
+        <div
+          ref={boxRef}
+          className={`group relative overflow-hidden border bg-zinc-950 shadow-2xl shadow-primary/10 ring-1 ring-primary/10 ${isFull ? 'flex items-center justify-center rounded-none border-0' : 'rounded-2xl md:rounded-[2rem]'}`}
+        >
           <video
             ref={ref}
-            className="w-full aspect-video block"
-            src="/video/como-funciona.mp4"
-            poster="/video/como-funciona-poster.webp"
-            muted
-            loop
+            className={isFull ? 'w-full h-full max-h-screen object-contain block' : 'w-full aspect-video block'}
+            src="/video/como-funciona-v2.mp4"
+            poster="/video/como-funciona-v2-poster.webp"
             playsInline
             preload="metadata"
+            onClick={toggle}
             aria-label="Vídeo mostrando como o Proova AI funciona em 5 passos"
-            onPlay={() => setPlaying(true)}
+            onPlay={() => { setPlaying(true); setStarted(true); }}
             onPause={() => setPlaying(false)}
+            onEnded={() => { setPlaying(false); setStarted(false); }}
+            onTimeUpdate={(e) => { const v = e.currentTarget; setProgress(v.duration ? v.currentTime / v.duration : 0); }}
           />
-          <button type="button" onClick={toggle} aria-label={playing ? 'Pausar vídeo' : 'Reproduzir vídeo'} className="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-black/60 text-white backdrop-blur flex items-center justify-center hover:bg-black/80 transition-colors">
-            {playing ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
-          </button>
+
+          {!playing && (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={started ? 'Continuar vídeo' : 'Reproduzir vídeo'}
+              className="absolute inset-0 flex items-center justify-center bg-black/25 hover:bg-black/35 transition-colors"
+            >
+              <span className="h-20 w-20 md:h-24 md:w-24 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-2xl shadow-primary/40 ring-8 ring-white/15 transition-transform duration-300 group-hover:scale-110">
+                <Play className="w-8 h-8 md:w-10 md:h-10 fill-current ml-1" />
+              </span>
+            </button>
+          )}
+
+          {(started || playing) && (
+            <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 px-3 py-2.5 bg-gradient-to-t from-black/80 to-transparent text-white">
+              <button type="button" onClick={toggle} aria-label={playing ? 'Pausar vídeo' : 'Reproduzir vídeo'} className="h-9 w-9 shrink-0 rounded-full bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors">
+                {playing ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+              </button>
+              <div role="progressbar" aria-label="Progresso do vídeo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} onClick={seek} className="flex-1 h-5 flex items-center cursor-pointer">
+                <div className="w-full h-1.5 rounded-full bg-white/25 overflow-hidden"><div className="h-full bg-primary" style={{ width: `${progress * 100}%` }} /></div>
+              </div>
+              <button type="button" onClick={toggleMute} aria-label={muted ? 'Ativar som' : 'Silenciar'} className="h-9 w-9 shrink-0 rounded-full bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors">
+                {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+              <button type="button" onClick={toggleFullscreen} aria-label={isFull ? 'Sair da tela cheia' : 'Tela cheia'} className="h-9 w-9 shrink-0 rounded-full bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors">
+                {isFull ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+              </button>
+            </div>
+          )}
         </div>
-        <p className="text-center text-xs md:text-sm text-muted-foreground font-medium">Veja o fluxo completo em menos de 1 minuto: do link de coleta à resposta com IA.</p>
+        <p className="text-center text-xs md:text-sm text-muted-foreground font-medium">Veja o fluxo completo em 1 minuto: do link de coleta à resposta com IA.</p>
       </Reveal>
     </section>
   );
