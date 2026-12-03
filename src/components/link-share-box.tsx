@@ -17,7 +17,7 @@ export function LinkShareBox({ url, label, shareMessage, onCopy, onShare }: Link
   const waHref = `https://wa.me/?text=${encodeURIComponent(`${shareMessage} ${url}`)}`;
   return (
     <div className="w-full space-y-3">
-      <div className="flex items-center gap-2 rounded-2xl border border-primary/15 bg-muted/30 p-1.5 pl-4 min-w-0">
+      <div className="flex items-center gap-2 rounded-2xl border border-primary/15 bg-surface p-1.5 pl-4 min-w-0">
         <p className="flex-1 min-w-0 truncate font-mono text-xs font-bold text-foreground/80" title={url}>{url}</p>
         <Button size="sm" onClick={() => onCopy(url, label)} className="h-10 shrink-0 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2">
           <Copy className="w-4 h-4" /> Copiar
