@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'firebase/auth';
 import {
-  BarChart3, BookOpen, Copy, ExternalLink, Gem, Globe, Headphones, ImageIcon, Inbox, LayoutGrid, Link2, LogOut, QrCode, Settings, Shield, Sparkles, BellRing, BellOff,
+  BarChart3, BookOpen, Copy, ExternalLink, Gem, Globe, Headphones, ImageIcon, Inbox, LayoutGrid, Link2, LogOut, QrCode, Settings, Shield, Sparkles, BellRing, BellOff, Code2,
   type LucideIcon,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
@@ -215,7 +215,7 @@ export function AppSideMenu({
         { label: 'Blog', icon: BookOpen, external: 'https://blog.useproovaai.com.br' },
       ],
     },
-    ...(isAdmin ? [{ title: 'Administração', items: [{ label: 'Painel Admin', icon: Shield, href: `/${adminPath}` }] as Item[] }] : []),
+    ...(isAdmin ? [{ title: 'Administração', items: [{ label: 'Widgets', icon: Code2, href: '/widgets' }, { label: 'Painel Admin', icon: Shield, href: `/${adminPath}` }] as Item[] }] : []),
   ];
 
   const go = (item: Item) => {

@@ -450,7 +450,7 @@ export default function SupportPage() {
         <div className="h-full max-w-7xl mx-auto lg:p-6 lg:gap-6 flex">
           <aside data-tour="s-info" className="hidden lg:block w-[340px] shrink-0 overflow-y-auto">{infoPanel}</aside>
 
-          <section className="flex-1 min-w-0 flex flex-col bg-background lg:border lg:rounded-3xl lg:shadow-xl overflow-hidden">
+          <section className="flex-1 min-w-0 flex flex-col bg-surface lg:border lg:rounded-3xl lg:shadow-xl overflow-hidden">
             {/* Cabeçalho do chat */}
             <div className="flex items-center gap-3 px-4 py-3 border-b shrink-0">
               <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center shrink-0', chatMode === 'human' ? 'bg-primary text-white' : 'bg-primary/10 text-primary')}>
@@ -570,7 +570,7 @@ export default function SupportPage() {
             </div>
 
             {/* Atalhos + campo de envio */}
-            <div className="border-t bg-background shrink-0 pb-[env(safe-area-inset-bottom)]">
+            <div className="border-t bg-surface shrink-0 pb-[env(safe-area-inset-bottom)]">
               {!isHumanSupportPresent && (
                 <div data-tour="s-chips" className="flex gap-2 overflow-x-auto px-3 sm:px-6 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {quickChips.map((c) => (
