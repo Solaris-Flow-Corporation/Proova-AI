@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import {
   Loader2,
+  RefreshCw,
   Star,
   Clock,
   Shield,
@@ -46,6 +47,7 @@ import { signOut } from 'firebase/auth';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { getPushToken, isPushOff, setPushOff } from '@/lib/push-client';
+import { generateInboxReplyAction } from '@/app/actions/ai-reply-actions';
 
 type Filter = 'open' | 'resolved' | 'all';
 
@@ -152,6 +154,7 @@ export default function PrivateInboxPage() {
   const [filter, setFilter] = useState<Filter>('open');
   const [tab, setTab] = useState('critics');
   const [openDraft, setOpenDraft] = useState<string | null>(null);
+  const [genId, setGenId] = useState<string | null>(null);
   const [pushState, setPushState] = useState<'hidden' | 'ask' | 'busy'>('hidden');
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -382,6 +385,22 @@ export default function PrivateInboxPage() {
       toast({ title: 'Removido', description: 'O feedback foi excluído.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao remover' });
+    }
+  };
+
+  // Resposta por IA sob demanda: só quando o dono clica (consome 1 resposta da cota mensal).
+  const handleGenerateReply = async (f: any) => {
+    if (!user || genId) return;
+    setGenId(f.id);
+    try {
+      const idToken = await user.getIdToken();
+      const r = await generateInboxReplyAction(idToken, f.id);
+      setOpenDraft(f.id);
+      toast({ title: 'Resposta gerada', description: `${r.remaining} resposta${r.remaining === 1 ? '' : 's'} de IA restante${r.remaining === 1 ? '' : 's'} neste mês.` });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Não foi possível gerar a resposta', description: e?.message || 'Tente novamente.' });
+    } finally {
+      setGenId(null);
     }
   };
 
@@ -638,8 +657,8 @@ export default function PrivateInboxPage() {
                       <p className="text-[11px] text-muted-foreground">O cliente não deixou contato. Se ele pedir retorno depois do envio, você será avisado.</p>
                     )}
 
-                    {/* Sugestão da IA */}
-                    {f.aiReplyDraft && (
+                    {/* Sugestão da IA (sob demanda) */}
+                    {f.aiReplyDraft ? (
                       <div className="rounded-2xl border border-primary/15 bg-primary/5">
                         <button type="button" onClick={() => setOpenDraft(openDraft === f.id ? null : f.id)} className="w-full flex items-center gap-2 px-4 py-3 text-[11px] font-black uppercase tracking-wide text-primary">
                           <Bot className="w-4 h-4" /> Sugestão de resposta da IA <span className="ml-auto text-muted-foreground">{openDraft === f.id ? 'Ocultar' : 'Ver'}</span>
@@ -647,11 +666,22 @@ export default function PrivateInboxPage() {
                         {openDraft === f.id && (
                           <div className="px-4 pb-4 space-y-3">
                             <p className="text-sm leading-relaxed whitespace-pre-wrap">{f.aiReplyDraft}</p>
-                            <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => copyText(f.aiReplyDraft, 'Sugestão copiada!')}><Copy className="w-3 h-3" /> Copiar</Button>
+                            <div className="flex flex-wrap gap-2">
+                              <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => copyText(f.aiReplyDraft, 'Sugestão copiada!')}><Copy className="w-3 h-3" /> Copiar</Button>
+                              {!isMember && (
+                                <Button type="button" size="sm" variant="outline" disabled={!!genId} className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => handleGenerateReply(f)}>
+                                  {genId === f.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Gerar outra
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>
-                    )}
+                    ) : !isMember && isPaid ? (
+                      <Button type="button" variant="outline" disabled={!!genId} onClick={() => handleGenerateReply(f)} className="w-full h-11 rounded-2xl border-primary/25 text-primary font-black uppercase tracking-wide text-[11px] gap-2">
+                        {genId === f.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {genId === f.id ? 'Gerando resposta…' : 'Gerar resposta com IA'}
+                      </Button>
+                    ) : null}
 
                     {/* Ações */}
                     <div className="grid grid-cols-2 gap-2 pt-1">
