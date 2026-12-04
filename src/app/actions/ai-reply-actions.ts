@@ -26,7 +26,7 @@ function friendlyAiError(e: unknown): string {
  */
 export async function regenerateReplyAction(
   idToken: string,
-  input: { authorName: string; testimonialText: string; rating: number; clientSharedContact?: boolean },
+  input: { authorName: string; testimonialText: string; rating: number; clientSharedContact?: boolean; mode?: 'public' | 'message' },
 ): Promise<ReplyResult> {
   let uid: string;
   try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
@@ -49,6 +49,7 @@ export async function regenerateReplyAction(
       businessType: user.businessType,
       contactWhatsapp: user.contactWhatsapp || undefined,
       clientSharedContact: input.clientSharedContact === true,
+      mode: input.mode === 'message' ? 'message' : 'public',
     });
     return { ok: true, reply, remaining: quota.remaining, limit: quota.limit };
   } catch (e) {
@@ -105,6 +106,7 @@ export async function generateInboxReplyAction(idToken: string, feedbackId: stri
       businessType: user.businessType,
       contactWhatsapp: user.contactWhatsapp || undefined,
       clientSharedContact: !!f.contactInfo,
+      mode: 'message',
     });
     await ref.update({ aiReplyDraft: reply });
     return { ok: true, reply, remaining: quota.remaining, limit: quota.limit };

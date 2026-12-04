@@ -395,11 +395,11 @@ export default function PrivateInboxPage() {
     try {
       const idToken = await user.getIdToken();
       const r = await generateInboxReplyAction(idToken, f.id);
-      if (!r.ok) { toast({ variant: 'destructive', title: 'Não foi possível gerar a resposta', description: r.error }); return; }
+      if (!r.ok) { toast({ variant: 'destructive', title: 'Não foi possível gerar a mensagem', description: r.error }); return; }
       setOpenDraft(f.id);
-      toast({ title: 'Resposta gerada', description: `${r.remaining} resposta${r.remaining === 1 ? '' : 's'} de IA restante${r.remaining === 1 ? '' : 's'} neste mês.` });
+      toast({ title: 'Mensagem gerada', description: `${r.remaining} resposta${r.remaining === 1 ? '' : 's'} de IA restante${r.remaining === 1 ? '' : 's'} neste mês.` });
     } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Não foi possível gerar a resposta', description: e?.message || 'Tente novamente.' });
+      toast({ variant: 'destructive', title: 'Não foi possível gerar a mensagem', description: e?.message || 'Tente novamente.' });
     } finally {
       setGenId(null);
     }
@@ -603,7 +603,7 @@ export default function PrivateInboxPage() {
                 const date: Date | null = f.createdAt?.toDate?.() || null;
                 const resolved = isResolved(f);
                 const first = String(f.userName || '').split(' ')[0] || 'Cliente';
-                const msg = defaultMessage(f.userName);
+                const msg = f.aiReplyDraft || defaultMessage(f.userName);
                 return (
                   <Card key={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-surface break-words', resolved && 'opacity-70')}>
                     <div className="flex items-start justify-between gap-3">
@@ -662,13 +662,13 @@ export default function PrivateInboxPage() {
                     {f.aiReplyDraft ? (
                       <div className="rounded-2xl border border-primary/15 bg-primary/5">
                         <button type="button" onClick={() => setOpenDraft(openDraft === f.id ? null : f.id)} className="w-full flex items-center gap-2 px-4 py-3 text-[11px] font-black uppercase tracking-wide text-primary">
-                          <Bot className="w-4 h-4" /> Sugestão de resposta da IA <span className="ml-auto text-muted-foreground">{openDraft === f.id ? 'Ocultar' : 'Ver'}</span>
+                          <Bot className="w-4 h-4" /> Mensagem sugerida para o WhatsApp <span className="ml-auto text-muted-foreground">{openDraft === f.id ? 'Ocultar' : 'Ver'}</span>
                         </button>
                         {openDraft === f.id && (
                           <div className="px-4 pb-4 space-y-3">
                             <p className="text-sm leading-relaxed whitespace-pre-wrap">{f.aiReplyDraft}</p>
                             <div className="flex flex-wrap gap-2">
-                              <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => copyText(f.aiReplyDraft, 'Sugestão copiada!')}><Copy className="w-3 h-3" /> Copiar</Button>
+                              <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => copyText(f.aiReplyDraft, 'Mensagem copiada!')}><Copy className="w-3 h-3" /> Copiar</Button>
                               {!isMember && (
                                 <Button type="button" size="sm" variant="outline" disabled={!!genId} className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => handleGenerateReply(f)}>
                                   {genId === f.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Gerar outra
@@ -680,7 +680,7 @@ export default function PrivateInboxPage() {
                       </div>
                     ) : !isMember && isPaid ? (
                       <Button type="button" variant="outline" disabled={!!genId} onClick={() => handleGenerateReply(f)} className="w-full h-11 rounded-2xl border-primary/25 text-primary font-black uppercase tracking-wide text-[11px] gap-2">
-                        {genId === f.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {genId === f.id ? 'Gerando resposta…' : 'Gerar resposta com IA'}
+                        {genId === f.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {genId === f.id ? 'Gerando mensagem…' : 'Gerar mensagem com IA'}
                       </Button>
                     ) : null}
 

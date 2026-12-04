@@ -134,6 +134,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { useNotifications } from '@/hooks/use-notifications';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { regenerateReplyAction } from '@/app/actions/ai-reply-actions';
+import { getTestimonialContactsAction } from '@/app/actions/testimonial-actions';
 
 /** Quantos depoimentos aparecem por vez no painel (e quantos "Carregar mais" traz). */
 const TESTIMONIALS_PAGE_SIZE = 15;
@@ -178,6 +179,8 @@ export default function DashPage() {
   // Avaliações do Google Maps (preenchidas pelo servidor: Apify hoje, API oficial depois)
   const [isRegenerating, setIsRegenerating] = useState<string | null>(null);
   const [localReplies, setLocalReplies] = useState<Record<string, string>>({});
+  // Contato (WhatsApp/e-mail) de clientes de 4 e 5 estrelas: não fica no depoimento (público), vem do servidor.
+  const [contacts, setContacts] = useState<Record<string, string>>({});
   const [isRefreshingReviews, setIsRefreshingReviews] = useState(false);
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
@@ -389,6 +392,18 @@ export default function DashPage() {
     const apiCount = apiSuggestions.filter((r: any) => !!r.aiReply).length;
     return firestoreCount + apiCount;
   }, [aiTestimonialsCount, approvedTestimonials, apiSuggestions]);
+
+  useEffect(() => {
+    if (!user) return;
+    const need = (approvedTestimonials || []).filter((t: any) => t.hasContact && contacts[t.id] === undefined).map((t: any) => t.id).slice(0, 30);
+    if (!need.length) return;
+    let cancelled = false;
+    user.getIdToken().then((tk) => getTestimonialContactsAction(tk, need)).then((m) => {
+      if (cancelled) return;
+      setContacts((prev) => { const next = { ...prev }; need.forEach((id: string) => { next[id] = m[id] ?? ''; }); return next; });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [user, approvedTestimonials, contacts]);
 
   const membershipLabel = useMemo(() => {
     const status = userData?.membershipStatus;
@@ -625,8 +640,8 @@ export default function DashPage() {
     try {
       if (!user) return;
       const idToken = await user.getIdToken();
-      const sharedContact = !!((approvedTestimonials || []).find((x: any) => x.id === id) as any)?.contactInfo;
-      const result = await regenerateReplyAction(idToken, { authorName: name, testimonialText: text, rating: stars, clientSharedContact: sharedContact });
+      const sharedContact = !!contacts[id];
+      const result = await regenerateReplyAction(idToken, { authorName: name, testimonialText: text, rating: stars, clientSharedContact: sharedContact, mode: isApi ? 'public' : 'message' });
       if (!result.ok) throw new Error(result.error);
 
       if (isApi) {
@@ -1128,14 +1143,14 @@ export default function DashPage() {
                            "{t.text}"
                         </p>
 
-                        {(t.contactInfo || t.userEmail) && (
+                        {((t.contactInfo || contacts[t.id]) || t.userEmail) && (
                           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold">
-                            {t.contactInfo && (
+                            {(t.contactInfo || contacts[t.id]) && (
                               <span className="flex items-center gap-1.5 text-primary">
-                                <MessageCircle className="w-3.5 h-3.5" /> Pediu retorno:{' '}
-                                {String(t.contactInfo).startsWith('+')
-                                  ? <a href={whatsappLink(String(t.contactInfo))} target="_blank" rel="noopener noreferrer" className="underline">{t.contactInfo}</a>
-                                  : <a href={`mailto:${t.contactInfo}`} className="underline">{t.contactInfo}</a>}
+                                <MessageCircle className="w-3.5 h-3.5" /> {t.hasContact ? 'Contato deixado:' : 'Pediu retorno:'}{' '}
+                                {String((t.contactInfo || contacts[t.id])).startsWith('+')
+                                  ? <a href={whatsappLink(String((t.contactInfo || contacts[t.id])))} target="_blank" rel="noopener noreferrer" className="underline">{(t.contactInfo || contacts[t.id])}</a>
+                                  : <a href={`mailto:${(t.contactInfo || contacts[t.id])}`} className="underline">{(t.contactInfo || contacts[t.id])}</a>}
                               </span>
                             )}
                             {t.userEmail && <span className="text-muted-foreground">E-mail informado: {t.userEmail}</span>}
@@ -1173,7 +1188,7 @@ export default function DashPage() {
                                 <div className="p-1.5 rounded-lg bg-primary text-white">
                                    <Sparkles className="w-3 h-3" />
                                 </div>
-                                <span className="text-[9px] font-black uppercase tracking-widest text-primary">Resposta Gerada pela IA</span>
+                                <span className="text-[9px] font-black uppercase tracking-widest text-primary">{t.hasContact ? 'Mensagem para o cliente (IA)' : 'Resposta Gerada pela IA'}</span>
                              </div>
                            <div className="flex gap-2 shrink-0">
                                  <button 
@@ -1190,6 +1205,18 @@ export default function DashPage() {
                              <p className="text-xs md:text-sm font-bold leading-relaxed text-foreground/90">
                                 {t.aiReply}
                               </p>
+                             {contacts[t.id] && (() => {
+                               const ci = String(contacts[t.id]);
+                               const isMail = ci.includes('@');
+                               const href = isMail
+                                 ? `mailto:${ci}?subject=${encodeURIComponent('Obrigado pelo seu depoimento')}&body=${encodeURIComponent(t.aiReply)}`
+                                 : `https://wa.me/${ci.replace(/\D/g, '')}?text=${encodeURIComponent(t.aiReply)}`;
+                               return (
+                                 <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-green-600 hover:bg-green-700 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95">
+                                   {isMail ? 'Enviar por e-mail' : 'Enviar no WhatsApp'} · {ci}
+                                 </a>
+                               );
+                             })()}
                           </div>
                         )}
                      </CardContent>
