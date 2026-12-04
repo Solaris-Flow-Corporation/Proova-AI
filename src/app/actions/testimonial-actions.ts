@@ -137,15 +137,13 @@ export async function submitTestimonialAction(data: {
       };
       // Piloto Automático: resposta por IA. Se falhar ou a cota acabar, o depoimento fica sem resposta (como antes).
       const reply = async () => {
-        if (!isPremium) return;
+        // Críticas (1 a 3 estrelas) NÃO geram resposta sozinhas: o dono pede no Inbox, pelo botão de IA do cartão (sob demanda).
+        if (!isPremium || isLowRating) return;
         let reserved = false;
         try {
           reserved = (await reserveAiReplies(data.targetUserId, status, 1)).ok;
           if (!reserved) return;
-          // Se o cliente já deixou contato enquanto a IA esperava, a resposta não manda ele chamar o WhatsApp da clínica.
-          const shared = !!(await docRef.get()).data()?.contactInfo;
           const text = await generateReply({
-            clientSharedContact: shared,
             authorName: data.userName,
             text: data.text?.trim() || (data.videoUrl ? '[Depoimento em Vídeo]' : '[Avaliação apenas com nota]'),
             rating: data.rating,
@@ -153,7 +151,7 @@ export async function submitTestimonialAction(data: {
             businessType: userData.businessType,
             contactWhatsapp: userData.contactWhatsapp || undefined,
           });
-          await docRef.update(isLowRating ? { aiReplyDraft: text } : { aiReply: text });
+          await docRef.update({ aiReply: text });
         } catch (error) {
           console.error('Falha ao gerar resposta automática por IA:', error);
           if (reserved) await releaseAiReplies(data.targetUserId, 1);

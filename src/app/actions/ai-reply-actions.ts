@@ -57,3 +57,43 @@ export async function getAiUsageAction(idToken: string): Promise<{ used: number;
   const resetAt = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 3, 0, 0);
   return { used, limit, remaining: Math.max(0, limit - used), resetAt, plan: PLAN_LABEL[plan] };
 }
+
+/**
+ * Resposta por IA sob demanda para uma crítica do Inbox privado (botão no cartão da crítica).
+ * Só o dono da conta; usa os dados da crítica gravados no banco; consome 1 resposta da cota mensal.
+ * Grava o rascunho em aiReplyDraft e devolve o texto.
+ */
+export async function generateInboxReplyAction(idToken: string, feedbackId: string): Promise<{ reply: string; remaining: number; limit: number }> {
+  let uid: string;
+  try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
+  catch { throw new Error('Sessão expirada. Entre novamente.'); }
+  if (typeof feedbackId !== 'string' || !feedbackId || feedbackId.includes('/')) throw new Error('Crítica inválida.');
+
+  const db = adminDb();
+  const userSnap = await db.doc(`users/${uid}`).get();
+  if (!userSnap.exists) throw new Error('Conta não encontrada.');
+  const user = userSnap.data()!;
+  const ref = db.doc(`users/${uid}/private_feedbacks/${feedbackId}`);
+  const fb = await ref.get();
+  if (!fb.exists) throw new Error('Crítica não encontrada.');
+  const f = fb.data()!;
+
+  const quota = await reserveAiReplies(uid, user.membershipStatus, 1);
+  if (!quota.ok) throw new Error(QUOTA_MESSAGE);
+  try {
+    const reply = await generateReply({
+      authorName: String(f.userName || 'Cliente').slice(0, 80),
+      rating: Math.min(5, Math.max(1, Math.round(Number(f.rating) || 1))),
+      text: String(f.text || '').trim().slice(0, 2000) || '[Avaliação apenas com nota]',
+      companyName: user.companyName || '',
+      businessType: user.businessType,
+      contactWhatsapp: user.contactWhatsapp || undefined,
+      clientSharedContact: !!f.contactInfo,
+    });
+    await ref.update({ aiReplyDraft: reply });
+    return { reply, remaining: quota.remaining, limit: quota.limit };
+  } catch (e) {
+    await releaseAiReplies(uid, 1);
+    throw e;
+  }
+}
