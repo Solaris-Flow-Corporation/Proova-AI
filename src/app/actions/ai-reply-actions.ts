@@ -10,7 +10,7 @@ import { reserveAiReplies, releaseAiReplies, QUOTA_MESSAGE } from '@/lib/ai-quot
  */
 export async function regenerateReplyAction(
   idToken: string,
-  input: { authorName: string; testimonialText: string; rating: number },
+  input: { authorName: string; testimonialText: string; rating: number; clientSharedContact?: boolean },
 ): Promise<{ reply: string; remaining: number; limit: number }> {
   let uid: string;
   try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
@@ -32,6 +32,7 @@ export async function regenerateReplyAction(
       companyName: user.companyName || '',
       businessType: user.businessType,
       contactWhatsapp: user.contactWhatsapp || undefined,
+      clientSharedContact: input.clientSharedContact === true,
     });
     return { reply, remaining: quota.remaining, limit: quota.limit };
   } catch (e) {
