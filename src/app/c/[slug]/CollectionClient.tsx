@@ -39,6 +39,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
   const storage = useStorage();
 
   const [userName, setUserName] = useState('');
+  const [thanksContact, setThanksContact] = useState('');
   const [text, setText] = useState('');
   const [rating, setRating] = useState(0); 
   const [hoverRating, setHoverRating] = useState(0);
@@ -214,6 +215,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
       destination: 'public',
       userName: userName.trim() || 'Cliente', 
       userEmail: '', 
+      contact: rating >= 4 ? thanksContact.trim() : '',
       rating, 
       text: text.trim(), 
       videoUrl: finalVideoUrl,
@@ -304,7 +306,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
                 </Button>
               </div>
             )}
-            <Button variant="ghost" onClick={() => { setSubmitted(false); setRecordedVideoUrl(null); setRecordedPhotoUrl(null); setActiveMode(null); setRating(0); setUserName(''); setText(''); setCreated(null); setFollowContact(''); setFollowState('idle'); setMediaConsent(false); }} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Enviar outro depoimento</Button>
+            <Button variant="ghost" onClick={() => { setSubmitted(false); setRecordedVideoUrl(null); setRecordedPhotoUrl(null); setActiveMode(null); setRating(0); setUserName(''); setThanksContact(''); setText(''); setCreated(null); setFollowContact(''); setFollowState('idle'); setMediaConsent(false); }} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Enviar outro depoimento</Button>
           </CardContent>
         </Card>
         
@@ -430,6 +432,14 @@ export default function CollectionClient({ slug }: { slug: string }) {
                     <Input placeholder="Como podemos te chamar?" autoComplete="given-name" value={userName} onChange={(e) => setUserName(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
                   </div>
                 </div>
+
+                {rating >= 4 && (
+                  <div className="space-y-1.5 animate-in fade-in duration-300">
+                    <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">WhatsApp ou e-mail (opcional)</Label>
+                    <Input placeholder="Se quiser receber um agradecimento pessoal" autoComplete="off" inputMode="email" value={thanksContact} onChange={(e) => setThanksContact(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
+                    <p className="text-[10px] text-muted-foreground font-medium ml-1 leading-snug">Usado só para a empresa te agradecer. Pode deixar em branco.</p>
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">Sua Experiência (opcional)</Label>

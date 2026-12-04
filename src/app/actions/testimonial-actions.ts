@@ -4,6 +4,7 @@ import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { isAccessLocked } from '@/lib/trial';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { normalizeBrWhatsapp } from '@/lib/whatsapp';
 import { sendFeedbackAlert } from '@/lib/feedback-alert';
 import { generateReply } from '@/ai/reply';
 import { classifyCritic } from '@/ai/classify';
@@ -23,6 +24,8 @@ export async function submitTestimonialAction(data: {
   destination: 'public' | 'private';
   userName: string;
   userEmail?: string;
+  /** Contato opcional do cliente que deu 4 ou 5 estrelas (WhatsApp ou e-mail), para a empresa agradecer pessoalmente. */
+  contact?: string;
   rating: number;
   text: string;
   videoUrl?: string;
@@ -47,6 +50,15 @@ export async function submitTestimonialAction(data: {
     if (data.userEmail != null && (typeof data.userEmail !== 'string' || data.userEmail.length > 200 || (data.userEmail.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.userEmail.trim())))) throw new Error('E-mail inválido.');
     data.userEmail = (data.userEmail || '').trim();
     if (!urlOk(data.videoUrl) || !urlOk(data.photoUrl)) throw new Error('Mídia inválida.');
+    // Contato (opcional, só para 4 e 5 estrelas): e-mail válido ou WhatsApp brasileiro. Sem contato, não há para quem enviar mensagem.
+    let contactInfo: string | null = null;
+    const rawContact = typeof data.contact === 'string' ? data.contact.trim().slice(0, 120) : '';
+    if (rawContact && data.rating >= 4) {
+      const wa = normalizeBrWhatsapp(rawContact);
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawContact)) contactInfo = rawContact.toLowerCase();
+      else if (wa) contactInfo = `+${wa}`;
+      else throw new Error('Informe um WhatsApp com DDD ou um e-mail válido, ou deixe o campo em branco.');
+    }
     
     if (data.destination === 'public' && data.publishConsent !== true) {
       throw new Error('É necessário autorizar a publicação do depoimento para enviar.');
@@ -81,6 +93,8 @@ export async function submitTestimonialAction(data: {
       videoUrl: data.videoUrl || null,
       photoUrl: data.photoUrl || null,
       status: initialStatus,
+      // O documento do depoimento é legível por qualquer pessoa (widgets públicos): o contato NÃO fica nele, só um aviso de que existe.
+      hasContact: !!contactInfo,
       aiReply: null,
       aiReplyDraft: null,
       categories: null,
@@ -94,6 +108,10 @@ export async function submitTestimonialAction(data: {
     const collectionName = isShield ? 'private_feedbacks' : 'testimonials';
     await userRef.update({ testimonialsCount: FieldValue.increment(1) });
     const created = await db.collection(`users/${data.targetUserId}/${collectionName}`).add(testimonialData);
+    // Contato do cliente (4 e 5 estrelas): coleção só do servidor; o dono lê pela ação getTestimonialContactsAction.
+    if (contactInfo && collectionName === 'testimonials') {
+      await db.doc(`users/${data.targetUserId}/testimonial_contacts/${created.id}`).set({ contact: contactInfo, createdAt: FieldValue.serverTimestamp() });
+    }
 
     // Ativação: 1ª avaliação recebida pela empresa (alimenta o funil em /admin/growth)
     if (!(userData.testimonialsCount > 0)) {
@@ -137,8 +155,9 @@ export async function submitTestimonialAction(data: {
       };
       // Piloto Automático: resposta por IA. Se falhar ou a cota acabar, o depoimento fica sem resposta (como antes).
       const reply = async () => {
-        // Críticas (1 a 3 estrelas) NÃO geram resposta sozinhas: o dono pede no Inbox, pelo botão de IA do cartão (sob demanda).
-        if (!isPremium || isLowRating) return;
+        // Críticas (1 a 3 estrelas) não geram sozinhas: o dono pede no Inbox. 4 e 5 estrelas só geram a mensagem de agradecimento
+        // quando o cliente deixou contato (sem contato não há para quem enviar). Respostas públicas ficam para o Google Maps.
+        if (!isPremium || isLowRating || !contactInfo) return;
         let reserved = false;
         try {
           reserved = (await reserveAiReplies(data.targetUserId, status, 1)).ok;
@@ -150,6 +169,8 @@ export async function submitTestimonialAction(data: {
             companyName: userData.companyName,
             businessType: userData.businessType,
             contactWhatsapp: userData.contactWhatsapp || undefined,
+            mode: 'message',
+            clientSharedContact: true,
           });
           await docRef.update({ aiReply: text });
         } catch (error) {
@@ -172,4 +193,18 @@ export async function submitTestimonialAction(data: {
   } catch (error: any) {
     return { success: false, error: error.message };
   }
+}
+
+/** Contatos (WhatsApp/e-mail) deixados por clientes de 4 e 5 estrelas, para o dono da conta. Exige login; só lê a própria conta. */
+export async function getTestimonialContactsAction(idToken: string, ids: string[]): Promise<Record<string, string>> {
+  const { adminAuth } = await import('@/lib/firebase-admin');
+  let uid: string;
+  try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
+  catch { return {}; }
+  const list = (Array.isArray(ids) ? ids : []).filter((v) => typeof v === 'string' && v && v.length <= 128 && !v.includes('/')).slice(0, 30);
+  const db = adminDb();
+  const snaps = await Promise.all(list.map((id) => db.doc(`users/${uid}/testimonial_contacts/${id}`).get()));
+  const out: Record<string, string> = {};
+  snaps.forEach((sn, i) => { const c = sn.data()?.contact; if (typeof c === 'string') out[list[i]] = c; });
+  return out;
 }
