@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { sendFeedbackAlert } from '@/lib/feedback-alert';
 import { normalizeBrWhatsapp } from '@/lib/whatsapp';
+import { generateReply } from '@/ai/reply';
+import { reserveAiReplies, releaseAiReplies } from '@/lib/ai-quota';
 
 const WINDOW_MS = 30 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -42,6 +44,30 @@ export async function POST(req: Request) {
 
     const owner = (await db.doc(`users/${targetUserId}`).get()).data();
     const status = owner?.membershipStatus;
+
+    // O cliente deixou o próprio contato: o rascunho de resposta não deve mandá-lo chamar o WhatsApp da clínica.
+    // Refaz o rascunho (consome 1 resposta da cota). Se falhar, mantém o rascunho anterior.
+    if (owner && t.aiReplyDraft) {
+      let reserved = false;
+      try {
+        reserved = (await reserveAiReplies(targetUserId, status, 1)).ok;
+        if (reserved) {
+          const draft = await generateReply({
+            authorName: t.userName || 'Cliente',
+            text: t.text?.trim() || '[Avaliação apenas com nota]',
+            rating: t.rating,
+            companyName: owner.companyName || '',
+            businessType: owner.businessType,
+            contactWhatsapp: owner.contactWhatsapp || undefined,
+            clientSharedContact: true,
+          });
+          await ref.update({ aiReplyDraft: draft });
+        }
+      } catch (e) {
+        console.error('[feedback-contact] rascunho não refeito:', (e as Error).message);
+        if (reserved) await releaseAiReplies(targetUserId, 1);
+      }
+    }
     if (owner && (status === 'gold' || status === 'enterprise' || status === 'trial')) {
       await sendFeedbackAlert({
         ownerEmail: owner.email,

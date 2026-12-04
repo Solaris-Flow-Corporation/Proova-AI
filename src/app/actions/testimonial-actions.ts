@@ -22,7 +22,7 @@ export async function submitTestimonialAction(data: {
   targetUserId: string;
   destination: 'public' | 'private';
   userName: string;
-  userEmail: string;
+  userEmail?: string;
   rating: number;
   text: string;
   videoUrl?: string;
@@ -43,7 +43,9 @@ export async function submitTestimonialAction(data: {
     if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) throw new Error('Nota inválida.');
     if (typeof data.text !== 'string' || data.text.length > 3000) throw new Error('Texto muito longo.');
     if (typeof data.userName !== 'string' || data.userName.length > 100) throw new Error('Nome inválido.');
-    if (typeof data.userEmail !== 'string' || data.userEmail.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.userEmail.trim())) throw new Error('E-mail inválido.');
+    // E-mail é opcional (o formulário não pede mais): vazio é aceito; se vier preenchido, precisa ser válido.
+    if (data.userEmail != null && (typeof data.userEmail !== 'string' || data.userEmail.length > 200 || (data.userEmail.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.userEmail.trim())))) throw new Error('E-mail inválido.');
+    data.userEmail = (data.userEmail || '').trim();
     if (!urlOk(data.videoUrl) || !urlOk(data.photoUrl)) throw new Error('Mídia inválida.');
     
     if (data.destination === 'public' && data.publishConsent !== true) {
@@ -99,7 +101,7 @@ export async function submitTestimonialAction(data: {
     const categories = await categoriesPromise;
     const testimonialData = {
       userName: data.userName?.trim() || 'Cliente',
-      userEmail: data.userEmail.trim().toLowerCase(),
+      userEmail: (data.userEmail || '').trim().toLowerCase(),
       rating: data.rating,
       text: data.text.trim(),
       videoUrl: data.videoUrl || null,
@@ -152,7 +154,7 @@ export async function submitTestimonialAction(data: {
           clientName: testimonialData.userName,
           rating: data.rating,
           text: testimonialData.text,
-          clientEmail: testimonialData.userEmail,
+          clientEmail: testimonialData.userEmail || undefined,
           kind: 'new',
         });
       }

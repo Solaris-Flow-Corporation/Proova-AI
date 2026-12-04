@@ -16,6 +16,7 @@ export const ReplyInputSchema = z.object({
   text: z.string().nullish().describe('Texto escrito pelo cliente (pode estar vazio).'),
   companyName: z.string().describe('Nome da empresa/clínica.'),
   businessType: z.string().optional().describe('Segmento de atuação da empresa.'),
+  clientSharedContact: z.boolean().optional().describe('O cliente já deixou o próprio contato (WhatsApp ou e-mail) para a empresa retornar.'),
   contactWhatsapp: z.string().optional().describe('WhatsApp de contato da empresa (só dígitos, com DDI), se cadastrado.'),
 });
 
@@ -37,7 +38,9 @@ function buildSystemPrompt(input: ReplyInput, firstName: string): string {
   const company = input.companyName?.trim() || 'nossa empresa';
   const segment = input.businessType ? ` (segmento: ${input.businessType})` : '';
   const wa = (input.contactWhatsapp || '').replace(/\D/g, '');
-  const contactRule = wa
+  const contactRule = input.clientSharedContact
+    ? 'diga que a equipe vai entrar em contato com ele em breve, pelo contato que ele mesmo deixou. NÃO cite telefone, WhatsApp nem e-mail da empresa e NÃO peça para ele chamar a empresa, pois ele já passou o contato.'
+    : wa
     ? `convide-o a falar com a equipe pelo WhatsApp ${wa.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')} para resolver.`
     : 'diga que a equipe vai analisar o caso com atenção. Não cite telefone, WhatsApp nem qualquer canal de contato, pois nenhum foi informado.';
   const style = OPENING_STYLES[Math.floor(Math.random() * OPENING_STYLES.length)];

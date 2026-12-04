@@ -39,7 +39,6 @@ export default function CollectionClient({ slug }: { slug: string }) {
   const storage = useStorage();
 
   const [userName, setUserName] = useState('');
-  const [userEmail, setUserEmail] = useState('');
   const [text, setText] = useState('');
   const [rating, setRating] = useState(0); 
   const [hoverRating, setHoverRating] = useState(0);
@@ -150,7 +149,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
     if (googleMapsUrl) window.open(googleMapsUrl, '_blank', 'noopener');
   };
 
-  const [otherContact, setOtherContact] = useState(false);
+  const [contactMode, setContactMode] = useState<'whatsapp' | 'email'>('whatsapp');
   const handleSendContact = async (override?: string) => {
     const contact = (override ?? followContact).trim();
     if (!created || !targetUserId || !contact || followState !== 'idle') return;
@@ -163,7 +162,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
       });
       if (res.ok) { setFollowState('sent'); return; }
       const data = await res.json().catch(() => ({}));
-      toast({ variant: "destructive", title: data?.error === 'invalid_contact' ? "Contato inválido" : "Não foi possível enviar", description: data?.error === 'invalid_contact' ? "Informe um e-mail ou um WhatsApp com DDD." : "Tente novamente em instantes." });
+      toast({ variant: "destructive", title: data?.error === 'invalid_contact' ? "Contato inválido" : "Não foi possível enviar", description: data?.error === 'invalid_contact' ? "Informe um WhatsApp com DDD ou um e-mail válido." : "Tente novamente em instantes." });
     } catch {
       toast({ variant: "destructive", title: "Não foi possível enviar", description: "Verifique sua conexão." });
     }
@@ -214,7 +213,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
       targetUserId, 
       destination: 'public',
       userName: userName.trim() || 'Cliente', 
-      userEmail: userEmail.trim(), 
+      userEmail: '', 
       rating, 
       text: text.trim(), 
       videoUrl: finalVideoUrl,
@@ -268,32 +267,30 @@ export default function CollectionClient({ slug }: { slug: string }) {
                   <p className="text-center text-xs font-bold text-green-600">Contato enviado. A clínica vai retornar assim que possível.</p>
                 ) : (
                   <div className="space-y-3">
-                    {userEmail.trim() && (
-                      <Button onClick={() => handleSendContact(userEmail)} disabled={followState === 'sending'} variant="outline" className="w-full h-14 rounded-2xl gap-2 text-sm font-bold border-primary/30">
-                        {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : <><CheckCircle2 className="w-4 h-4" /> Quero retorno da clínica</>}
-                      </Button>
-                    )}
-                    {(!userEmail.trim() || otherContact) ? (
-                  <div className="space-y-2">
-                    <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">
-                      {contactWhatsapp ? 'Ou prefere que a clínica entre em contato? (opcional)' : 'Quer que a clínica entre em contato? (opcional)'}
-                    </Label>
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="Seu WhatsApp ou e-mail"
-                        value={followContact}
-                        onChange={(e) => setFollowContact(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSendContact()}
-                        className="h-12 rounded-xl bg-muted/20 border-transparent font-bold"
-                      />
-                      <Button onClick={() => handleSendContact()} disabled={!followContact.trim() || followState === 'sending'} className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] shrink-0">
-                        {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : 'Enviar'}
-                      </Button>
+                    <div className="space-y-2">
+                      <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">
+                        {contactMode === 'whatsapp' ? 'Seu WhatsApp (com DDD)' : 'Seu e-mail'}
+                      </Label>
+                      <div className="flex gap-2">
+                        <Input
+                          key={contactMode}
+                          type={contactMode === 'email' ? 'email' : 'tel'}
+                          inputMode={contactMode === 'email' ? 'email' : 'tel'}
+                          autoComplete={contactMode === 'email' ? 'email' : 'tel'}
+                          placeholder={contactMode === 'whatsapp' ? '(11) 91234-5678' : 'seu@email.com'}
+                          value={followContact}
+                          onChange={(e) => setFollowContact(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && handleSendContact()}
+                          className="h-12 rounded-xl bg-muted/20 border-transparent font-bold"
+                        />
+                      </div>
                     </div>
-                  </div>
-                    ) : (
-                      <button type="button" onClick={() => setOtherContact(true)} className="mx-auto block text-[11px] font-bold text-muted-foreground underline underline-offset-4">Prefiro informar outro contato (WhatsApp)</button>
-                    )}
+                    <Button onClick={() => handleSendContact()} disabled={!followContact.trim() || followState === 'sending'} className="w-full h-14 rounded-2xl gap-2 text-sm font-bold">
+                      {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : <><Send className="w-4 h-4" /> Enviar contato para a clínica</>}
+                    </Button>
+                    <button type="button" onClick={() => { setContactMode(contactMode === 'whatsapp' ? 'email' : 'whatsapp'); setFollowContact(''); }} className="mx-auto block text-[11px] font-bold text-muted-foreground underline underline-offset-4">
+                      {contactMode === 'whatsapp' ? 'Prefiro enviar e-mail' : 'Prefiro informar WhatsApp'}
+                    </button>
                     <p className="text-[10px] text-muted-foreground font-medium text-center leading-snug">Usamos seu contato só para a clínica retornar sobre este atendimento.</p>
                   </div>
                 ))}
@@ -307,7 +304,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
                 </Button>
               </div>
             )}
-            <Button variant="ghost" onClick={() => { setSubmitted(false); setRecordedVideoUrl(null); setRecordedPhotoUrl(null); setActiveMode(null); setRating(0); setUserName(''); setText(''); setUserEmail(''); setCreated(null); setFollowContact(''); setFollowState('idle'); setMediaConsent(false); }} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Enviar outro depoimento</Button>
+            <Button variant="ghost" onClick={() => { setSubmitted(false); setRecordedVideoUrl(null); setRecordedPhotoUrl(null); setActiveMode(null); setRating(0); setUserName(''); setText(''); setCreated(null); setFollowContact(''); setFollowState('idle'); setMediaConsent(false); }} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Enviar outro depoimento</Button>
           </CardContent>
         </Card>
         
@@ -427,15 +424,10 @@ export default function CollectionClient({ slug }: { slug: string }) {
                   </div>
                 )}
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4">
                   <div className="space-y-1.5">
                     <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">Seu primeiro nome (opcional)</Label>
                     <Input placeholder="Como podemos te chamar?" autoComplete="given-name" value={userName} onChange={(e) => setUserName(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">E-mail (opcional)</Label>
-                    <Input type="email" placeholder="seu@email.com" autoComplete="email" value={userEmail} onChange={(e) => setUserEmail(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
-                    <p className="text-[10px] text-muted-foreground font-medium ml-1 leading-snug">Se informar, a clínica poderá entrar em contato com você. Você pode pedir a remoção a qualquer momento.</p>
                   </div>
                 </div>
 
