@@ -395,6 +395,7 @@ export default function PrivateInboxPage() {
     try {
       const idToken = await user.getIdToken();
       const r = await generateInboxReplyAction(idToken, f.id);
+      if (!r.ok) { toast({ variant: 'destructive', title: 'Não foi possível gerar a resposta', description: r.error }); return; }
       setOpenDraft(f.id);
       toast({ title: 'Resposta gerada', description: `${r.remaining} resposta${r.remaining === 1 ? '' : 's'} de IA restante${r.remaining === 1 ? '' : 's'} neste mês.` });
     } catch (e: any) {

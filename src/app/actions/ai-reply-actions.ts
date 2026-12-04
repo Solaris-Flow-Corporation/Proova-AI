@@ -3,7 +3,22 @@
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { generateReply } from '@/ai/reply';
 import { reserveAiReplies, releaseAiReplies, QUOTA_MESSAGE, monthKey } from '@/lib/ai-quota';
+import { isTransientError } from '@/ai/resilience';
 import { AI_MONTHLY_LIMIT, ppPlanOf, PLAN_LABEL } from '@/lib/pp-plans';
+
+
+/**
+ * Em produção o Next.js esconde a mensagem de qualquer erro LANÇADO por uma server action ("An error occurred in the Server
+ * Components render..."). Por isso as ações devolvem o erro como resultado, com texto que o usuário consegue ler.
+ */
+export type ReplyResult = { ok: true; reply: string; remaining: number; limit: number } | { ok: false; error: string };
+
+function friendlyAiError(e: unknown): string {
+  const msg = String((e as any)?.message || e || '');
+  if (isTransientError(e)) return 'A IA está sobrecarregada agora. Tente de novo em instantes (a resposta não foi descontada da sua cota).';
+  if (/api key|permission|PERMISSION_DENIED|UNAUTHENTICATED|not found|NOT_FOUND|INVALID_ARGUMENT/i.test(msg)) return `A IA não está configurada corretamente no servidor (${msg.slice(0, 140)}). Avise o suporte.`;
+  return `Não consegui gerar a resposta agora: ${msg.slice(0, 160) || 'erro desconhecido'}.`;
+}
 
 /**
  * Regerar resposta por IA no painel. Exige login (ID token), usa os dados da empresa do próprio
@@ -12,17 +27,17 @@ import { AI_MONTHLY_LIMIT, ppPlanOf, PLAN_LABEL } from '@/lib/pp-plans';
 export async function regenerateReplyAction(
   idToken: string,
   input: { authorName: string; testimonialText: string; rating: number; clientSharedContact?: boolean },
-): Promise<{ reply: string; remaining: number; limit: number }> {
+): Promise<ReplyResult> {
   let uid: string;
   try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
-  catch { throw new Error('Sessão expirada. Entre novamente.'); }
+  catch { return { ok: false, error: 'Sessão expirada. Entre novamente.' }; }
 
   const snap = await adminDb().doc(`users/${uid}`).get();
-  if (!snap.exists) throw new Error('Conta não encontrada.');
+  if (!snap.exists) return { ok: false, error: 'Conta não encontrada.' };
   const user = snap.data()!;
 
   const quota = await reserveAiReplies(uid, user.membershipStatus, 1);
-  if (!quota.ok) throw new Error(QUOTA_MESSAGE);
+  if (!quota.ok) return { ok: false, error: QUOTA_MESSAGE };
 
   const rating = Math.min(5, Math.max(1, Math.round(Number(input.rating) || 5)));
   try {
@@ -35,10 +50,11 @@ export async function regenerateReplyAction(
       contactWhatsapp: user.contactWhatsapp || undefined,
       clientSharedContact: input.clientSharedContact === true,
     });
-    return { reply, remaining: quota.remaining, limit: quota.limit };
+    return { ok: true, reply, remaining: quota.remaining, limit: quota.limit };
   } catch (e) {
+    console.error('[regenerateReplyAction]', e);
     await releaseAiReplies(uid, 1);
-    throw e;
+    return { ok: false, error: friendlyAiError(e) };
   }
 }
 
@@ -63,23 +79,23 @@ export async function getAiUsageAction(idToken: string): Promise<{ used: number;
  * Só o dono da conta; usa os dados da crítica gravados no banco; consome 1 resposta da cota mensal.
  * Grava o rascunho em aiReplyDraft e devolve o texto.
  */
-export async function generateInboxReplyAction(idToken: string, feedbackId: string): Promise<{ reply: string; remaining: number; limit: number }> {
+export async function generateInboxReplyAction(idToken: string, feedbackId: string): Promise<ReplyResult> {
   let uid: string;
   try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
-  catch { throw new Error('Sessão expirada. Entre novamente.'); }
-  if (typeof feedbackId !== 'string' || !feedbackId || feedbackId.includes('/')) throw new Error('Crítica inválida.');
+  catch { return { ok: false, error: 'Sessão expirada. Entre novamente.' }; }
+  if (typeof feedbackId !== 'string' || !feedbackId || feedbackId.includes('/')) return { ok: false, error: 'Crítica inválida.' };
 
   const db = adminDb();
   const userSnap = await db.doc(`users/${uid}`).get();
-  if (!userSnap.exists) throw new Error('Conta não encontrada.');
+  if (!userSnap.exists) return { ok: false, error: 'Conta não encontrada.' };
   const user = userSnap.data()!;
   const ref = db.doc(`users/${uid}/private_feedbacks/${feedbackId}`);
   const fb = await ref.get();
-  if (!fb.exists) throw new Error('Crítica não encontrada.');
+  if (!fb.exists) return { ok: false, error: 'Crítica não encontrada.' };
   const f = fb.data()!;
 
   const quota = await reserveAiReplies(uid, user.membershipStatus, 1);
-  if (!quota.ok) throw new Error(QUOTA_MESSAGE);
+  if (!quota.ok) return { ok: false, error: QUOTA_MESSAGE };
   try {
     const reply = await generateReply({
       authorName: String(f.userName || 'Cliente').slice(0, 80),
@@ -91,9 +107,10 @@ export async function generateInboxReplyAction(idToken: string, feedbackId: stri
       clientSharedContact: !!f.contactInfo,
     });
     await ref.update({ aiReplyDraft: reply });
-    return { reply, remaining: quota.remaining, limit: quota.limit };
+    return { ok: true, reply, remaining: quota.remaining, limit: quota.limit };
   } catch (e) {
+    console.error('[generateInboxReplyAction]', e);
     await releaseAiReplies(uid, 1);
-    throw e;
+    return { ok: false, error: friendlyAiError(e) };
   }
 }
