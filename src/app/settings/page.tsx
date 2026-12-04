@@ -53,6 +53,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getAiUsageAction } from '@/app/actions/ai-reply-actions';
 import { 
   Sheet, 
   SheetContent, 
@@ -99,6 +100,13 @@ import { Badge } from '@/components/ui/badge';
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useUser();
+  const [aiUsage, setAiUsage] = useState<{ used: number; limit: number; remaining: number; resetAt: number; plan: string } | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    user.getIdToken().then((t) => getAiUsageAction(t)).then((u) => { if (!cancelled) setAiUsage(u); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [user]);
   const db = useFirestore();
   const auth = useAuth();
   const router = useRouter();
@@ -577,6 +585,34 @@ export default function SettingsPage() {
                     <Button variant="outline" onClick={() => router.push('/pricing')} className="w-full sm:w-auto h-12 px-8 rounded-xl font-black uppercase tracking-widest text-[9px] border-primary/20 text-primary hover:bg-primary hover:text-white transition-all shadow-sm">Ver Planos e Upgrade</Button>
                  </CardContent>
               </Card>
+
+              {aiUsage && (() => {
+                const pct = aiUsage.limit ? Math.min(100, Math.round((aiUsage.used / aiUsage.limit) * 100)) : 0;
+                const days = Math.max(0, Math.ceil((aiUsage.resetAt - Date.now()) / 86400000));
+                const resetLabel = new Date(aiUsage.resetAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', timeZone: 'America/Fortaleza' });
+                const high = pct >= 80;
+                return (
+                  <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
+                    <CardHeader className="p-6 md:p-8 pb-4">
+                      <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Sparkles className="w-5 h-5 text-primary" /> Uso da IA</CardTitle>
+                      <CardDescription className="text-xs font-medium">Respostas geradas pela IA neste mês (automáticas e ao regenerar). Cada resposta conta 1.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-6 md:p-8 pt-0 space-y-4">
+                      <div className="flex items-end justify-between gap-4">
+                        <p className="text-3xl md:text-4xl font-black tracking-tighter"><span className={high ? 'text-destructive' : 'text-primary'}>{aiUsage.used}</span><span className="text-muted-foreground text-lg font-bold"> / {aiUsage.limit}</span></p>
+                        <p className="text-xs font-bold text-muted-foreground text-right">{aiUsage.remaining === 0 ? 'Limite atingido' : `${aiUsage.remaining} restante${aiUsage.remaining === 1 ? '' : 's'}`}<br /><span className="font-medium">Plano {aiUsage.plan}</span></p>
+                      </div>
+                      <div className="h-3 w-full rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={aiUsage.limit} aria-valuenow={aiUsage.used} aria-label="Uso mensal da IA">
+                        <div className={`h-full rounded-full transition-all ${high ? 'bg-destructive' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
+                      </div>
+                      <p className="text-xs font-bold inline-flex items-center gap-1.5 rounded-full bg-primary/10 text-primary px-3 py-1">
+                        <Clock className="w-3.5 h-3.5" /> Renova em {resetLabel} ({days <= 1 ? 'amanhã' : `em ${days} dias`})
+                      </p>
+                      {high && <p className="text-xs text-muted-foreground font-medium">Quando o limite acaba, os depoimentos continuam chegando normalmente, só sem resposta automática da IA até a renovação. <button type="button" onClick={() => router.push('/pricing')} className="text-primary font-bold underline underline-offset-4">Ver planos</button></p>}
+                    </CardContent>
+                  </Card>
+                );
+              })()}
 
               {userData?.membershipStatus !== 'gold' && userData?.membershipStatus !== 'enterprise' && (
                 <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
