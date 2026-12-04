@@ -627,6 +627,7 @@ export default function DashPage() {
       const idToken = await user.getIdToken();
       const sharedContact = !!((approvedTestimonials || []).find((x: any) => x.id === id) as any)?.contactInfo;
       const result = await regenerateReplyAction(idToken, { authorName: name, testimonialText: text, rating: stars, clientSharedContact: sharedContact });
+      if (!result.ok) throw new Error(result.error);
 
       if (isApi) {
         setLocalReplies(prev => ({ ...prev, [id]: result.reply }));
