@@ -35,6 +35,7 @@ import { normalizeBrWhatsapp, whatsappLink } from '@/lib/whatsapp';
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 import type { PublicPP } from '@/lib/pp-public';
 import { SITE_URL } from '@/lib/site';
+import { accentVars, textOn } from '@/lib/color';
 
 /** Visitante único por dia: 1 contagem por navegador por dia; o dono e o admin (no próprio navegador) ficam de fora. */
 function shouldCountOnce(key: string) {
@@ -101,7 +102,7 @@ function LazyVideo({ src }: { src: string }) {
 }
 
 /** Texto de depoimento: textos longos ficam recolhidos em 5 linhas, com "Ver mais". */
-function ReadMore({ text, color }: { text: string; color: string }) {
+function ReadMore({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const long = text.length > 220;
   return (
@@ -110,10 +111,71 @@ function ReadMore({ text, color }: { text: string; color: string }) {
         "{text}"
       </p>
       {long && (
-        <button type="button" onClick={() => setOpen(o => !o)} className="mt-1 px-1 text-xs font-bold underline underline-offset-4" style={{ color }}>
+        <button type="button" onClick={() => setOpen(o => !o)} className="pp-acc mt-1 px-1 text-xs font-bold underline underline-offset-4">
           {open ? 'Ver menos' : 'Ver mais'}
         </button>
       )}
+    </div>
+  );
+}
+
+function TestimonialCard({ t, index = 0, layout, muralIndex, isAnimating, themeColor, secondaryColor }: { t: any; index?: number; layout: string; muralIndex: number; isAnimating: boolean; themeColor: string; secondaryColor: string }) {
+  const hasSecondary = !!secondaryColor && secondaryColor !== 'transparent' && secondaryColor !== '';
+  const accent = hasSecondary ? secondaryColor : themeColor;
+  const side = (index + muralIndex) % 2 === 0 ? 'left' : 'right';
+
+  return (
+    <div className="flex flex-col gap-4 w-full">
+      <Card 
+        key={`${t.id}-${muralIndex}`}
+        className={cn(
+          "rounded-[1.5rem] p-5 sm:p-6 transition-all duration-700 w-full bg-white dark:bg-black text-black dark:text-white border-none relative z-10",
+          layout === 'mural' && !isAnimating && (side === 'left' ? "animate-in fade-in slide-in-from-left-8 duration-700" : "animate-in fade-in slide-in-from-right-8 duration-700"),
+          layout === 'popup' && !isAnimating && "animate-in fade-in zoom-in-90 duration-1000"
+        )}
+        style={{ 
+          ...accentVars(accent),
+          boxShadow: hasSecondary 
+            ? `0 0 35px ${secondaryColor}60, 0 15px 40px -10px rgba(0,0,0,0.2)` 
+            : `0 20px 40px -20px ${themeColor}25`,
+        }}
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <div className="h-10 w-10 rounded-full flex items-center justify-center shrink-0 text-sm font-black" style={{ backgroundColor: accent, color: textOn(accent) }} aria-hidden="true">
+              {(t.userName || '?').trim().charAt(0).toUpperCase()}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-black text-sm tracking-tight truncate leading-none">{t.userName}</p>
+              <div className="flex gap-0.5 mt-1.5" role="img" aria-label={`${t.rating || 5} de 5 estrelas`}>
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Star key={i} className={cn("pp-acc w-4 h-4 fill-current transition-all", i < (t.rating || 5) ? "" : "opacity-10")} aria-hidden="true" />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {t.videoUrl && <LazyVideo src={t.videoUrl} />}
+
+          {t.text && t.text !== '(Depoimento em Vídeo)' && (
+            <ReadMore text={t.text} />
+          )}
+
+          <div className="pt-4 border-t border-foreground/10 flex items-center justify-between text-foreground/70">
+            <div className="flex items-center gap-1.5">
+               <Clock className="w-3.5 h-3.5" />
+               <span className="text-[11px] font-bold tracking-wide">
+                 {fmtDate(t.createdAt)}
+               </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+               <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+               <span className="text-[11px] font-bold tracking-wide">Verificado</span>
+            </div>
+          </div>
+        </div>
+      </Card>
+
     </div>
   );
 }
@@ -136,12 +198,16 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   const [ownerWhatsapp, setOwnerWhatsapp] = useState(ready ? initial!.ownerWhatsapp : '');
   const [googleMapsUrl, setGoogleMapsUrl] = useState(ready ? initial!.googleMapsUrl : '');
   const [shared, setShared] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isAnimating, setIsAnimating] = useState(false);
   const [api, setApi] = useState<CarouselApi>();
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setIsStandalone(window.matchMedia('(display-mode: standalone)').matches);
+      setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
   }, []);
 
@@ -192,7 +258,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
     const unsubTestimonials = onSnapshot(tQuery, (snapshot) => {
       setAllTestimonials(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
     });
-    return () => { unsubPP(); unsubTestimonials(); };
+    return () => { unsubPP(); unsubTestimonials(); if (touchTimer.current) clearTimeout(touchTimer.current); };
   }, [db, targetUserId, slug]);
 
   // Limites do plano ATUAL do dono (quem faz downgrade deixa de exibir o que o plano não cobre).
@@ -204,7 +270,10 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
     return allTestimonials.filter(t => selectedIds.includes(t.id)).slice(0, caps.selectionLimit);
   }, [ppData, allTestimonials, caps]);
 
-  const layout = caps.layouts.includes(ppData?.layout) ? ppData.layout : 'grid';
+  const baseLayout = caps.layouts.includes(ppData?.layout) ? ppData.layout : 'grid';
+  // Quem pede menos movimento vê todos os depoimentos na grade, sem troca automática.
+  const layout = reducedMotion && (baseLayout === 'mural' || baseLayout === 'popup') ? 'grid' : baseLayout;
+  const autoRotate = !paused && !reducedMotion;
   const themeColor = ppData?.themeColor || '#f97316';
   const secondaryColor = caps.secondaryColor ? (ppData?.secondaryColor || '') : '';
   const logoUrl = ppData?.logoUrl || '';
@@ -230,7 +299,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   }, [logoUrl]);
 
   useEffect(() => {
-    if ((layout === 'mural' || layout === 'popup' || layout === 'carousel') && filteredTestimonials.length > 0) {
+    if (autoRotate && (layout === 'mural' || layout === 'popup' || layout === 'carousel') && filteredTestimonials.length > 0) {
       const interval = setInterval(() => {
         setIsAnimating(true);
         setTimeout(() => {
@@ -240,13 +309,13 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
       }, layout === 'popup' ? 8000 : 6000);
       return () => clearInterval(interval);
     }
-  }, [layout, filteredTestimonials]);
+  }, [layout, filteredTestimonials, autoRotate]);
 
   useEffect(() => {
-    if (!api || layout !== 'carousel') return;
+    if (!api || layout !== 'carousel' || !autoRotate) return;
     const interval = setInterval(() => api.scrollNext(), 5000);
     return () => clearInterval(interval);
-  }, [api, layout]);
+  }, [api, layout, autoRotate]);
 
   const visibleDisplayPool = useMemo(() => {
     if (filteredTestimonials.length === 0) return [];
@@ -263,65 +332,6 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
 
   if (isLoading) return <LoadingScreen />;
   if (ownerLocked) return <PageOffline />;
-
-  const TestimonialCard = ({ t, index = 0 }: { t: any, index?: number }) => {
-    const hasSecondary = !!secondaryColor && secondaryColor !== 'transparent' && secondaryColor !== '';
-    const side = (index + muralIndex) % 2 === 0 ? 'left' : 'right';
-
-    return (
-      <div className="flex flex-col gap-4 w-full">
-        <Card 
-          key={`${t.id}-${muralIndex}`}
-          className={cn(
-            "rounded-[1.5rem] p-5 sm:p-6 transition-all duration-700 w-full bg-white dark:bg-black text-black dark:text-white border-none relative z-10",
-            layout === 'mural' && !isAnimating && (side === 'left' ? "animate-in fade-in slide-in-from-left-8 duration-700" : "animate-in fade-in slide-in-from-right-8 duration-700"),
-            layout === 'popup' && !isAnimating && "animate-in fade-in zoom-in-90 duration-1000"
-          )}
-          style={{ 
-            boxShadow: hasSecondary 
-              ? `0 0 35px ${secondaryColor}60, 0 15px 40px -10px rgba(0,0,0,0.2)` 
-              : `0 20px 40px -20px ${themeColor}25`,
-          }}
-        >
-          <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              <div className="h-10 w-10 rounded-full flex items-center justify-center shrink-0 text-sm font-black text-white" style={{ backgroundColor: hasSecondary ? secondaryColor : themeColor }} aria-hidden="true">
-                {(t.userName || '?').trim().charAt(0).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-black text-sm tracking-tight truncate leading-none">{t.userName}</p>
-                <div className="flex gap-0.5 mt-1.5" role="img" aria-label={`${t.rating || 5} de 5 estrelas`}>
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className={cn("w-4 h-4 fill-current transition-all", i < (t.rating || 5) ? "" : "opacity-10")} style={{ color: hasSecondary ? secondaryColor : themeColor }} />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {t.videoUrl && <LazyVideo src={t.videoUrl} />}
-
-            {t.text && t.text !== '(Depoimento em Vídeo)' && (
-              <ReadMore text={t.text} color={hasSecondary ? secondaryColor : themeColor} />
-            )}
-
-            <div className="pt-4 border-t border-foreground/10 flex items-center justify-between text-foreground/70">
-              <div className="flex items-center gap-1.5">
-                 <Clock className="w-3.5 h-3.5" />
-                 <span className="text-[11px] font-bold tracking-wide">
-                   {fmtDate(t.createdAt)}
-                 </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                 <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-                 <span className="text-[11px] font-bold tracking-wide">Verificado</span>
-              </div>
-            </div>
-          </div>
-        </Card>
-
-      </div>
-    );
-  };
 
   const handleWhatsappClick = () => {
     if (targetUserId) {
@@ -348,6 +358,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   };
   const decodedSlug = decodeURIComponent(slug).toLowerCase().trim();
   const hasWhatsapp = whatsappEnabled && !!whatsappNumber;
+  const showReviewInvite = ppData?.reviewInviteEnabled !== false;
   const whatsappCtaHref = whatsappNumber ? whatsappLink(whatsappNumber.replace(/\D/g, ''), `Olá! Vi as avaliações de ${companyName || 'vocês'} e gostaria de saber mais.`) : '#';
   const WhatsappCta = ({ className }: { className?: string }) => (
     <a href={whatsappCtaHref} target="_blank" rel="noopener noreferrer" onClick={handleWhatsappClick}
@@ -358,6 +369,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
 
   return (
     <div className="min-h-screen bg-background font-body flex flex-col relative overflow-x-hidden text-foreground">
+      <style dangerouslySetInnerHTML={{ __html: '.pp-acc{color:var(--acc-l)}.dark .pp-acc{color:var(--acc-d)}' }} />
       {!isStandalone && (
         <nav className="h-16 border-b flex items-center px-6 justify-between bg-background/95 backdrop-blur-md sticky top-0 z-[60] shadow-sm">
           <div className="flex items-center gap-2">
@@ -382,9 +394,11 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
 
       <div className="flex-1 flex flex-col">
         {!targetUserId ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-6 opacity-30">
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-muted-foreground">
             <Globe className="w-12 h-12 mb-4" />
             <h2 className="text-xl font-bold uppercase tracking-widest">Página não localizada</h2>
+            <p className="mt-3 text-sm font-medium text-center max-w-xs">Confira se o endereço está correto ou conheça o Proova AI.</p>
+            <Link href="/" className="mt-6 inline-flex items-center rounded-full border px-6 h-11 text-sm font-bold opacity-100 hover:bg-muted transition-colors">Conhecer o Proova AI</Link>
           </div>
         ) : (
           <div className="w-full max-w-full mx-auto flex-1 flex flex-col">
@@ -441,11 +455,17 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
             <main style={{ order: studio.order.indexOf('testimonials') }} className="px-4 sm:px-6 pb-20 sm:pb-28 max-w-[1600px] mx-auto w-full pt-6 sm:pt-10 space-y-8 sm:space-y-12">
               {testimonialsTitle && (
                 <div className="text-center">
-                   <h2 className="text-2xl sm:text-4xl font-black font-headline uppercase tracking-tight" style={{ color: themeColor }}>{testimonialsTitle}</h2>
+                   <h2 className="pp-acc text-2xl sm:text-4xl font-black font-headline uppercase tracking-tight" style={accentVars(themeColor)}>{testimonialsTitle}</h2>
                 </div>
               )}
 
-              <div className={cn(
+              <div
+                onMouseEnter={() => setPaused(true)}
+                onMouseLeave={() => setPaused(false)}
+                onFocus={() => setPaused(true)}
+                onBlur={() => setPaused(false)}
+                onTouchStart={() => { setPaused(true); if (touchTimer.current) clearTimeout(touchTimer.current); touchTimer.current = setTimeout(() => setPaused(false), 10000); }}
+                className={cn(
                 "w-full", 
                 (layout === 'popup' || layout === 'carousel') ? "max-w-md mx-auto" : (
                    layout === 'mural' 
@@ -458,7 +478,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
                     <CarouselContent>
                       {filteredTestimonials.map((t, i) => (
                         <CarouselItem key={t.id} className="p-4">
-                           <TestimonialCard t={t} index={i} />
+                           <TestimonialCard t={t} index={i} layout={layout} muralIndex={muralIndex} isAnimating={isAnimating} themeColor={themeColor} secondaryColor={secondaryColor} />
                         </CarouselItem>
                       ))}
                     </CarouselContent>
@@ -466,7 +486,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
                 ) : (
                   visibleDisplayPool.map((t, i) => (
                     <div key={`${t.id}-${muralIndex}-${i}`} className={cn("flex justify-center", layout === 'grid' && "break-inside-avoid mb-6 sm:mb-8")}>
-                      <TestimonialCard t={t} index={i} />
+                      <TestimonialCard t={t} index={i} layout={layout} muralIndex={muralIndex} isAnimating={isAnimating} themeColor={themeColor} secondaryColor={secondaryColor} />
                     </div>
                   ))
                 )}
@@ -480,12 +500,13 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
             ))}
             </div>
 
+            {showReviewInvite && (
             <section className="px-6 py-14 sm:py-20 text-center border-t bg-muted/5">
               <div className="max-w-2xl mx-auto space-y-6">
                 <h2 className="text-2xl sm:text-4xl font-black tracking-tight">Já foi atendido por {companyName || 'nós'}?</h2>
                 <p className="text-muted-foreground text-base sm:text-lg font-medium">Conte como foi. Leva menos de 1 minuto e ajuda outras pessoas a escolher.</p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-                  <Link href={`/c/${encodeURIComponent(decodedSlug)}`} className="inline-flex items-center justify-center gap-2 rounded-full px-7 h-12 text-sm font-black text-white shadow-lg hover:scale-105 active:scale-95 transition-all" style={{ backgroundColor: themeColor }}>
+                  <Link href={`/c/${encodeURIComponent(decodedSlug)}`} className="inline-flex items-center justify-center gap-2 rounded-full px-7 h-12 text-sm font-black shadow-lg hover:scale-105 active:scale-95 transition-all" style={{ backgroundColor: themeColor, color: textOn(themeColor) }}>
                     <PenLine className="w-4 h-4" /> Deixar minha avaliação
                   </Link>
                   {googleMapsUrl && (
@@ -497,10 +518,11 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
                 </div>
               </div>
             </section>
+            )}
 
             <footer className="mt-auto px-6 py-14 sm:py-20 text-center space-y-10 border-t bg-muted/5">
               {externalSiteUrl && (
-                <a href={safeUrl(externalSiteUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-3 px-12 py-6 rounded-full text-white text-[14px] font-black shadow-2xl hover:scale-105 active:scale-95 transition-all" style={{ backgroundColor: themeColor }}>
+                <a href={safeUrl(externalSiteUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-3 px-12 py-6 rounded-full text-[14px] font-black shadow-2xl hover:scale-105 active:scale-95 transition-all" style={{ backgroundColor: themeColor, color: textOn(themeColor) }}>
                   {externalSiteButtonText} <Globe className="w-5 h-5" />
                 </a>
               )}
