@@ -118,10 +118,11 @@ import { useTheme } from 'next-themes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { StudioPanel } from '@/components/studio-panel';
-import { type StudioData, defaultStudio, normalizeStudio } from '@/lib/studio';
+import { type StudioData, defaultStudio, normalizeStudio, MIN_PROOVA_RATINGS } from '@/lib/studio';
 import { normalizeBrWhatsapp, maskBrPhone } from '@/lib/whatsapp';
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 import { normalizeSlugInput, validateSlug } from '@/lib/slug';
+import { SITE_URL } from '@/lib/site';
 import { changeCompanySlug } from '@/lib/slug-client';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { buildPPPayload, validateLogoFile, readVideoDuration, isOwnPPMedia, LOGO_MAX_VIDEO_SECONDS } from '@/lib/pp-save';
@@ -255,6 +256,59 @@ const PlanChip = ({ plan = 'Premium' }: { plan?: string }) => (
   </Link>
 );
 
+type CheckItem = { id: string; label: string; done: boolean; tab: string; hint?: string };
+
+/** Checklist do que falta na página + atalhos para copiar/compartilhar o link. */
+const PPChecklist = ({ items, slug, onGo }: { items: CheckItem[]; slug?: string | null; onGo: (tab: string) => void }) => {
+  const [open, setOpen] = useState(false);
+  const done = items.filter(i => i.done).length;
+  const url = slug ? `${SITE_URL}/pp/${slug}` : '';
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); toast({ title: 'Link copiado!' }); } catch { toast({ variant: 'destructive', title: 'Não foi possível copiar' }); }
+  };
+  const share = async () => {
+    try {
+      if ((navigator as any).share) await (navigator as any).share({ title: 'Minha página de avaliações', url });
+      else await copy();
+    } catch { /* cancelado */ }
+  };
+  return (
+    <div className="border-b bg-background shrink-0">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/30 transition-colors">
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <p className="text-xs font-black uppercase tracking-widest">Checklist da página <span className="text-primary">{done}/{items.length}</span></p>
+          <div className="h-1.5 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done} aria-label="Itens concluídos">
+            <div className="h-full bg-primary transition-all" style={{ width: `${items.length ? (done / items.length) * 100 : 0}%` }} />
+          </div>
+        </div>
+        <ChevronDown className={cn("w-4 h-4 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="px-4 pb-4 space-y-3 animate-in fade-in slide-in-from-top-1">
+          <ul className="space-y-1.5">
+            {items.map(i => (
+              <li key={i.id} className="flex items-center gap-2 text-xs font-medium">
+                <span className={cn("h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0", i.done ? "bg-green-500 border-green-500 text-white" : "border-muted-foreground/40")} aria-hidden="true">
+                  {i.done && <Check className="w-2.5 h-2.5" />}
+                </span>
+                <span className={cn("flex-1", i.done && "text-muted-foreground line-through")}>{i.label}{!i.done && i.hint ? <span className="text-muted-foreground"> · {i.hint}</span> : null}</span>
+                {!i.done && <button type="button" onClick={() => onGo(i.tab)} className="text-primary font-black underline underline-offset-2">Ir</button>}
+              </li>
+            ))}
+          </ul>
+          {url && (
+            <div className="flex items-center gap-2 rounded-xl bg-muted/30 p-2">
+              <span className="flex-1 min-w-0 truncate text-xs font-mono">{url.replace(/^https?:\/\//, '')}</span>
+              <Button type="button" size="sm" variant="outline" onClick={copy} className="h-8 px-2 text-xs font-bold" aria-label="Copiar link da página">Copiar</Button>
+              <Button type="button" size="sm" variant="outline" onClick={share} className="h-8 px-2 text-xs font-bold" aria-label="Compartilhar página"><Link2 className="w-3.5 h-3.5" /></Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const PublicPageSettings = ({ 
   themeColor, setThemeColor,
   secondaryColor, setSecondaryColor,
@@ -282,10 +336,15 @@ const PublicPageSettings = ({
   approvedTestimonials,
   selectedIds,
   toggleSelection,
-  SELECTION_LIMIT
+  SELECTION_LIMIT,
+  approvedCount,
+  isDirty,
+  setSelection
 }: any) => {
   const colors = ['#f97316', '#D4AF37', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6', '#e11d48', '#0d9488', '#7c3aed', '#475569', '#000000', '#ffffff'];
   const router = useRouter();
+  const [tab, setTab] = useState('geral');
+  const [searchQ, setSearchQ] = useState('');
   const slugChanging = !!currentSlug && currentSlug !== activeSlug;
   const slugError = slugChanging ? validateSlug(currentSlug) : null;
   const tabsScrollRef = useRef<HTMLDivElement>(null);
@@ -336,6 +395,7 @@ const PublicPageSettings = ({
         {onClose && (
           <button 
             onClick={onClose}
+            aria-label="Fechar painel"
             className="w-10 h-10 rounded-full bg-background border shadow-lg flex items-center justify-center text-foreground hover:bg-muted active:scale-95 transition-all"
           >
             <X className="w-5 h-5" />
@@ -348,7 +408,20 @@ const PublicPageSettings = ({
         <p className="text-xs text-muted-foreground font-medium uppercase tracking-tight">Personalize sua página pública</p>
       </div>
 
-      <Tabs defaultValue="geral" className="w-full flex-1 flex flex-col min-h-0">
+      <PPChecklist
+        slug={activeSlug}
+        onGo={setTab}
+        items={[
+          { id: 'logo', label: 'Logo ou foto da empresa', done: !!logoUrl, tab: 'geral' },
+          { id: 'sel', label: 'Depoimentos selecionados', done: selectedIds.length > 0, tab: 'selecao', hint: 'escolha ao menos 1' },
+          { id: 'nota', label: 'Nota média visível', done: (approvedCount ?? 0) >= MIN_PROOVA_RATINGS, tab: 'selecao', hint: `${approvedCount ?? 0}/${MIN_PROOVA_RATINGS} avaliações aprovadas` },
+          ...(isGoldPlan ? [{ id: 'titulo', label: 'Título personalizado', done: !!String(heroTitle || '').replace(/<[^>]*>/g, '').trim(), tab: 'conteudo' }] : []),
+          ...(caps.whatsappButton ? [{ id: 'wa', label: 'WhatsApp ligado e com número', done: !!whatsappEnabled && !!normalizeBrWhatsapp(whatsappNumber), tab: 'social' }] : []),
+          { id: 'salvo', label: 'Alterações salvas', done: !isDirty, tab: 'geral', hint: 'clique em Salvar' },
+        ]}
+      />
+
+      <Tabs value={tab} onValueChange={setTab} className="w-full flex-1 flex flex-col min-h-0">
         <div className="w-full border-b bg-background/50 backdrop-blur-sm sticky top-0 z-20 overflow-hidden relative group/tabs">
           <div className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-background to-transparent z-10 pointer-events-none opacity-0 group-hover/tabs:opacity-100 transition-opacity" />
           <div className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-background to-transparent z-10 pointer-events-none opacity-0 group-hover/tabs:opacity-100 transition-opacity" />
@@ -461,10 +534,10 @@ const PublicPageSettings = ({
                    <Label className="text-xs font-black uppercase tracking-widest opacity-60">Cor Principal (Marca)</Label>
                    <div className="flex flex-wrap gap-2.5">
                      {colors.map(c => (
-                       <button key={c} onClick={() => setThemeColor(c)} className={cn("w-8 h-8 rounded-full border-2 transition-all hover:scale-110 shadow-sm", themeColor === c ? "border-primary scale-110 ring-4 ring-primary/10" : "border-transparent")} style={{ backgroundColor: c }} />
+                       <button key={c} type="button" aria-label={`Cor ${c}`} aria-pressed={themeColor === c} onClick={() => setThemeColor(c)} className={cn("w-8 h-8 rounded-full border-2 transition-all hover:scale-110 shadow-sm", themeColor === c ? "border-primary scale-110 ring-4 ring-primary/10" : "border-transparent")} style={{ backgroundColor: c }} />
                      ))}
                      <div className="relative group">
-                       <input type="color" value={themeColor} onChange={(e) => setThemeColor(e.target.value)} className="w-8 h-8 rounded-full border-2 border-transparent cursor-pointer overflow-hidden p-0 opacity-0 absolute inset-0 z-10" />
+                       <input type="color" aria-label="Escolher outra cor principal" value={themeColor} onChange={(e) => setThemeColor(e.target.value)} className="w-8 h-8 rounded-full border-2 border-transparent cursor-pointer overflow-hidden p-0 opacity-0 absolute inset-0 z-10" />
                        <div className="w-8 h-8 rounded-full border-2 border-dashed border-primary/40 flex items-center justify-center bg-muted/20 group-hover:bg-primary/10 transition-colors"><Plus className="w-4 h-4 text-primary" /></div>
                      </div>
                    </div>
@@ -507,51 +580,83 @@ const PublicPageSettings = ({
                       <p className="text-xs text-muted-foreground font-medium uppercase tracking-tight">Ativa brilho e bordas na cor secundária</p>
                     </div>
                     <div className="relative">
-                       <input type="color" disabled={!caps.secondaryColor} value={secondaryColor || '#ffffff'} onChange={(e) => setSecondaryColor(e.target.value)} className="w-8 h-8 rounded-full border-2 border-transparent cursor-pointer shadow-md" />
+                       <input type="color" aria-label="Cor secundária" disabled={!caps.secondaryColor} value={secondaryColor || '#ffffff'} onChange={(e) => setSecondaryColor(e.target.value)} className="w-8 h-8 rounded-full border-2 border-transparent cursor-pointer shadow-md" />
                     </div>
                   </div>
                   {secondaryColor && <button onClick={() => setSecondaryColor('')} className="text-xs font-black uppercase text-destructive hover:underline ml-1 transition-all">Desativar Efeitos</button>}
                 </section>
              </TabsContent>
 
-             <TabsContent value="selecao" className="mt-0 space-y-6 outline-none">
-                <div className="flex items-center justify-between mb-4 bg-primary/5 p-4 rounded-2xl border border-primary/10">
+             <TabsContent value="selecao" className="mt-0 space-y-5 outline-none">
+                <div className="flex items-center justify-between bg-primary/5 p-4 rounded-2xl border border-primary/10">
                   <div className="space-y-0.5">
                     <Label className="text-xs font-black uppercase tracking-widest text-primary">Seu Acervo</Label>
-                    <p className="text-xs text-muted-foreground font-medium">Selecione para exibir</p>
+                    <p className="text-xs text-muted-foreground font-medium">Toque para exibir na página</p>
                   </div>
                   <Badge variant="secondary" className="font-black h-6 text-xs bg-primary text-white border-none px-2">
                     {selectedIds.length} / {SELECTION_LIMIT === Infinity ? '∞' : SELECTION_LIMIT}
                   </Badge>
                 </div>
-                
-                <div className="space-y-3">
+
+                {(approvedTestimonials?.length ?? 0) > 0 && (
+                  <div className="space-y-2">
+                    <Input aria-label="Buscar depoimento" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Buscar por nome ou texto" className="h-10 rounded-xl text-sm" />
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl text-xs font-bold gap-1.5" onClick={() => {
+                        const ms = (t: any) => t.createdAt?.toMillis?.() ?? 0;
+                        const best = [...approvedTestimonials].filter((t: any) => (t.rating || 5) >= 4)
+                          .sort((a: any, b: any) => ((b.rating || 5) - (a.rating || 5)) || (ms(b) - ms(a)))
+                          .slice(0, Math.min(SELECTION_LIMIT, 12)).map((t: any) => t.id);
+                        if (!best.length) { toast({ title: 'Nenhum depoimento de 4 ou 5 estrelas ainda' }); return; }
+                        if (selectedIds.length && !window.confirm('Substituir a seleção atual pelos melhores depoimentos?')) return;
+                        setSelection(best);
+                      }}><Sparkles className="w-3.5 h-3.5" /> Selecionar os melhores</Button>
+                      <Button type="button" variant="ghost" size="sm" className="h-9 rounded-xl text-xs font-bold" disabled={!selectedIds.length} onClick={() => setSelection([])}>Limpar</Button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-3" role="group" aria-label="Depoimentos aprovados">
                   {approvedTestimonials?.length === 0 ? (
-                    <div className="py-12 text-center opacity-30 bg-muted/10 rounded-2xl border-2 border-dashed border-primary/10">
-                      <MessageSquare className="w-8 h-8 mx-auto mb-3" />
+                    <div className="py-12 text-center text-muted-foreground bg-muted/10 rounded-2xl border-2 border-dashed border-primary/10">
+                      <MessageSquare className="w-8 h-8 mx-auto mb-3 opacity-40" />
                       <p className="text-xs font-black uppercase tracking-widest">Nenhum depoimento aprovado</p>
                     </div>
-                  ) : approvedTestimonials?.map((t: any) => {
+                  ) : [...(approvedTestimonials || [])]
+                    .sort((a: any, b: any) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+                    .filter((t: any) => !searchQ.trim() || `${t.userName} ${t.text}`.toLowerCase().includes(searchQ.trim().toLowerCase()))
+                    .map((t: any) => {
                     const isSelected = selectedIds.includes(t.id);
+                    const date = t.createdAt?.toDate ? t.createdAt.toDate().toLocaleDateString('pt-BR') : '';
                     return (
-                      <div 
-                        key={t.id} 
+                      <div
+                        key={t.id}
+                        role="checkbox"
+                        aria-checked={isSelected}
+                        tabIndex={0}
                         onClick={() => toggleSelection(t.id)}
+                        onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleSelection(t.id); } }}
                         className={cn(
-                          "p-4 rounded-2xl border-2 transition-all cursor-pointer flex gap-4 items-start relative group",
+                          "p-4 rounded-2xl border-2 transition-all cursor-pointer flex gap-3 items-start relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                           isSelected ? "bg-primary/5 border-primary shadow-sm" : "bg-muted/10 border-transparent hover:border-primary/20"
                         )}
                       >
                         <div className={cn(
                           "h-5 w-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all shadow-sm",
                           isSelected ? "bg-primary border-primary" : "border-muted-foreground/30 bg-background"
-                        )}>
+                        )} aria-hidden="true">
                           {isSelected && <Check className="w-3 h-3 text-white" />}
                         </div>
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <p className="font-black text-[11px] uppercase truncate tracking-tight">{t.userName}</p>
-                          <p className="text-xs text-muted-foreground leading-relaxed italic line-clamp-2 font-medium">"{t.text}"</p>
-                          {t.videoUrl && <Badge variant="outline" className="text-[11px] h-4 px-1 font-black uppercase border-primary/30 text-primary mt-1">VÍDEO REVIEW</Badge>}
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-black text-xs uppercase truncate tracking-tight">{t.userName}</p>
+                            {date && <span className="text-[11px] text-muted-foreground shrink-0">{date}</span>}
+                          </div>
+                          <div className="flex gap-0.5" role="img" aria-label={`${t.rating || 5} de 5 estrelas`}>
+                            {[1, 2, 3, 4, 5].map(n => <Star key={n} className={cn("w-3.5 h-3.5 text-amber-400", n <= (t.rating || 5) ? "fill-current" : "opacity-20")} aria-hidden="true" />)}
+                          </div>
+                          {t.text && t.text !== '(Depoimento em Vídeo)' && <p className="text-xs text-muted-foreground leading-relaxed italic line-clamp-3 font-medium">"{t.text}"</p>}
+                          {t.videoUrl && <Badge variant="outline" className="text-[11px] h-5 px-1.5 font-black uppercase border-primary/30 text-primary">Vídeo</Badge>}
                         </div>
                       </div>
                     );
@@ -581,7 +686,7 @@ const PublicPageSettings = ({
                     </section>
                     <section className="space-y-3">
                       <Label className="text-xs font-black uppercase tracking-widest opacity-60">Título da Seção de Depoimentos</Label>
-                      <Input value={testimonialsTitle} onChange={(e) => setTestimonialsTitle(e.target.value)} placeholder="Ex: Relatos Reais" className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 text-xs font-bold" />
+                      <Input aria-label="Título da seção de depoimentos" value={testimonialsTitle} onChange={(e) => setTestimonialsTitle(e.target.value)} placeholder="Ex: Relatos Reais" className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 text-xs font-bold" />
                     </section>
 
                     <section className="space-y-4 pt-4">
@@ -607,7 +712,7 @@ const PublicPageSettings = ({
                              <AccordionContent className="space-y-4 pb-6">
                                 <div className="space-y-2">
                                    <Label className="text-xs font-black uppercase">Título</Label>
-                                   <Input value={section.title} onChange={(e) => {
+                                   <Input aria-label="Título da seção" value={section.title} onChange={(e) => {
                                       const newSections = [...customSections];
                                       newSections[index].title = e.target.value;
                                       setCustomSections(newSections);
@@ -632,7 +737,7 @@ const PublicPageSettings = ({
                                 <div className="grid grid-cols-2 gap-3">
                                    <div className="space-y-2">
                                       <Label className="text-xs font-black uppercase">Botão</Label>
-                                      <Input value={section.buttonText} onChange={(e) => {
+                                      <Input aria-label="Texto do botão da seção" value={section.buttonText} onChange={(e) => {
                                          const newSections = [...customSections];
                                          newSections[index].buttonText = e.target.value;
                                          setCustomSections(newSections);
@@ -640,7 +745,7 @@ const PublicPageSettings = ({
                                    </div>
                                    <div className="space-y-2">
                                       <Label className="text-xs font-black uppercase">URL</Label>
-                                      <Input value={section.buttonUrl} onChange={(e) => {
+                                      <Input aria-label="Endereço do botão da seção" value={section.buttonUrl} onChange={(e) => {
                                          const newSections = [...customSections];
                                          newSections[index].buttonUrl = e.target.value;
                                          setCustomSections(newSections);
@@ -665,6 +770,7 @@ const PublicPageSettings = ({
                                    </Select>
                                 </div>
                                 <button 
+                                  aria-label="Remover seção"
                                   onClick={() => setCustomSections(customSections.filter((_, i) => i !== index))}
                                   className="w-full h-10 rounded-xl text-destructive hover:bg-destructive/10 text-xs font-black uppercase gap-2 border border-transparent transition-colors mt-2"
                                 >
@@ -715,13 +821,13 @@ const PublicPageSettings = ({
                          <div className="p-2.5 rounded-xl bg-green-500/10 text-green-600"><MessageCircle className="w-5 h-5" /></div>
                          <p className="text-xs font-black uppercase tracking-tight flex items-center gap-2">Botão WhatsApp {!caps.whatsappButton && <PlanChip />}</p>
                       </div>
-                      <Switch checked={whatsappEnabled && caps.whatsappButton} disabled={!caps.whatsappButton} onCheckedChange={setWhatsappEnabled} />
+                      <Switch aria-label="Botão de WhatsApp" checked={whatsappEnabled && caps.whatsappButton} disabled={!caps.whatsappButton} onCheckedChange={setWhatsappEnabled} />
                    </div>
                    {whatsappEnabled && (
                      <div className="space-y-4 p-5 rounded-[2rem] border-2 border-dashed border-green-500/30 bg-green-500/5 animate-in fade-in slide-in-from-top-3">
                         <div className="space-y-2.5">
                            <Label className="text-xs font-black uppercase ml-1 opacity-60">Seu WhatsApp (com DDD)</Label>
-                           <Input placeholder="(85) 99999-9999" inputMode="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(maskBrPhone(e.target.value))} className="h-12 rounded-xl bg-background border-green-500/20 focus:ring-green-500/20 font-bold" />
+                           <Input aria-label="WhatsApp com DDD" placeholder="(85) 99999-9999" inputMode="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(maskBrPhone(e.target.value))} className="h-12 rounded-xl bg-background border-green-500/20 focus:ring-green-500/20 font-bold" />
                         </div>
                      </div>
                    )}
@@ -736,25 +842,25 @@ const PublicPageSettings = ({
                             <p className="text-xs font-medium text-muted-foreground mt-0.5">Bloco "Já foi atendido?" no fim da página, com o botão para o cliente deixar a avaliação.</p>
                          </div>
                       </div>
-                      <Switch checked={reviewInviteEnabled} onCheckedChange={setReviewInviteEnabled} />
+                      <Switch aria-label="Convite para avaliar" checked={reviewInviteEnabled} onCheckedChange={setReviewInviteEnabled} />
                    </div>
                 </section>
 
                 <section className="space-y-4">
                    <Label className="text-xs font-black uppercase tracking-widest opacity-60 flex items-center gap-2">Site Oficial (Botão Rodapé) {!caps.externalSite && <PlanChip />}</Label>
                    <div className="space-y-4">
-                      <Input disabled={!caps.externalSite} value={externalSiteButtonText} onChange={(e) => setExternalSiteButtonText(e.target.value)} placeholder="Texto do botão" className="h-11 rounded-xl" />
-                      <Input disabled={!caps.externalSite} value={externalSiteUrl} onChange={(e) => setExternalSiteUrl(e.target.value)} placeholder="https://www.seusite.com.br" className="h-11 rounded-xl" />
+                      <Input aria-label="Texto do botão do site" disabled={!caps.externalSite} value={externalSiteButtonText} onChange={(e) => setExternalSiteButtonText(e.target.value)} placeholder="Texto do botão" className="h-11 rounded-xl" />
+                      <Input aria-label="Endereço do site oficial" disabled={!caps.externalSite} value={externalSiteUrl} onChange={(e) => setExternalSiteUrl(e.target.value)} placeholder="https://www.seusite.com.br" className="h-11 rounded-xl" />
                    </div>
                 </section>
 
                 <section className="space-y-5">
                    <Label className="text-xs font-black uppercase tracking-widest opacity-60">Configurações de Rodapé</Label>
                    <div className="space-y-4">
-                      <Input value={footerText} onChange={(e) => setFooterText(e.target.value)} placeholder="Copyright" className="h-11 rounded-xl" />
+                      <Input aria-label="Texto de direitos do rodapé" value={footerText} onChange={(e) => setFooterText(e.target.value)} placeholder="Copyright" className="h-11 rounded-xl" />
                       <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-muted/10 border border-muted">
                         <p className="text-xs font-black uppercase tracking-tight flex items-center gap-2">Exibir Powered by Proova AI {!caps.removeBranding && <PlanChip plan="PRO" />}</p>
-                        <Switch checked={showLogo || !caps.removeBranding} disabled={!caps.removeBranding} onCheckedChange={setShowLogo} />
+                        <Switch aria-label="Exibir Powered by Proova AI" checked={showLogo || !caps.removeBranding} disabled={!caps.removeBranding} onCheckedChange={setShowLogo} />
                       </div>
                    </div>
                 </section>
@@ -1097,6 +1203,60 @@ export default function PPEditorPage() {
 
   if (authLoading || userDataLoading || testimonialsLoading) return <PageSkeleton />;
 
+  // Props do painel de edição, montadas uma vez só (usadas no painel lateral e na gaveta do celular).
+  const settingsProps = {
+    themeColor,
+    setThemeColor,
+    secondaryColor,
+    setSecondaryColor,
+    layout,
+    setLayout,
+    logoUrl,
+    setLogoUrl,
+    heroTitle,
+    setHeroTitle,
+    heroSubtitle,
+    setHeroSubtitle,
+    testimonialsTitle,
+    setTestimonialsTitle,
+    footerText,
+    setFooterText,
+    showLogo,
+    setShowLogo,
+    whatsappEnabled,
+    setWhatsappEnabled,
+    reviewInviteEnabled,
+    setReviewInviteEnabled,
+    whatsappNumber,
+    setWhatsappNumber,
+    externalSiteUrl,
+    setExternalSiteUrl,
+    externalSiteButtonText,
+    setExternalSiteButtonText,
+    customSections,
+    setCustomSections,
+    studio,
+    setStudio,
+    googlePlaceId: userData?.googlePlaceId,
+    caps,
+    onFileSelect,
+    isUploading,
+    isGoldPlan,
+    isAgency,
+    logoInputRef,
+    currentSlug: slugEdit,
+    setSlugEdit,
+    activeSlug,
+    approvedTestimonials,
+    selectedIds,
+    toggleSelection,
+    SELECTION_LIMIT,
+    approvedCount: approvedTestimonials?.length ?? 0,
+    isDirty,
+    setSelection: setSelectedIds,
+  };
+
+
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body w-full overflow-hidden text-foreground">
       <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
@@ -1104,10 +1264,13 @@ export default function PPEditorPage() {
           <button 
             ref={toggleButtonRef}
             type="button"
+            aria-label={isMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+            aria-expanded={isMenuOpen}
             onPointerDown={(e) => {
               e.preventDefault();
               setIsMenuOpen(!isMenuOpen);
             }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsMenuOpen(o => !o); } }}
             className="h-10 w-10 rounded-xl hover:bg-primary/5 text-primary border border-primary/10 transition-all flex items-center justify-center focus:outline-none z-[150] relative"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5">
@@ -1151,27 +1314,7 @@ export default function PPEditorPage() {
 
       <main className="flex-1 flex overflow-hidden relative w-full h-full pt-16 md:pt-20">
         <aside data-tour="e-panel" className="hidden lg:flex w-[340px] bg-surface border-r flex flex-col shrink-0 h-full shadow-2xl z-50">
-          <PublicPageSettings 
-            themeColor={themeColor} setThemeColor={setThemeColor} secondaryColor={secondaryColor} setSecondaryColor={setSecondaryColor}
-            layout={layout} setLayout={setLayout} logoUrl={logoUrl} setLogoUrl={setLogoUrl}
-            heroTitle={heroTitle} setHeroTitle={setHeroTitle} heroSubtitle={heroSubtitle} setHeroSubtitle={setHeroSubtitle}
-            testimonialsTitle={testimonialsTitle} setTestimonialsTitle={setTestimonialsTitle}
-            footerText={footerText} setFooterText={setFooterText} showLogo={showLogo} setShowLogo={setShowLogo}
-            whatsappEnabled={whatsappEnabled} setWhatsappEnabled={setWhatsappEnabled}
-            reviewInviteEnabled={reviewInviteEnabled} setReviewInviteEnabled={setReviewInviteEnabled}
-            whatsappNumber={whatsappNumber} setWhatsappNumber={setWhatsappNumber}
-            externalSiteUrl={externalSiteUrl} setExternalSiteUrl={setExternalSiteUrl}
-            externalSiteButtonText={externalSiteButtonText} setExternalSiteButtonText={setExternalSiteButtonText}
-            customSections={customSections} setCustomSections={setCustomSections} 
-            studio={studio} setStudio={setStudio} googlePlaceId={userData?.googlePlaceId} caps={caps}
-            onFileSelect={onFileSelect}
-            isUploading={isUploading} isGoldPlan={isGoldPlan} isAgency={isAgency}
-            logoInputRef={logoInputRef} currentSlug={slugEdit} setSlugEdit={setSlugEdit} activeSlug={activeSlug}
-            approvedTestimonials={approvedTestimonials}
-            selectedIds={selectedIds}
-            toggleSelection={toggleSelection}
-            SELECTION_LIMIT={SELECTION_LIMIT}
-          />
+          <PublicPageSettings {...settingsProps} />
         </aside>
 
         <div className="flex-1 overflow-y-auto bg-muted/10 p-4 sm:p-8 flex flex-col">
@@ -1192,28 +1335,7 @@ export default function PPEditorPage() {
                            <SheetTitle>Painel de edição</SheetTitle>
                            <SheetDescription>Configurações avançadas da sua página de autoridade.</SheetDescription>
                          </SheetHeader>
-                         <PublicPageSettings 
-                            themeColor={themeColor} setThemeColor={setThemeColor} secondaryColor={secondaryColor} setSecondaryColor={setSecondaryColor}
-                            layout={layout} setLayout={setLayout} logoUrl={logoUrl} setLogoUrl={setLogoUrl}
-                            heroTitle={heroTitle} setHeroTitle={setHeroTitle} heroSubtitle={heroSubtitle} setHeroSubtitle={setHeroSubtitle}
-                            testimonialsTitle={testimonialsTitle} setTestimonialsTitle={setTestimonialsTitle}
-                            footerText={footerText} setFooterText={setFooterText} showLogo={showLogo} setShowLogo={setShowLogo}
-                            whatsappEnabled={whatsappEnabled} setWhatsappEnabled={setWhatsappEnabled}
-            reviewInviteEnabled={reviewInviteEnabled} setReviewInviteEnabled={setReviewInviteEnabled}
-                            whatsappNumber={whatsappNumber} setWhatsappNumber={setWhatsappNumber}
-                            externalSiteUrl={externalSiteUrl} setExternalSiteUrl={setExternalSiteUrl}
-                            externalSiteButtonText={externalSiteButtonText} setExternalSiteButtonText={setExternalSiteButtonText}
-                            customSections={customSections} setCustomSections={setCustomSections} 
-            studio={studio} setStudio={setStudio} googlePlaceId={userData?.googlePlaceId} caps={caps}
-                            onFileSelect={onFileSelect}
-                            isUploading={isUploading} isGoldPlan={isGoldPlan} isAgency={isAgency}
-                            logoInputRef={logoInputRef} currentSlug={slugEdit} setSlugEdit={setSlugEdit} activeSlug={activeSlug}
-                            onClose={() => setIsSheetOpen(false)}
-                            approvedTestimonials={approvedTestimonials}
-                            selectedIds={selectedIds}
-                            toggleSelection={toggleSelection}
-                            SELECTION_LIMIT={SELECTION_LIMIT}
-                          />
+                         <PublicPageSettings {...settingsProps} onClose={() => setIsSheetOpen(false)} />
                       </SheetContent>
                     </Sheet>
                  </div>
