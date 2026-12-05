@@ -69,6 +69,8 @@ import {
   AlertTitle 
 } from "@/components/ui/alert";
 import { useUser, useFirestore, useDoc, useAuth } from '@/firebase';
+import { normalizeSlugInput } from '@/lib/slug';
+import { changeCompanySlug } from '@/lib/slug-client';
 import { doc, updateDoc, serverTimestamp, getDoc, writeBatch, collection, query, where, limit, getDocs } from 'firebase/firestore';
 import { signOut, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { toast } from '@/hooks/use-toast';
@@ -401,25 +403,18 @@ export default function SettingsPage() {
     setIsSaving(true);
 
     const oldSlug = userData.companySlug;
-    const newSlug = companySlug.trim().toLowerCase().replace(/\s+/g, '-');
+    const newSlug = normalizeSlugInput(companySlug.trim());
     const isSlugChanging = newSlug !== oldSlug && newSlug !== '';
 
     try {
-      const batch = writeBatch(db);
-      
       if (isSlugChanging) {
         if (!isPremiumUser) {
           throw new Error("A alteração de link personalizado está disponível apenas nos planos Proova AI Premium e PRO.");
         }
-        const slugRef = doc(db, 'slugs', newSlug);
-        const slugCheck = await getDoc(slugRef);
-        if (slugCheck.exists()) {
-          throw new Error("Este link já está sendo usado por outra empresa.");
-        }
-        
-        batch.set(slugRef, { userId: user.uid, type: 'account', createdAt: serverTimestamp() });
-        if (oldSlug) batch.delete(doc(db, 'slugs', oldSlug));
+        // Atômica; o link antigo redireciona para o novo e a página pública acompanha.
+        await changeCompanySlug(db, user.uid, oldSlug, newSlug, 'account');
       }
+      const batch = writeBatch(db);
 
       const waNormalized = contactWhatsapp.trim() ? normalizeBrWhatsapp(contactWhatsapp) : null;
       if (contactWhatsapp.trim() && !waNormalized) throw new Error('WhatsApp inválido. Informe com DDD, por exemplo (85) 99999-9999.');
@@ -704,7 +699,7 @@ export default function SettingsPage() {
                                 <input 
                                   disabled={!isPremiumUser}
                                   value={companySlug} 
-                                  onChange={(e) => setCompanySlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/\s+/g, '-'))} 
+                                  onChange={(e) => setCompanySlug(normalizeSlugInput(e.target.value))} maxLength={40} 
                                   className="h-12 flex-1 bg-transparent border-none focus:ring-0 text-sm font-black text-primary tracking-tight min-w-0" 
                                   placeholder="nome-da-empresa"
                                 />

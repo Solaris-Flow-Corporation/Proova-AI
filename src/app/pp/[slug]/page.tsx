@@ -2,6 +2,8 @@ import { Metadata } from 'next';
 import PPClient from './PPClient';
 import { SITE_URL } from '@/lib/site';
 import { getPublicPP } from '@/lib/pp-public';
+import { getSlugRedirect } from '@/lib/slug-redirect';
+import { permanentRedirect } from 'next/navigation';
 
 /** HTML pronto no servidor, renovado a cada 5 min; o cliente segue ouvindo o Firestore para mudanças ao vivo. */
 export const revalidate = 300;
@@ -37,6 +39,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function PublicPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const pp = await getPublicPP(slug);
+  // Link antigo (a empresa trocou de link): redireciona para o atual.
+  if (!pp.found) {
+    const to = await getSlugRedirect(slug);
+    if (to) permanentRedirect(`/pp/${encodeURIComponent(to)}`);
+  }
 
   // Dados estruturados: só com nota real (mínimo de avaliações) e depoimentos aprovados que a página exibe.
   const jsonLd = pp.found && !pp.locked && pp.rating ? {

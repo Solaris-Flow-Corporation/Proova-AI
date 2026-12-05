@@ -4,6 +4,8 @@ import { initializeFirebase } from '@/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import CollectionClient from './CollectionClient';
 import { SITE_URL } from '@/lib/site';
+import { getSlugRedirect } from '@/lib/slug-redirect';
+import { permanentRedirect } from 'next/navigation';
 
 // O envio do formulário (server action) roda com este limite; evita cortar IA + avisos.
 export const maxDuration = 60;
@@ -51,5 +53,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  // Link antigo (a empresa trocou de link): QR Codes e links já divulgados seguem para o atual.
+  const to = await getSlugRedirect(slug);
+  if (to) permanentRedirect(`/c/${encodeURIComponent(to)}`);
   return <CollectionClient slug={slug} />;
 }
