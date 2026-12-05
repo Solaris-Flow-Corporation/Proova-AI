@@ -12,12 +12,13 @@ export type PublicPP = {
   slug: string;
   companyName: string;
   themeColor: string;
+  logoUrl: string;
   heroSubtitle: string;
   rating: { avg: number; count: number } | null;
   reviews: { author: string; text: string; rating: number }[];
 };
 
-const EMPTY: PublicPP = { found: false, locked: false, slug: '', companyName: '', themeColor: '#f97316', heroSubtitle: '', rating: null, reviews: [] };
+const EMPTY: PublicPP = { found: false, locked: false, slug: '', companyName: '', themeColor: '#f97316', logoUrl: '', heroSubtitle: '', rating: null, reviews: [] };
 
 /** Dados públicos da página (SEO, prévia do link e JSON-LD). Uma busca por requisição, compartilhada entre metadados, imagem e página. */
 export const getPublicPP = cache(async (rawSlug: string): Promise<PublicPP> => {
@@ -47,6 +48,7 @@ export const getPublicPP = cache(async (rawSlug: string): Promise<PublicPP> => {
     return {
       ...base,
       themeColor: pp.themeColor || '#f97316',
+      logoUrl: String(pp.logoUrl || user.logoUrl || ''),
       heroSubtitle: String(pp.heroSubtitle || '').replace(/<[^>]*>/g, '').trim(),
       rating: proovaAverage(tSnap.docs.map(d => d.data() as any)),
       reviews: shown
