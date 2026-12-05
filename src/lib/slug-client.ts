@@ -10,7 +10,11 @@ import { validateSlug } from '@/lib/slug';
  *  - users/{uid}.companySlug é atualizado na mesma transação.
  * `type` é só um rótulo do registro em `slugs` ('account' ou 'pp').
  */
-export async function changeCompanySlug(db: Firestore, uid: string, oldSlug: string | undefined, newSlug: string, type: 'account' | 'pp') {
+export async function changeCompanySlug(
+  db: Firestore, uid: string, oldSlug: string | undefined, newSlug: string, type: 'account' | 'pp',
+  /** Limites do plano: a página copiada para o novo link nunca passa deles (o Firestore recusaria). */
+  limits?: { selectionLimit: number; customSections: number },
+) {
   const invalid = validateSlug(newSlug);
   if (invalid) throw new Error(invalid);
   if (newSlug === oldSlug) return;
@@ -31,7 +35,14 @@ export async function changeCompanySlug(db: Firestore, uid: string, oldSlug: str
     tx.set(newRef, { userId: uid, type, createdAt: serverTimestamp() });
     if (oldRef) tx.set(oldRef, { userId: uid, type: 'redirect', to: newSlug, createdAt: serverTimestamp() });
     if (oldPP?.exists()) {
-      if (!newPP.exists()) tx.set(newPPRef, oldPP.data());
+      if (!newPP.exists()) {
+        const data: Record<string, any> = { ...oldPP.data() };
+        if (limits) {
+          if (Array.isArray(data.selectedTestimonialIds)) data.selectedTestimonialIds = data.selectedTestimonialIds.slice(0, limits.selectionLimit);
+          if (Array.isArray(data.customSections)) data.customSections = data.customSections.slice(0, limits.customSections);
+        }
+        tx.set(newPPRef, data);
+      }
       tx.delete(oldPPRef!);
     }
     tx.update(doc(db, 'users', uid), { companySlug: newSlug });

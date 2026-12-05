@@ -3,6 +3,28 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Limites da Página Pública por plano (espelha src/lib/pp-plans.ts):
+    //   PRO (enterprise): até 20 seções e 1000 depoimentos; Premium (gold/trial): 3 seções e 50; sem plano: 0 e 5.
+    function ppStatus(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.get('membershipStatus', 'base');
+    }
+    function ppMaxSections(st) {
+      return st == 'enterprise' ? 20 : ((st == 'gold' || st == 'trial') ? 3 : 0);
+    }
+    function ppMaxSelected(st) {
+      return st == 'enterprise' ? 1000 : ((st == 'gold' || st == 'trial') ? 50 : 5);
+    }
+    function ppWithinLimits(uid, d) {
+      return d.get('customSections', []).size() <= ppMaxSections(ppStatus(uid))
+        && d.get('selectedTestimonialIds', []).size() <= ppMaxSelected(ppStatus(uid))
+        && d.get('heroTitle', '').size() <= 20000
+        && d.get('heroSubtitle', '').size() <= 20000
+        && d.get('testimonialsTitle', '').size() <= 300
+        && d.get('footerText', '').size() <= 500
+        && d.get('externalSiteUrl', '').size() <= 600
+        && d.get('logoUrl', '').size() <= 2000;
+    }
     
     // Regras para a coleção de avisos globais
     match /announcements/{announcementId} {
@@ -135,7 +157,9 @@ service cloud.firestore {
       // Página Pública (PP)
       match /pp/{slug} {
         allow read: if true;
-        allow write: if request.auth != null && request.auth.uid == userId;
+        allow create, update: if request.auth != null && request.auth.uid == userId
+          && ppWithinLimits(userId, request.resource.data);
+        allow delete: if request.auth != null && request.auth.uid == userId;
       }
 
       // Depoimentos Públicos (Abertos para leitura de widgets externos)
