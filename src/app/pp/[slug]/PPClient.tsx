@@ -15,7 +15,7 @@ import {
   onSnapshot
 } from 'firebase/firestore';
 import { Card } from '@/components/ui/card';
-import { Star, User, Loader2, Globe, ArrowLeft, CheckCircle2, Clock, Play, ArrowRight, MessageCircle, Bot } from 'lucide-react';
+import { Star, Loader2, Globe, ArrowLeft, CheckCircle2, Clock, Play, ArrowRight, MessageCircle, Bot } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -43,6 +43,24 @@ function shouldCountOnce(key: string) {
     localStorage.setItem(key, today);
     return true;
   } catch { return false; }
+}
+
+/** Texto de depoimento: textos longos ficam recolhidos em 5 linhas, com "Ver mais". */
+function ReadMore({ text, color }: { text: string; color: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 220;
+  return (
+    <div className="relative">
+      <p className={cn("text-foreground/85 font-semibold text-[15px] sm:text-base leading-relaxed italic px-1", long && !open && "line-clamp-5")}>
+        "{text}"
+      </p>
+      {long && (
+        <button type="button" onClick={() => setOpen(o => !o)} className="mt-1 px-1 text-xs font-bold underline underline-offset-4" style={{ color }}>
+          {open ? 'Ver menos' : 'Ver mais'}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export default function PPClient({ slug }: { slug: string }) {
@@ -189,7 +207,7 @@ export default function PPClient({ slug }: { slug: string }) {
         <Card 
           key={`${t.id}-${muralIndex}`}
           className={cn(
-            "rounded-[1.5rem] p-5 transition-all duration-700 w-full bg-white dark:bg-black text-black dark:text-white border-none relative z-10",
+            "rounded-[1.5rem] p-5 sm:p-6 transition-all duration-700 w-full bg-white dark:bg-black text-black dark:text-white border-none relative z-10",
             layout === 'mural' && !isAnimating && (side === 'left' ? "animate-in fade-in slide-in-from-left-8 duration-700" : "animate-in fade-in slide-in-from-right-8 duration-700"),
             layout === 'popup' && !isAnimating && "animate-in fade-in zoom-in-90 duration-1000"
           )}
@@ -201,14 +219,14 @@ export default function PPClient({ slug }: { slug: string }) {
         >
           <div className="space-y-4">
             <div className="flex items-center gap-4">
-              <div className="h-8 w-8 rounded-full border flex items-center justify-center shrink-0 bg-transparent" style={{ borderColor: hasSecondary ? `${secondaryColor}40` : `${themeColor}40` }}>
-                <User className="w-4 h-4" style={{ color: hasSecondary ? secondaryColor : themeColor }} />
+              <div className="h-10 w-10 rounded-full flex items-center justify-center shrink-0 text-sm font-black text-white" style={{ backgroundColor: hasSecondary ? secondaryColor : themeColor }} aria-hidden="true">
+                {(t.userName || '?').trim().charAt(0).toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-black text-xs tracking-tight truncate uppercase leading-none">{t.userName}</p>
-                <div className="flex gap-0.5 mt-1">
+                <p className="font-black text-sm tracking-tight truncate leading-none">{t.userName}</p>
+                <div className="flex gap-0.5 mt-1.5" role="img" aria-label={`${t.rating || 5} de 5 estrelas`}>
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className={cn("w-3 w-3 fill-current transition-all", i < (t.rating || 5) ? "" : "opacity-10")} style={{ color: hasSecondary ? secondaryColor : themeColor }} />
+                    <Star key={i} className={cn("w-4 h-4 fill-current transition-all", i < (t.rating || 5) ? "" : "opacity-10")} style={{ color: hasSecondary ? secondaryColor : themeColor }} />
                   ))}
                 </div>
               </div>
@@ -228,23 +246,19 @@ export default function PPClient({ slug }: { slug: string }) {
             )}
 
             {t.text && t.text !== '(Depoimento em Vídeo)' && (
-              <div className="relative">
-                <p className="opacity-80 font-bold text-sm sm:text-base leading-relaxed italic tracking-tight relative z-10 px-1">
-                  "{t.text}"
-                </p>
-              </div>
+              <ReadMore text={t.text} color={hasSecondary ? secondaryColor : themeColor} />
             )}
 
-            <div className="pt-4 border-t border-muted/10 flex items-center justify-between opacity-50">
+            <div className="pt-4 border-t border-foreground/10 flex items-center justify-between text-foreground/70">
               <div className="flex items-center gap-1.5">
-                 <Clock className="w-3 w-3" />
-                 <span className="text-[8px] font-black uppercase tracking-widest">
+                 <Clock className="w-3.5 h-3.5" />
+                 <span className="text-[11px] font-bold tracking-wide">
                    {t.createdAt?.toDate ? t.createdAt.toDate().toLocaleDateString('pt-BR') : 'Agora'}
                  </span>
               </div>
               <div className="flex items-center gap-1.5">
-                 <CheckCircle2 className="w-3 w-3 text-green-500" />
-                 <span className="text-[8px] font-black uppercase tracking-widest">Verificado</span>
+                 <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                 <span className="text-[11px] font-bold tracking-wide">Verificado</span>
               </div>
             </div>
           </div>
@@ -265,21 +279,17 @@ export default function PPClient({ slug }: { slug: string }) {
       {!isStandalone && (
         <nav className="h-16 border-b flex items-center px-6 justify-between bg-background/95 backdrop-blur-md sticky top-0 z-[60] shadow-sm">
           <div className="flex items-center gap-2">
-             {showProovaBranding && <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">PROOVA</span>}
+             {companyName && <span className="text-sm font-black tracking-tight truncate max-w-[55vw]">{companyName}</span>}
           </div>
           <div className="flex items-center gap-4">
             <ThemeToggle />
             {user ? (
               <Link href="/dash">
-                <Button variant="ghost" size="sm" className="text-[9px] font-bold uppercase gap-2">
-                  <ArrowLeft className="w-3 w-3" /> Dashboard
+                <Button variant="ghost" size="sm" className="text-xs font-bold uppercase gap-2">
+                  <ArrowLeft className="w-3.5 h-3.5" /> Dashboard
                 </Button>
               </Link>
-            ) : (
-              <Link href="/">
-                <Button variant="ghost" size="sm" className="text-[9px] font-bold uppercase">Início</Button>
-              </Link>
-            )}
+            ) : null}
           </div>
         </nav>
       )}
@@ -292,10 +302,10 @@ export default function PPClient({ slug }: { slug: string }) {
           </div>
         ) : (
           <div className="w-full max-w-full mx-auto flex-1 flex flex-col">
-            <header className="px-6 text-center py-24 sm:py-32 space-y-8">
+            <header className="px-6 text-center py-12 sm:py-20 space-y-6 sm:space-y-8">
               {logoUrl && (
                 <div className="flex justify-center">
-                  <div className="w-24 h-24 sm:w-32 sm:h-32 relative overflow-hidden rounded-[2.5rem] shadow-xl border-4 border-background bg-background">
+                  <div className="w-20 h-20 sm:w-28 sm:h-28 relative overflow-hidden rounded-[2.5rem] shadow-xl border-4 border-background bg-background">
                     {isVideoLogo ? (
                        <video src={logoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
                     ) : (
@@ -305,9 +315,9 @@ export default function PPClient({ slug }: { slug: string }) {
                 </div>
               )}
               <div className="space-y-4">
-                <h1 className="text-4xl sm:text-7xl font-black tracking-tighter leading-[1.05] max-w-5xl mx-auto" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroTitle) }} />
+                <h1 className="text-3xl sm:text-6xl font-black tracking-tighter leading-[1.08] max-w-4xl mx-auto" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroTitle) }} />
                 {heroSubtitle && (
-                  <div className="text-muted-foreground text-lg sm:text-2xl max-w-3xl mx-auto font-medium leading-relaxed italic opacity-80" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroSubtitle) }} />
+                  <div className="text-muted-foreground text-base sm:text-xl max-w-2xl mx-auto font-medium leading-relaxed italic" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroSubtitle) }} />
                 )}
               </div>
               {studio.showRating && (
@@ -317,7 +327,7 @@ export default function PPClient({ slug }: { slug: string }) {
 
             <div className="w-full">
               {customSections.map((section: any) => (
-                <section key={section.id} className={cn("py-24 px-6 text-center", section.variant === 'accent' ? "text-white" : (section.variant === 'dark' ? "bg-black text-white" : "bg-muted/5"))} style={{ backgroundColor: section.variant === 'accent' ? themeColor : undefined }}>
+                <section key={section.id} className={cn("py-14 sm:py-20 px-6 text-center", section.variant === 'accent' ? "text-white" : (section.variant === 'dark' ? "bg-black text-white" : "bg-muted/5"))} style={{ backgroundColor: section.variant === 'accent' ? themeColor : undefined }}>
                   <div className="max-w-4xl mx-auto space-y-8">
                     <h2 className="text-3xl sm:text-5xl font-black tracking-tight">{section.title}</h2>
                     {section.subtitle && (
@@ -339,7 +349,7 @@ export default function PPClient({ slug }: { slug: string }) {
             </div>
 
             <div className="flex flex-col w-full">
-            <main style={{ order: studio.order.indexOf('testimonials') }} className="px-6 pb-32 max-w-[1600px] mx-auto w-full pt-12 space-y-12">
+            <main style={{ order: studio.order.indexOf('testimonials') }} className="px-4 sm:px-6 pb-20 sm:pb-28 max-w-[1600px] mx-auto w-full pt-6 sm:pt-10 space-y-8 sm:space-y-12">
               {testimonialsTitle && (
                 <div className="text-center">
                    <h2 className="text-2xl sm:text-4xl font-black font-headline uppercase tracking-tight" style={{ color: themeColor }}>{testimonialsTitle}</h2>
@@ -350,8 +360,8 @@ export default function PPClient({ slug }: { slug: string }) {
                 "w-full", 
                 (layout === 'popup' || layout === 'carousel') ? "max-w-md mx-auto" : (
                    layout === 'mural' 
-                    ? "grid grid-cols-1 sm:grid-cols-2 gap-12" 
-                    : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-12"
+                    ? "grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8" 
+                    : "columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 sm:gap-8"
                 )
               )}>
                 {layout === 'carousel' ? (
@@ -366,7 +376,7 @@ export default function PPClient({ slug }: { slug: string }) {
                   </Carousel>
                 ) : (
                   visibleDisplayPool.map((t, i) => (
-                    <div key={`${t.id}-${muralIndex}-${i}`} className="flex justify-center">
+                    <div key={`${t.id}-${muralIndex}-${i}`} className={cn("flex justify-center", layout === 'grid' && "break-inside-avoid mb-6 sm:mb-8")}>
                       <TestimonialCard t={t} index={i} />
                     </div>
                   ))
@@ -381,17 +391,17 @@ export default function PPClient({ slug }: { slug: string }) {
             ))}
             </div>
 
-            <footer className="mt-auto px-6 py-24 text-center space-y-12 border-t bg-muted/5">
+            <footer className="mt-auto px-6 py-14 sm:py-20 text-center space-y-10 border-t bg-muted/5">
               {externalSiteUrl && (
                 <a href={safeUrl(externalSiteUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-3 px-12 py-6 rounded-full text-white text-[14px] font-black shadow-2xl hover:scale-105 active:scale-95 transition-all" style={{ backgroundColor: themeColor }}>
                   {externalSiteButtonText} <Globe className="w-5 h-5" />
                 </a>
               )}
-              <div className="flex flex-col items-center gap-2 opacity-30">
-                <p className="text-[9px] font-bold uppercase tracking-widest flex items-center justify-center gap-1"><span>©</span> {footerText}</p>
+              <div className="flex flex-col items-center gap-2 text-foreground/60">
+                <p className="text-xs font-semibold tracking-wide flex items-center justify-center gap-1"><span>©</span> {footerText}</p>
                 {showProovaBranding && (
                   <div className="flex items-center justify-center gap-1.5 mt-4">
-                    <span className="text-[8px] font-black uppercase tracking-[0.3em]">POWERED BY PROOVA AI</span>
+                    <span className="text-[11px] font-black uppercase tracking-[0.25em]">Powered by Proova AI</span>
                   </div>
                 )}
               </div>
