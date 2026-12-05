@@ -349,40 +349,6 @@ const PublicPageSettings = ({
   const slugError = slugChanging ? validateSlug(currentSlug) : null;
   const tabsScrollRef = useRef<HTMLDivElement>(null);
 
-  // Rascunho = o que está no formulário agora. Vai para o iframe (página real) e serve para saber se há mudança pendente.
-  const draftPP = useMemo(() => ({
-    selectedTestimonialIds: selectedIds,
-    themeColor, secondaryColor, layout, logoUrl, heroTitle, heroSubtitle, testimonialsTitle, footerText, showLogo,
-    whatsappEnabled, reviewInviteEnabled, whatsappNumber: normalizeBrWhatsapp(whatsappNumber) || '',
-    externalSiteUrl, externalSiteButtonText, customSections, studio,
-  }), [selectedIds, themeColor, secondaryColor, layout, logoUrl, heroTitle, heroSubtitle, testimonialsTitle, footerText, showLogo,
-       whatsappEnabled, reviewInviteEnabled, whatsappNumber, externalSiteUrl, externalSiteButtonText, customSections, studio]);
-
-  const previewRef = useRef<HTMLIFrameElement>(null);
-  const draftRef = useRef(draftPP);
-  draftRef.current = draftPP;
-  useEffect(() => {
-    const send = () => previewRef.current?.contentWindow?.postMessage({ type: 'proova-pp-draft', pp: draftRef.current }, window.location.origin);
-    const onMsg = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === 'proova-pp-ready') send(); };
-    window.addEventListener('message', onMsg);
-    const t = setTimeout(send, 150); // pequena espera para não reenviar a cada tecla
-    return () => { window.removeEventListener('message', onMsg); clearTimeout(t); };
-  }, [draftPP]);
-
-  // Alterações pendentes: compara o formulário com o último estado salvo/carregado.
-  const formJson = useMemo(() => JSON.stringify([draftPP, slugEdit]), [draftPP, slugEdit]);
-  const [baseline, setBaseline] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => { if (hydrated && baseline === null) setBaseline(formJson); }, [hydrated, baseline, formJson]);
-  // Conta sem página salva ainda: considera "carregado" depois de um instante.
-  useEffect(() => {
-    if (!activeSlug || hydrated) return;
-    const t = setTimeout(() => setHydrated(true), 1500);
-    return () => clearTimeout(t);
-  }, [activeSlug, hydrated]);
-  const isDirty = baseline !== null && formJson !== baseline;
-  useUnsavedGuard(isDirty);
-
   const isVideoLogo = useMemo(() => {
     if (!logoUrl) return false;
     const url = logoUrl.toLowerCase();
@@ -1186,6 +1152,40 @@ export default function PPEditorPage() {
     setSelectedIds(isRemoving ? selectedIds.filter(i => i !== id) : [...selectedIds, id]);
   };
 
+  // Rascunho = o que está no formulário agora. Vai para o iframe (página real) e serve para saber se há mudança pendente.
+  const draftPP = useMemo(() => ({
+    selectedTestimonialIds: selectedIds,
+    themeColor, secondaryColor, layout, logoUrl, heroTitle, heroSubtitle, testimonialsTitle, footerText, showLogo,
+    whatsappEnabled, reviewInviteEnabled, whatsappNumber: normalizeBrWhatsapp(whatsappNumber) || '',
+    externalSiteUrl, externalSiteButtonText, customSections, studio,
+  }), [selectedIds, themeColor, secondaryColor, layout, logoUrl, heroTitle, heroSubtitle, testimonialsTitle, footerText, showLogo,
+       whatsappEnabled, reviewInviteEnabled, whatsappNumber, externalSiteUrl, externalSiteButtonText, customSections, studio]);
+
+  const previewRef = useRef<HTMLIFrameElement>(null);
+  const draftRef = useRef(draftPP);
+  draftRef.current = draftPP;
+  useEffect(() => {
+    const send = () => previewRef.current?.contentWindow?.postMessage({ type: 'proova-pp-draft', pp: draftRef.current }, window.location.origin);
+    const onMsg = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === 'proova-pp-ready') send(); };
+    window.addEventListener('message', onMsg);
+    const t = setTimeout(send, 150); // pequena espera para não reenviar a cada tecla
+    return () => { window.removeEventListener('message', onMsg); clearTimeout(t); };
+  }, [draftPP]);
+
+  // Alterações pendentes: compara o formulário com o último estado salvo/carregado.
+  const formJson = useMemo(() => JSON.stringify([draftPP, slugEdit]), [draftPP, slugEdit]);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { if (hydrated && baseline === null) setBaseline(formJson); }, [hydrated, baseline, formJson]);
+  // Conta sem página salva ainda: considera "carregado" depois de um instante.
+  useEffect(() => {
+    if (!activeSlug || hydrated) return;
+    const t = setTimeout(() => setHydrated(true), 1500);
+    return () => clearTimeout(t);
+  }, [activeSlug, hydrated]);
+  const isDirty = baseline !== null && formJson !== baseline;
+  useUnsavedGuard(isDirty);
+
   const isVideoLogo = useMemo(() => {
     if (!logoUrl) return false;
     const url = logoUrl.toLowerCase();
@@ -1310,7 +1310,7 @@ export default function PPEditorPage() {
       </header>
 
       {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
-      <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} pendingCount={currentSelection.filter(t => t.status === 'pending').length} />
+      <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
 
       <main className="flex-1 flex overflow-hidden relative w-full h-full pt-16 md:pt-20">
         <aside data-tour="e-panel" className="hidden lg:flex w-[340px] bg-surface border-r flex flex-col shrink-0 h-full shadow-2xl z-50">
