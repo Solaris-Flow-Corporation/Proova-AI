@@ -1,51 +1,71 @@
-
 import { Metadata } from 'next';
-import { initializeFirebase } from '@/firebase';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import PPClient from './PPClient';
 import { SITE_URL } from '@/lib/site';
+import { getPublicPP } from '@/lib/pp-public';
 
-/**
- * Server Component para gerar metadados dinâmicos (Open Graph) para a Página Pública.
- */
+/** Título, descrição, canonical e indexação da página pública. A imagem de prévia vem de opengraph-image.tsx. */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug: rawSlug } = await params;
-  const { firestore } = initializeFirebase();
-  
-  const slug = decodeURIComponent(rawSlug).toLowerCase().trim();
-  const usersRef = collection(firestore, 'users');
-  const q = query(usersRef, where('companySlug', '==', slug), limit(1));
-  const snap = await getDocs(q);
+  const pp = await getPublicPP(rawSlug);
 
-  if (snap.empty) {
+  if (!pp.found || pp.locked) {
     return {
-      title: "Perfil Profissional - Proova",
-      description: "Confira a reputação e depoimentos reais desta empresa.",
+      title: 'Avaliações de clientes | Proova AI',
+      description: 'Confira a reputação e os depoimentos reais desta empresa no Proova AI.',
+      robots: { index: false, follow: false },
     };
   }
 
-  const data = snap.docs[0].data();
-  const companyName = data.companyName || 'Empresa Parceira';
-  const logoUrl = data.logoUrl || `${SITE_URL}/logo-proovaai-whitemode.png`;
+  const url = `${SITE_URL}/pp/${encodeURIComponent(pp.slug)}`;
+  const title = `${pp.companyName} — avaliações de clientes | Proova AI`;
+  const description = pp.rating
+    ? `${pp.companyName} tem nota ${pp.rating.avg.toFixed(1).replace('.', ',')} em ${pp.rating.count} avaliações de clientes. Confira os depoimentos reais e verificados.`
+    : `Confira o que os clientes estão dizendo sobre ${pp.companyName}. Depoimentos reais e verificados.`;
 
   return {
-    title: `${companyName} - Experiências Reais`,
-    description: `Confira o que os clientes estão dizendo sobre ${companyName}. Transparência e autoridade digital.`,
-    openGraph: {
-      title: `${companyName} - Experiências Reais`,
-      description: `Veja os depoimentos aprovados e a nota média de ${companyName} no Proova.`,
-      images: [{ url: logoUrl, width: 800, height: 800, alt: companyName }],
-      type: 'website',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: `${companyName} - Experiências Reais`,
-      images: [logoUrl],
-    },
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: 'website', siteName: 'Proova AI', locale: 'pt_BR' },
+    twitter: { card: 'summary_large_image', title, description },
   };
 }
 
 export default async function PublicPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  return <PPClient slug={slug} />;
+  const pp = await getPublicPP(slug);
+
+  // Dados estruturados: só com nota real (mínimo de avaliações) e depoimentos aprovados que a página exibe.
+  const jsonLd = pp.found && !pp.locked && pp.rating ? {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    name: pp.companyName,
+    url: `${SITE_URL}/pp/${encodeURIComponent(pp.slug)}`,
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: Number(pp.rating.avg.toFixed(1)),
+      reviewCount: pp.rating.count,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    review: pp.reviews.map(r => ({
+      '@type': 'Review',
+      author: { '@type': 'Person', name: r.author },
+      reviewBody: r.text,
+      reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+    })),
+  } : null;
+
+  return (
+    <>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          // "<" escapado para o texto de um depoimento nunca fechar a tag <script>
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+        />
+      )}
+      <PPClient slug={slug} />
+    </>
+  );
 }
