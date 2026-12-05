@@ -16,9 +16,26 @@ export type PublicPP = {
   heroSubtitle: string;
   rating: { avg: number; count: number } | null;
   reviews: { author: string; text: string; rating: number }[];
+  /** Dados para a página já nascer pronta (SSR). */
+  uid: string;
+  ownerStatus: string;
+  ownerWhatsapp: string;
+  googleMapsUrl: string;
+  ppData: Record<string, any> | null;
+  testimonials: { id: string; userName: string; rating: number; text: string; videoUrl: string; createdAt: number | null }[];
 };
 
-const EMPTY: PublicPP = { found: false, locked: false, slug: '', companyName: '', themeColor: '#f97316', logoUrl: '', heroSubtitle: '', rating: null, reviews: [] };
+/** Timestamps do Firestore viram milissegundos, para o objeto poder atravessar o servidor → cliente. */
+function plain(v: any): any {
+  if (v == null || typeof v !== 'object') return v;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (Array.isArray(v)) return v.map(plain);
+  const out: Record<string, any> = {};
+  for (const k of Object.keys(v)) out[k] = plain(v[k]);
+  return out;
+}
+
+const EMPTY: PublicPP = { found: false, locked: false, slug: '', companyName: '', themeColor: '#f97316', logoUrl: '', heroSubtitle: '', rating: null, reviews: [], uid: '', ownerStatus: '', ownerWhatsapp: '', googleMapsUrl: '', ppData: null, testimonials: [] };
 
 /** Dados públicos da página (SEO, prévia do link e JSON-LD). Uma busca por requisição, compartilhada entre metadados, imagem e página. */
 export const getPublicPP = cache(async (rawSlug: string): Promise<PublicPP> => {
@@ -47,6 +64,15 @@ export const getPublicPP = cache(async (rawSlug: string): Promise<PublicPP> => {
 
     return {
       ...base,
+      uid,
+      ownerStatus: String(user.membershipStatus || ''),
+      ownerWhatsapp: String(user.contactWhatsapp || ''),
+      googleMapsUrl: String(user.googleMapsUrl || ''),
+      ppData: plain(pp),
+      testimonials: tSnap.docs.map(d => {
+        const t: any = d.data();
+        return { id: d.id, userName: String(t.userName || ''), rating: Number(t.rating) || 5, text: String(t.text || ''), videoUrl: String(t.videoUrl || ''), createdAt: t.createdAt?.toMillis?.() ?? null };
+      }),
       themeColor: pp.themeColor || '#f97316',
       logoUrl: String(pp.logoUrl || user.logoUrl || ''),
       heroSubtitle: String(pp.heroSubtitle || '').replace(/<[^>]*>/g, '').trim(),

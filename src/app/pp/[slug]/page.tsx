@@ -3,6 +3,9 @@ import PPClient from './PPClient';
 import { SITE_URL } from '@/lib/site';
 import { getPublicPP } from '@/lib/pp-public';
 
+/** HTML pronto no servidor, renovado a cada 5 min; o cliente segue ouvindo o Firestore para mudanças ao vivo. */
+export const revalidate = 300;
+
 /** Título, descrição, canonical e indexação da página pública. A imagem de prévia vem de opengraph-image.tsx. */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug: rawSlug } = await params;
@@ -65,7 +68,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
-      <PPClient slug={slug} />
+      <PPClient slug={slug} initial={pp.found || pp.locked ? pp : null} />
     </>
   );
 }
