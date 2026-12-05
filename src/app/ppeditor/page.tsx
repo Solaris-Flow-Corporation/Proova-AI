@@ -845,7 +845,13 @@ export default function PPEditorPage() {
 
   const { data: approvedTestimonials, loading: testimonialsLoading } = useCollection(testimonialsQuery);
 
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [rawSelectedIds, setSelectedIds] = useState<string[]>([]);
+  // Só conta o que ainda existe e está aprovado (depoimento excluído/reprovado não ocupa vaga nem aparece no contador).
+  const selectedIds = useMemo(() => {
+    if (!approvedTestimonials) return rawSelectedIds;
+    const alive = new Set(approvedTestimonials.map((t: any) => t.id));
+    return rawSelectedIds.filter(id => alive.has(id));
+  }, [rawSelectedIds, approvedTestimonials]);
   const [themeColor, setThemeColor] = useState('#f97316');
   const [secondaryColor, setSecondaryColor] = useState('');
   const [layout, setLayout] = useState<LayoutType>('grid'); 
@@ -892,35 +898,45 @@ export default function PPEditorPage() {
     }
   }, [userData]);
 
+  // O formulário é preenchido UMA vez por página (link). Atualizações seguintes do Firestore (inclusive as do
+  // próprio salvamento) não sobrescrevem o que a pessoa está digitando.
+  const hydratedSlug = useRef<string | null>(null);
   useEffect(() => {
-    if (ppData) {
-      setSelectedIds(ppData.selectedTestimonialIds || []);
-      setThemeColor(ppData.themeColor || '#f97316');
-      setSecondaryColor(ppData.secondaryColor || '');
-      setLayout(ppData.layout || 'grid');
-      setLogoUrl(ppData.logoUrl || '');
-      setHeroTitle(ppData.heroTitle || '');
-      setHeroSubtitle(ppData.heroSubtitle || '');
-      setTestimonialsTitle(ppData.testimonialsTitle || '');
-      setFooterText(ppData.footerText || '');
-      setShowLogo(ppData.showLogo !== undefined ? ppData.showLogo : true);
-      setWhatsappEnabled(ppData.whatsappEnabled || false);
-      setReviewInviteEnabled(ppData.reviewInviteEnabled !== false);
-      setWhatsappNumber(ppData.whatsappNumber || '');
-      setExternalSiteUrl(ppData.externalSiteUrl || '');
-      setExternalSiteButtonText(ppData.externalSiteButtonText || '');
-      setCustomSections(ppData.customSections || []);
-      setStudio(normalizeStudio(ppData.studio));
+    if (!ppData || !activeSlug || hydratedSlug.current === activeSlug) return;
+    hydratedSlug.current = activeSlug;
+    setSelectedIds(ppData.selectedTestimonialIds || []);
+    setThemeColor(ppData.themeColor || '#f97316');
+    setSecondaryColor(ppData.secondaryColor || '');
+    setLayout(ppData.layout || 'grid');
+    setLogoUrl(ppData.logoUrl || '');
+    setHeroTitle(ppData.heroTitle || '');
+    setHeroSubtitle(ppData.heroSubtitle || '');
+    setTestimonialsTitle(ppData.testimonialsTitle || '');
+    setFooterText(ppData.footerText || '');
+    setShowLogo(ppData.showLogo !== undefined ? ppData.showLogo : true);
+    setWhatsappEnabled(ppData.whatsappEnabled || false);
+    setReviewInviteEnabled(ppData.reviewInviteEnabled !== false);
+    setWhatsappNumber(ppData.whatsappNumber || '');
+    setExternalSiteUrl(ppData.externalSiteUrl || '');
+    setExternalSiteButtonText(ppData.externalSiteButtonText || '');
+    setCustomSections(ppData.customSections || []);
+    setStudio(normalizeStudio(ppData.studio));
+    // O WhatsApp da conta (configurações/dash) é a fonte principal: aparece já preenchido.
+    const cw = userData?.contactWhatsapp;
+    if (cw) {
+      setWhatsappNumber(maskBrPhone(String(cw)));
+      if (ppData.whatsappEnabled === undefined) setWhatsappEnabled(true);
     }
-  }, [ppData]);
+  }, [ppData, activeSlug, userData?.contactWhatsapp]);
 
-  // O WhatsApp da conta (configurações/dash) é a fonte principal: aparece aqui já preenchido.
+  // Conta sem página salva ainda: preenche o WhatsApp da conta uma única vez.
+  const whatsappSeeded = useRef(false);
   useEffect(() => {
     const cw = userData?.contactWhatsapp;
-    if (!cw) return;
+    if (whatsappSeeded.current || !cw) return;
+    whatsappSeeded.current = true;
     setWhatsappNumber(maskBrPhone(String(cw)));
-    if (ppData && ppData.whatsappEnabled === undefined) setWhatsappEnabled(true);
-  }, [userData?.contactWhatsapp, ppData]);
+  }, [userData?.contactWhatsapp]);
 
   useEffect(() => {
     if (!authLoading && !user) router.replace('/login');
@@ -976,7 +992,7 @@ export default function PPEditorPage() {
         updatedAt: serverTimestamp()
       }, { merge: true });
       await batch.commit();
-      if (isSlugChanging) setActiveSlug(newSlug);
+      if (isSlugChanging) { hydratedSlug.current = newSlug; setActiveSlug(newSlug); } // o formulário já tem o que foi salvo
 
       // 4) Apaga do Storage as mídias que ficaram sem uso (logo anterior e uploads descartados).
       const stale = Array.from(new Set([ppData?.logoUrl, ...uploadedMedia.current].filter((u): u is string => !!u && u !== logoUrl && isOwnPPMedia(u, user.uid))));
@@ -1044,11 +1060,9 @@ export default function PPEditorPage() {
   };
 
   const toggleSelection = (id: string) => {
-    setSelectedIds(prev => {
-      const isRemoving = prev.includes(id);
-      if (!isRemoving && prev.length >= SELECTION_LIMIT) { toast({ variant: "destructive", title: "Limite atingido" }); return prev; }
-      return isRemoving ? prev.filter(i => i !== id) : [...prev, id];
-    });
+    const isRemoving = selectedIds.includes(id);
+    if (!isRemoving && selectedIds.length >= SELECTION_LIMIT) { toast({ variant: "destructive", title: "Limite atingido" }); return; }
+    setSelectedIds(isRemoving ? selectedIds.filter(i => i !== id) : [...selectedIds, id]);
   };
 
   const currentSelection = approvedTestimonials?.filter(t => selectedIds.includes(t.id)) || [];
