@@ -666,15 +666,15 @@ export default function Home() {
     iframe.style.zIndex = '999999';
     // Discreto: menor, translúcido e sem capturar cliques/seleção de texto da página
     iframe.style.pointerEvents = 'none';
-    iframe.style.opacity = '0.88';
-    iframe.style.transform = 'scale(0.82)';
+    iframe.style.opacity = '1';
+    iframe.style.transform = 'scale(0.9)';
     iframe.style.transformOrigin = 'bottom left';
     if (window.innerWidth < 768) {
       // Celular: ainda mais discreto
-      iframe.style.width = '260px';
-      iframe.style.height = '110px';
-      iframe.style.opacity = '0.7';
-      iframe.style.transform = 'scale(0.72)';
+      iframe.style.width = '300px';
+      iframe.style.height = '130px';
+      iframe.style.opacity = '1';
+      iframe.style.transform = 'scale(0.9)';
       iframe.style.left = '8px';
     }
     iframe.allowTransparency = 'true';
