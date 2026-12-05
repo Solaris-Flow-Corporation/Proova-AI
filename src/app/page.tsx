@@ -333,8 +333,8 @@ const HowItWorksVideo = () => {
               aria-label={started ? 'Continuar vídeo' : 'Reproduzir vídeo'}
               className="absolute inset-0 flex items-center justify-center bg-black/25 hover:bg-black/35 transition-colors"
             >
-              <span className="h-20 w-20 md:h-24 md:w-24 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-2xl shadow-primary/40 ring-8 ring-white/15 transition-transform duration-300 group-hover:scale-110">
-                <Play className="w-8 h-8 md:w-10 md:h-10 fill-current ml-1" />
+              <span className="h-14 w-14 md:h-24 md:w-24 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-2xl shadow-primary/40 ring-4 md:ring-8 ring-white/15 transition-transform duration-300 group-hover:scale-110">
+                <Play className="w-5 h-5 md:w-10 md:h-10 fill-current ml-0.5 md:ml-1" />
               </span>
             </button>
           )}
@@ -664,6 +664,19 @@ export default function Home() {
     iframe.style.height = '130px';
     iframe.style.border = 'none';
     iframe.style.zIndex = '999999';
+    // Discreto: menor, translúcido e sem capturar cliques/seleção de texto da página
+    iframe.style.pointerEvents = 'none';
+    iframe.style.opacity = '1';
+    iframe.style.transform = 'scale(0.9)';
+    iframe.style.transformOrigin = 'bottom left';
+    if (window.innerWidth < 768) {
+      // Celular: ainda mais discreto
+      iframe.style.width = '300px';
+      iframe.style.height = '130px';
+      iframe.style.opacity = '1';
+      iframe.style.transform = 'scale(0.9)';
+      iframe.style.left = '8px';
+    }
     iframe.allowTransparency = 'true';
     document.body.appendChild(iframe);
 
@@ -678,7 +691,7 @@ export default function Home() {
 
   useEffect(() => {
     const f = document.getElementById('proova-mural-widget');
-    if (f) f.style.bottom = showSticky && window.innerWidth < 768 ? '84px' : '20px';
+    if (f) f.style.bottom = window.innerWidth < 768 ? (showSticky ? '78px' : '12px') : '20px';
   }, [showSticky]);
 
   useEffect(() => {
