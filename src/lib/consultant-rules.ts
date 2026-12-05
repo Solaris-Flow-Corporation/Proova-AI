@@ -35,7 +35,7 @@ export const CONSULTANT_TREE: Record<string, TreeBranch> = {
   '5': {
     title: 'Planos e Upgrade',
     keys: ['5', 'plano', 'valor', 'preco', 'upgrade'],
-    response: `**💎 Planos Proova AI**\n\nO Proova AI é 100% pago (não há plano grátis nem teste), com **garantia de 7 dias e reembolso integral**. Sem plano ativo, o painel, o link de coleta e a página pública ficam fora do ar (os dados ficam salvos).\n\n1. **Premium (${PLAN_PRICE.premium}/mês):** página completa e Studio, busca automática de avaliações do Google, respostas por IA, alertas de avaliação negativa, G-Boost, Social Cards VIP e métricas.\n2. **PRO (${PLAN_PRICE.pro}/mês):** tudo do Premium, mais depoimentos ilimitados, vídeo-depoimento, selo sem \"Powered by\" e suporte dedicado.\n\n*Compare tudo em **www.useproovaai.com.br/pricing**.*\n\n*Digite **0** para voltar ao menu principal.*`
+    response: `**💎 Planos Proova AI**\n\nO Proova AI é 100% pago, com **garantia de 7 dias e reembolso integral**. Sem plano ativo, o painel, o link de coleta e a página pública ficam fora do ar (os dados ficam salvos).\n\n1. **Premium (${PLAN_PRICE.premium}/mês):** página completa e Studio, busca automática de avaliações do Google, respostas por IA, alertas de avaliação negativa, G-Boost, Social Cards VIP e métricas.\n2. **PRO (${PLAN_PRICE.pro}/mês):** tudo do Premium, mais depoimentos ilimitados, vídeo-depoimento, selo sem \"Powered by\" e suporte dedicado.\n\n*Compare tudo em **www.useproovaai.com.br/pricing**.*\n\n*Digite **0** para voltar ao menu principal.*`
   },
   '6': {
     title: 'Falar com Humano',

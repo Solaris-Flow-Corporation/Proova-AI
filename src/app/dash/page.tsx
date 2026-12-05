@@ -409,7 +409,7 @@ export default function DashPage() {
     const status = userData?.membershipStatus;
     if (status === 'enterprise') return 'PRO';
     if (status === 'gold') return 'PREMIUM';
-    if (status === 'trial') return 'TESTE GRÁTIS';
+    if (status === 'trial') return 'EM TESTE';
     return 'SEM PLANO';
   }, [userData]);
 
@@ -735,7 +735,7 @@ export default function DashPage() {
       <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full pt-20 md:pt-32 pb-12">
         {(trialLeft !== null || trialEnded) && (
           <Link href="/pricing" className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">
-            <span>{trialEnded ? 'Seu plano não está ativo: painel, link de coleta e página pública estão fora do ar. Assine um plano para reativar tudo.' : trialLeft === 0 ? 'Seu teste termina hoje. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.' : trialLeft <= 3 ? `Faltam ${trialLeft} ${trialLeft === 1 ? 'dia' : 'dias'} de teste. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.` : `Teste grátis: ${trialLeft} dias restantes. Depois, só com assinatura: sem plano, o painel, o link de coleta e a página pública saem do ar.`}</span>
+            <span>{trialEnded ? 'Seu plano não está ativo: painel, link de coleta e página pública estão fora do ar. Assine um plano para reativar tudo.' : trialLeft === 0 ? 'Seu teste termina hoje. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.' : trialLeft <= 3 ? `Faltam ${trialLeft} ${trialLeft === 1 ? 'dia' : 'dias'} de teste. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.` : `Período de teste: ${trialLeft} dias restantes. Depois, só com assinatura: sem plano, o painel, o link de coleta e a página pública saem do ar.`}</span>
             <span className="shrink-0 text-primary font-black uppercase tracking-wider text-[10px]">Ver planos</span>
           </Link>
         )}

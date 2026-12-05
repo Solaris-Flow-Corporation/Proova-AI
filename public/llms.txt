@@ -18,6 +18,11 @@ O Proova AI é uma plataforma de inteligência estratégica desenhada para clín
 - Clínicas de Estética e Bem-estar.
 - Agências de Marketing Digital (Gestão de múltiplos clientes).
 
+## Planos e Garantia
+
+- O Proova AI é uma ferramenta 100% paga, com planos de assinatura mensal (Premium e PRO).
+- Todos os planos têm garantia de 7 dias com reembolso integral.
+
 ## Links Relevantes
 
 - [Home](https://www.useproovaai.com.br/)
