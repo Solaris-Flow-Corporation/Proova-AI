@@ -19,9 +19,19 @@ service firebase.storage {
     // 2. Recursos de Conta, Widgets, Logos e Página Pública (Proprietário)
     // Permitimos leitura pública para que os logos apareçam nos sites.
     // A escrita é restrita apenas ao dono da conta autenticado.
-    match /users/{userId}/{allPaths=**} {
+    // Identidade da página pública (logo/GIF/vídeo curto): só imagem ou vídeo, até 15 MB.
+    match /users/{userId}/pp/{slug}/{fileName} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)|video/(mp4|webm|quicktime)');
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Demais recursos do dono (exceto a pasta "pp", coberta acima).
+    match /users/{userId}/{folder}/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == userId && folder != 'pp';
     }
     
     // 3. Bloqueio padrão para segurança

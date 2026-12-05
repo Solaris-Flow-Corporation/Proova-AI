@@ -92,7 +92,7 @@ import {
   getDoc, 
   writeBatch 
 } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { toast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -125,6 +125,7 @@ import { normalizeBrWhatsapp, maskBrPhone } from '@/lib/whatsapp';
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 import { normalizeSlugInput, validateSlug } from '@/lib/slug';
 import { changeCompanySlug } from '@/lib/slug-client';
+import { buildPPPayload, validateLogoFile, readVideoDuration, isOwnPPMedia, LOGO_MAX_VIDEO_SECONDS } from '@/lib/pp-save';
 import { ThemeToggle } from '@/components/theme-toggle';
 
 type LayoutType = 'grid' | 'mural' | 'carousel' | 'popup';
@@ -881,6 +882,8 @@ export default function PPEditorPage() {
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
+  // Mídias enviadas nesta sessão: as que não forem a final são apagadas do Storage ao salvar.
+  const uploadedMedia = useRef<string[]>([]);
 
   useEffect(() => {
     if (userData?.companySlug) {
@@ -944,24 +947,41 @@ export default function PPEditorPage() {
     const isSlugChanging = newSlug !== oldSlug && newSlug !== '';
 
     try {
-      // Troca de link: atômica, com redirecionamento do link antigo e a página acompanhando o novo.
-      if (isSlugChanging) await changeCompanySlug(db, user.uid, oldSlug, newSlug, 'pp');
-      const batch = writeBatch(db);
+      // 1) Valida e limpa tudo ANTES de qualquer gravação (limites do plano, HTML, endereços).
       const waNormalized = normalizeBrWhatsapp(whatsappNumber);
       if (whatsappNumber.trim() && !waNormalized) throw new Error("WhatsApp inválido. Use DDD + número, ex.: (85) 99999-9999.");
+      const clean = buildPPPayload(
+        { selectedIds, heroTitle, heroSubtitle, testimonialsTitle, footerText, externalSiteUrl, externalSiteButtonText, customSections: customSections || [] },
+        caps,
+        new Set((approvedTestimonials || []).map((t: any) => t.id)),
+      );
+      if (slugEdit.trim() && isSlugChanging) {
+        const invalid = validateSlug(newSlug);
+        if (invalid) throw new Error(invalid);
+      }
+
+      // 2) Troca de link: atômica, com redirecionamento do link antigo e a página acompanhando o novo.
+      if (isSlugChanging) await changeCompanySlug(db, user.uid, oldSlug, newSlug, 'pp', { selectionLimit: caps.selectionLimit, customSections: caps.customSections });
+
+      // 3) Grava.
+      const batch = writeBatch(db);
       if (waNormalized) batch.update(doc(db, 'users', user.uid), { contactWhatsapp: waNormalized });
       const targetSlug = isSlugChanging ? newSlug : (oldSlug || 'minha-pagina');
       const targetPPRef = doc(db, 'users', user.uid, 'pp', targetSlug);
       batch.set(targetPPRef, {
-        selectedTestimonialIds: selectedIds,
-        themeColor, secondaryColor, layout, logoUrl, heroTitle, heroSubtitle, testimonialsTitle, footerText, showLogo,
-        whatsappEnabled, reviewInviteEnabled, whatsappNumber: waNormalized || '', externalSiteUrl, externalSiteButtonText,
-        customSections: customSections || [],
+        ...clean,
+        themeColor, secondaryColor, layout, logoUrl, showLogo,
+        whatsappEnabled, reviewInviteEnabled, whatsappNumber: waNormalized || '',
         studio,
         updatedAt: serverTimestamp()
       }, { merge: true });
       await batch.commit();
       if (isSlugChanging) setActiveSlug(newSlug);
+
+      // 4) Apaga do Storage as mídias que ficaram sem uso (logo anterior e uploads descartados).
+      const stale = Array.from(new Set([ppData?.logoUrl, ...uploadedMedia.current].filter((u): u is string => !!u && u !== logoUrl && isOwnPPMedia(u, user.uid))));
+      uploadedMedia.current = [];
+      if (storage) await Promise.all(stale.map(u => deleteObject(ref(storage, u)).catch(() => {})));
       toast({ title: "Configuração Salva!" });
     } catch (err: any) {
       toast({ variant: "destructive", title: "Erro ao salvar", description: err.message });
@@ -972,18 +992,27 @@ export default function PPEditorPage() {
 
   const onFileSelect = async (e: React.ChangeEvent<HTMLInputElement>, type: 'logo') => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // permite escolher o mesmo arquivo de novo depois de um erro
     if (!file) return;
 
-    const isVideo = file.type.startsWith('video/');
-    const isGif = file.type === 'image/gif';
+    const check = validateLogoFile(file);
+    if (!check.ok) { toast({ variant: 'destructive', title: 'Arquivo não aceito', description: check.error }); return; }
+    const isVideo = check.kind === 'video';
+    const isGif = check.kind === 'gif';
+
+    if (isVideo && (await readVideoDuration(file) ?? 0) > LOGO_MAX_VIDEO_SECONDS) {
+      toast({ variant: 'destructive', title: 'Vídeo muito longo', description: `Use um vídeo de até ${LOGO_MAX_VIDEO_SECONDS} segundos.` });
+      return;
+    }
 
     if (isVideo || isGif) {
       if (!user || !storage || !activeSlug) return;
       setIsUploading(true);
       try {
-        const storageRef = ref(storage, `users/${user.uid}/pp/${activeSlug}/${type}_${Date.now()}_${file.name}`);
+        const storageRef = ref(storage, `users/${user.uid}/pp/${activeSlug}/${type}_${Date.now()}.${check.ext}`);
         await uploadBytes(storageRef, file, { contentType: file.type });
         const url = await getDownloadURL(storageRef);
+        uploadedMedia.current.push(url);
         setLogoUrl(url);
         toast({ title: "Mídia Processada", description: "Identidade dinâmica aplicada com sucesso." });
       } catch (err) {
@@ -1009,6 +1038,7 @@ export default function PPEditorPage() {
       const storageRef = ref(storage, `users/${user.uid}/pp/${activeSlug}/${cropType}_${Date.now()}.jpg`);
       await uploadBytes(storageRef, croppedBlob);
       const url = await getDownloadURL(storageRef);
+      uploadedMedia.current.push(url);
       setLogoUrl(url);
     } catch (err) { toast({ variant: "destructive", title: "Erro no upload" }); } finally { setIsUploading(false); setCropType(null); }
   };

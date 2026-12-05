@@ -71,6 +71,7 @@ import {
 import { useUser, useFirestore, useDoc, useAuth } from '@/firebase';
 import { normalizeSlugInput } from '@/lib/slug';
 import { changeCompanySlug } from '@/lib/slug-client';
+import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 import { doc, updateDoc, serverTimestamp, getDoc, writeBatch, collection, query, where, limit, getDocs } from 'firebase/firestore';
 import { signOut, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { toast } from '@/hooks/use-toast';
@@ -412,7 +413,8 @@ export default function SettingsPage() {
           throw new Error("A alteração de link personalizado está disponível apenas nos planos Proova AI Premium e PRO.");
         }
         // Atômica; o link antigo redireciona para o novo e a página pública acompanha.
-        await changeCompanySlug(db, user.uid, oldSlug, newSlug, 'account');
+        const pc = ppCaps(ppPlanOf(userData.membershipStatus));
+        await changeCompanySlug(db, user.uid, oldSlug, newSlug, 'account', { selectionLimit: pc.selectionLimit, customSections: pc.customSections });
       }
       const batch = writeBatch(db);
 
