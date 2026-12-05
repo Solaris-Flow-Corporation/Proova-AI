@@ -196,7 +196,6 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   const [ownerStatus, setOwnerStatus] = useState(ready ? initial!.ownerStatus : '');
   const [ownerLocked, setOwnerLocked] = useState(!!initial?.locked);
   const [ownerWhatsapp, setOwnerWhatsapp] = useState(ready ? initial!.ownerWhatsapp : '');
-  const [googleMapsUrl, setGoogleMapsUrl] = useState(ready ? initial!.googleMapsUrl : '');
   const [shared, setShared] = useState(false);
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -233,7 +232,6 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
           setCompanyName(snap1.docs[0].data().companyName);
           setOwnerStatus(snap1.docs[0].data().membershipStatus || '');
           setOwnerWhatsapp(snap1.docs[0].data().contactWhatsapp || '');
-          setGoogleMapsUrl(snap1.docs[0].data().googleMapsUrl || '');
 
           if (shouldCountOnce(`pp_visited_${uId}`)) trackPPVisit(uId);
         }
@@ -351,10 +349,6 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
       setShared(true);
       setTimeout(() => setShared(false), 2200);
     } catch { /* usuário cancelou o compartilhamento */ }
-  };
-  const handleGoogleClick = () => {
-    if (!targetUserId || !shouldCountOnce(`pp_google_clicked_${targetUserId}`)) return;
-    fetch('/api/google-click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetUserId }), keepalive: true }).catch(() => {});
   };
   const decodedSlug = decodeURIComponent(slug).toLowerCase().trim();
   const hasWhatsapp = whatsappEnabled && !!whatsappNumber;
@@ -509,11 +503,6 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
                   <Link href={`/c/${encodeURIComponent(decodedSlug)}`} className="inline-flex items-center justify-center gap-2 rounded-full px-7 h-12 text-sm font-black shadow-lg hover:scale-105 active:scale-95 transition-all" style={{ backgroundColor: themeColor, color: textOn(themeColor) }}>
                     <PenLine className="w-4 h-4" /> Deixar minha avaliação
                   </Link>
-                  {googleMapsUrl && (
-                    <a href={safeUrl(googleMapsUrl)} target="_blank" rel="noopener noreferrer" onClick={handleGoogleClick} className="inline-flex items-center justify-center gap-2 rounded-full px-7 h-12 text-sm font-bold border bg-background hover:bg-muted transition-colors">
-                      <Star className="w-4 h-4" /> Avaliar também no Google
-                    </a>
-                  )}
                   {hasWhatsapp && <WhatsappCta />}
                 </div>
               </div>

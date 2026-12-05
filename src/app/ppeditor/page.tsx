@@ -692,7 +692,7 @@ const PublicPageSettings = ({
                          <div className="p-2.5 rounded-xl bg-primary/10 text-primary"><Star className="w-5 h-5" /></div>
                          <div>
                             <p className="text-xs font-black uppercase tracking-tight">Convite para avaliar</p>
-                            <p className="text-[10px] font-medium text-muted-foreground mt-0.5">Bloco "Já foi atendido?" no fim da página, com os botões de avaliar no Proova e no Google.</p>
+                            <p className="text-[10px] font-medium text-muted-foreground mt-0.5">Bloco "Já foi atendido?" no fim da página, com o botão para o cliente deixar a avaliação.</p>
                          </div>
                       </div>
                       <Switch checked={reviewInviteEnabled} onCheckedChange={setReviewInviteEnabled} />
