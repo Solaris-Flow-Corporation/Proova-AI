@@ -3,7 +3,7 @@
 import { isAccessLocked } from '@/lib/trial';
 import { PageOffline } from '@/components/page-offline';
 import { sanitizeHtml, safeUrl } from '@/lib/safe-html';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useFirestore, useUser } from '@/firebase';
 import { 
   collection, 
@@ -15,7 +15,7 @@ import {
   onSnapshot
 } from 'firebase/firestore';
 import { Card } from '@/components/ui/card';
-import { Star, Loader2, Globe, ArrowLeft, CheckCircle2, Clock, Play, ArrowRight, MessageCircle, Bot } from 'lucide-react';
+import { Star, Loader2, Globe, ArrowLeft, CheckCircle2, Clock, Play, ArrowRight, MessageCircle, Bot, Share2, Check, PenLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -31,8 +31,10 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { PPBlock, RatingSummary } from '@/components/pp-blocks';
 import { useGoogleRating } from '@/hooks/use-google-rating';
 import { normalizeStudio, applyStudioCaps, proovaAverage } from '@/lib/studio';
-import { normalizeBrWhatsapp } from '@/lib/whatsapp';
+import { normalizeBrWhatsapp, whatsappLink } from '@/lib/whatsapp';
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
+import type { PublicPP } from '@/lib/pp-public';
+import { SITE_URL } from '@/lib/site';
 
 /** Visitante único por dia: 1 contagem por navegador por dia; o dono e o admin (no próprio navegador) ficam de fora. */
 function shouldCountOnce(key: string) {
@@ -43,6 +45,59 @@ function shouldCountOnce(key: string) {
     localStorage.setItem(key, today);
     return true;
   } catch { return false; }
+}
+
+/** Data do depoimento: aceita Timestamp do Firestore (ao vivo) ou milissegundos (vindo do servidor). Fuso fixo para não divergir entre servidor e navegador. */
+function fmtDate(v: any) {
+  const ms = v?.toMillis?.() ?? (typeof v === 'number' ? v : null);
+  return ms ? new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'Agora';
+}
+
+/** Vídeo leve: só carrega perto da tela, mostra o primeiro quadro e toca com som ao tocar (nada de autoplay pesado). */
+function LazyVideo({ src }: { src: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const vidRef = useRef<HTMLVideoElement>(null);
+  const [near, setNear] = useState(false);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setNear(true); return; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: '300px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const toggle = () => {
+    const v = vidRef.current;
+    if (!v) return;
+    if (v.paused) v.play().catch(() => {}); else v.pause();
+  };
+
+  return (
+    <div ref={boxRef} className="relative aspect-video rounded-2xl overflow-hidden bg-black shadow-lg ring-1 ring-white/10">
+      {near && (
+        <video
+          ref={vidRef}
+          src={`${src}#t=0.1`}
+          className="w-full h-full object-cover"
+          preload="metadata"
+          playsInline
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          controls={playing}
+        />
+      )}
+      {!playing && (
+        <button type="button" onClick={toggle} aria-label="Assistir ao depoimento em vídeo" className="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/30 transition-colors">
+          <span className="h-14 w-14 rounded-full bg-white/90 text-black flex items-center justify-center shadow-xl">
+            <Play className="w-6 h-6 fill-current ml-0.5" />
+          </span>
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** Texto de depoimento: textos longos ficam recolhidos em 5 linhas, com "Ver mais". */
@@ -63,20 +118,24 @@ function ReadMore({ text, color }: { text: string; color: string }) {
   );
 }
 
-export default function PPClient({ slug }: { slug: string }) {
+export default function PPClient({ slug, initial }: { slug: string; initial?: PublicPP | null }) {
   const db = useFirestore();
   const { user } = useUser();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [ppData, setPPData] = useState<any>(null);
-  const [allTestimonials, setAllTestimonials] = useState<any[]>([]);
-  const [targetUserId, setTargetUserId] = useState<string | null>(null);
+  // Com `initial` (vindo do servidor) a página já nasce completa; o Firestore só mantém tudo atualizado ao vivo.
+  const ready = !!initial?.found && !initial.locked;
+  const [isLoading, setIsLoading] = useState(!initial);
+  const [ppData, setPPData] = useState<any>(ready ? initial!.ppData : null);
+  const [allTestimonials, setAllTestimonials] = useState<any[]>(ready ? initial!.testimonials : []);
+  const [targetUserId, setTargetUserId] = useState<string | null>(ready ? initial!.uid : null);
   const [muralIndex, setMuralIndex] = useState(0);
   const [isStandalone, setIsStandalone] = useState(false);
-  const [companyName, setCompanyName] = useState('');
-  const [ownerStatus, setOwnerStatus] = useState('');
-  const [ownerLocked, setOwnerLocked] = useState(false);
-  const [ownerWhatsapp, setOwnerWhatsapp] = useState('');
+  const [companyName, setCompanyName] = useState(ready ? initial!.companyName : '');
+  const [ownerStatus, setOwnerStatus] = useState(ready ? initial!.ownerStatus : '');
+  const [ownerLocked, setOwnerLocked] = useState(!!initial?.locked);
+  const [ownerWhatsapp, setOwnerWhatsapp] = useState(ready ? initial!.ownerWhatsapp : '');
+  const [googleMapsUrl, setGoogleMapsUrl] = useState(ready ? initial!.googleMapsUrl : '');
+  const [shared, setShared] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [api, setApi] = useState<CarouselApi>();
 
@@ -87,6 +146,12 @@ export default function PPClient({ slug }: { slug: string }) {
   }, []);
 
   useEffect(() => {
+    // Dados já vieram do servidor: só contabiliza a visita.
+    if (ready) {
+      if (shouldCountOnce(`pp_visited_${initial!.uid}`)) trackPPVisit(initial!.uid);
+      return;
+    }
+    if (initial?.locked) return;
     async function resolveSlug() {
       if (!db || !slug) return;
       try {
@@ -102,6 +167,7 @@ export default function PPClient({ slug }: { slug: string }) {
           setCompanyName(snap1.docs[0].data().companyName);
           setOwnerStatus(snap1.docs[0].data().membershipStatus || '');
           setOwnerWhatsapp(snap1.docs[0].data().contactWhatsapp || '');
+          setGoogleMapsUrl(snap1.docs[0].data().googleMapsUrl || '');
 
           if (shouldCountOnce(`pp_visited_${uId}`)) trackPPVisit(uId);
         }
@@ -112,7 +178,7 @@ export default function PPClient({ slug }: { slug: string }) {
       }
     }
     resolveSlug();
-  }, [db, slug]);
+  }, [db, slug, ready, initial]);
 
   useEffect(() => {
     if (!db || !targetUserId || !slug) return;
@@ -232,18 +298,7 @@ export default function PPClient({ slug }: { slug: string }) {
               </div>
             </div>
 
-            {t.videoUrl && (
-              <div className="relative aspect-video rounded-2xl overflow-hidden bg-black shadow-lg ring-1 ring-white/10">
-                 <video src={t.videoUrl} className="w-full h-full object-cover" muted loop playsInline autoPlay />
-                 <div className="absolute bottom-3 left-3">
-                   <div className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
-                     <p className="text-[8px] text-white font-black uppercase tracking-widest flex items-center gap-1.5">
-                       <Play className="w-2.5 h-2.5 fill-white" /> Vídeo
-                     </p>
-                   </div>
-                 </div>
-              </div>
-            )}
+            {t.videoUrl && <LazyVideo src={t.videoUrl} />}
 
             {t.text && t.text !== '(Depoimento em Vídeo)' && (
               <ReadMore text={t.text} color={hasSecondary ? secondaryColor : themeColor} />
@@ -253,7 +308,7 @@ export default function PPClient({ slug }: { slug: string }) {
               <div className="flex items-center gap-1.5">
                  <Clock className="w-3.5 h-3.5" />
                  <span className="text-[11px] font-bold tracking-wide">
-                   {t.createdAt?.toDate ? t.createdAt.toDate().toLocaleDateString('pt-BR') : 'Agora'}
+                   {fmtDate(t.createdAt)}
                  </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -274,6 +329,33 @@ export default function PPClient({ slug }: { slug: string }) {
     }
   };
 
+  const pageUrl = typeof window !== 'undefined' ? window.location.href.split('#')[0] : `${SITE_URL}/pp/${encodeURIComponent(slug)}`;
+  const handleShare = async () => {
+    const title = `${companyName || 'Avaliações'} — avaliações de clientes`;
+    try {
+      if (typeof navigator !== 'undefined' && (navigator as any).share) {
+        await (navigator as any).share({ title, text: `Veja o que os clientes dizem sobre ${companyName || 'esta empresa'}`, url: pageUrl });
+        return;
+      }
+      await navigator.clipboard.writeText(pageUrl);
+      setShared(true);
+      setTimeout(() => setShared(false), 2200);
+    } catch { /* usuário cancelou o compartilhamento */ }
+  };
+  const handleGoogleClick = () => {
+    if (!targetUserId || !shouldCountOnce(`pp_google_clicked_${targetUserId}`)) return;
+    fetch('/api/google-click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetUserId }), keepalive: true }).catch(() => {});
+  };
+  const decodedSlug = decodeURIComponent(slug).toLowerCase().trim();
+  const hasWhatsapp = whatsappEnabled && !!whatsappNumber;
+  const whatsappCtaHref = whatsappNumber ? whatsappLink(whatsappNumber.replace(/\D/g, ''), `Olá! Vi as avaliações de ${companyName || 'vocês'} e gostaria de saber mais.`) : '#';
+  const WhatsappCta = ({ className }: { className?: string }) => (
+    <a href={whatsappCtaHref} target="_blank" rel="noopener noreferrer" onClick={handleWhatsappClick}
+      className={cn("inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-7 h-12 text-sm font-black text-white shadow-lg shadow-[#25D366]/30 hover:scale-105 active:scale-95 transition-all", className)}>
+      <MessageCircle className="w-5 h-5" /> Falar no WhatsApp
+    </a>
+  );
+
   return (
     <div className="min-h-screen bg-background font-body flex flex-col relative overflow-x-hidden text-foreground">
       {!isStandalone && (
@@ -281,7 +363,11 @@ export default function PPClient({ slug }: { slug: string }) {
           <div className="flex items-center gap-2">
              {companyName && <span className="text-sm font-black tracking-tight truncate max-w-[55vw]">{companyName}</span>}
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
+            <Button variant="ghost" size="sm" onClick={handleShare} className="text-xs font-bold gap-2" aria-label="Compartilhar esta página">
+              {shared ? <Check className="w-4 h-4 text-green-500" /> : <Share2 className="w-4 h-4" />}
+              <span className="hidden sm:inline">{shared ? 'Link copiado' : 'Compartilhar'}</span>
+            </Button>
             <ThemeToggle />
             {user ? (
               <Link href="/dash">
@@ -307,9 +393,9 @@ export default function PPClient({ slug }: { slug: string }) {
                 <div className="flex justify-center">
                   <div className="w-20 h-20 sm:w-28 sm:h-28 relative overflow-hidden rounded-[2.5rem] shadow-xl border-4 border-background bg-background">
                     {isVideoLogo ? (
-                       <video src={logoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
+                       <video src={logoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline preload="metadata" />
                     ) : (
-                       <img src={logoUrl} className="w-full h-full object-cover" alt="Logo" />
+                       <img src={logoUrl} width={112} height={112} decoding="async" fetchPriority="high" className="w-full h-full object-cover" alt={`Logo de ${companyName || 'empresa'}`} />
                     )}
                   </div>
                 </div>
@@ -322,6 +408,9 @@ export default function PPClient({ slug }: { slug: string }) {
               </div>
               {studio.showRating && (
                 <RatingSummary proova={proovaRating} google={googleRating} themeColor={themeColor} />
+              )}
+              {hasWhatsapp && (
+                <div className="flex justify-center"><WhatsappCta /></div>
               )}
             </header>
 
@@ -391,6 +480,24 @@ export default function PPClient({ slug }: { slug: string }) {
             ))}
             </div>
 
+            <section className="px-6 py-14 sm:py-20 text-center border-t bg-muted/5">
+              <div className="max-w-2xl mx-auto space-y-6">
+                <h2 className="text-2xl sm:text-4xl font-black tracking-tight">Já foi atendido por {companyName || 'nós'}?</h2>
+                <p className="text-muted-foreground text-base sm:text-lg font-medium">Conte como foi. Leva menos de 1 minuto e ajuda outras pessoas a escolher.</p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                  <Link href={`/c/${encodeURIComponent(decodedSlug)}`} className="inline-flex items-center justify-center gap-2 rounded-full px-7 h-12 text-sm font-black text-white shadow-lg hover:scale-105 active:scale-95 transition-all" style={{ backgroundColor: themeColor }}>
+                    <PenLine className="w-4 h-4" /> Deixar minha avaliação
+                  </Link>
+                  {googleMapsUrl && (
+                    <a href={safeUrl(googleMapsUrl)} target="_blank" rel="noopener noreferrer" onClick={handleGoogleClick} className="inline-flex items-center justify-center gap-2 rounded-full px-7 h-12 text-sm font-bold border bg-background hover:bg-muted transition-colors">
+                      <Star className="w-4 h-4" /> Avaliar também no Google
+                    </a>
+                  )}
+                  {hasWhatsapp && <WhatsappCta />}
+                </div>
+              </div>
+            </section>
+
             <footer className="mt-auto px-6 py-14 sm:py-20 text-center space-y-10 border-t bg-muted/5">
               {externalSiteUrl && (
                 <a href={safeUrl(externalSiteUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-3 px-12 py-6 rounded-full text-white text-[14px] font-black shadow-2xl hover:scale-105 active:scale-95 transition-all" style={{ backgroundColor: themeColor }}>
@@ -401,7 +508,10 @@ export default function PPClient({ slug }: { slug: string }) {
                 <p className="text-xs font-semibold tracking-wide flex items-center justify-center gap-1"><span>©</span> {footerText}</p>
                 {showProovaBranding && (
                   <div className="flex items-center justify-center gap-1.5 mt-4">
-                    <span className="text-[11px] font-black uppercase tracking-[0.25em]">Powered by Proova AI</span>
+                    <a href={`${SITE_URL}/?utm_source=pp&utm_medium=powered_by&utm_campaign=${encodeURIComponent(decodedSlug).slice(0, 40)}`} target="_blank" rel="noopener" className="text-[11px] font-black uppercase tracking-[0.25em] hover:text-foreground underline-offset-4 hover:underline">
+                      Powered by Proova AI
+                    </a>
+                    <span className="hidden sm:inline text-[11px]">· Crie sua página de provas sociais</span>
                   </div>
                 )}
               </div>
