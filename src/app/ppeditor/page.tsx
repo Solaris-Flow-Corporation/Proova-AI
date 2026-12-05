@@ -264,6 +264,7 @@ const PublicPageSettings = ({
   footerText, setFooterText,
   showLogo, setShowLogo,
   whatsappEnabled, setWhatsappEnabled,
+  reviewInviteEnabled, setReviewInviteEnabled,
   whatsappNumber, setWhatsappNumber,
   externalSiteUrl, setExternalSiteUrl,
   externalSiteButtonText, setExternalSiteButtonText,
@@ -685,6 +686,19 @@ const PublicPageSettings = ({
                    )}
                 </section>
 
+                <section className="space-y-2">
+                   <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-primary/5 border border-primary/20 shadow-sm">
+                      <div className="flex items-center gap-3">
+                         <div className="p-2.5 rounded-xl bg-primary/10 text-primary"><Star className="w-5 h-5" /></div>
+                         <div>
+                            <p className="text-xs font-black uppercase tracking-tight">Convite para avaliar</p>
+                            <p className="text-[10px] font-medium text-muted-foreground mt-0.5">Bloco "Já foi atendido?" no fim da página, com os botões de avaliar no Proova e no Google.</p>
+                         </div>
+                      </div>
+                      <Switch checked={reviewInviteEnabled} onCheckedChange={setReviewInviteEnabled} />
+                   </div>
+                </section>
+
                 <section className="space-y-4">
                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center gap-2">Site Oficial (Botão Rodapé) {!caps.externalSite && <PlanChip />}</Label>
                    <div className="space-y-4">
@@ -831,6 +845,7 @@ export default function PPEditorPage() {
   const [footerText, setFooterText] = useState('');
   const [showLogo, setShowLogo] = useState(true);
   const [whatsappEnabled, setWhatsappEnabled] = useState(false);
+  const [reviewInviteEnabled, setReviewInviteEnabled] = useState(true);
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [externalSiteUrl, setExternalSiteUrl] = useState('');
   const [externalSiteButtonText, setExternalSiteButtonText] = useState('');
@@ -877,6 +892,7 @@ export default function PPEditorPage() {
       setFooterText(ppData.footerText || '');
       setShowLogo(ppData.showLogo !== undefined ? ppData.showLogo : true);
       setWhatsappEnabled(ppData.whatsappEnabled || false);
+      setReviewInviteEnabled(ppData.reviewInviteEnabled !== false);
       setWhatsappNumber(ppData.whatsappNumber || '');
       setExternalSiteUrl(ppData.externalSiteUrl || '');
       setExternalSiteButtonText(ppData.externalSiteButtonText || '');
@@ -938,7 +954,7 @@ export default function PPEditorPage() {
       batch.set(targetPPRef, {
         selectedTestimonialIds: selectedIds,
         themeColor, secondaryColor, layout, logoUrl, heroTitle, heroSubtitle, testimonialsTitle, footerText, showLogo,
-        whatsappEnabled, whatsappNumber: waNormalized || '', externalSiteUrl, externalSiteButtonText,
+        whatsappEnabled, reviewInviteEnabled, whatsappNumber: waNormalized || '', externalSiteUrl, externalSiteButtonText,
         customSections: customSections || [],
         studio,
         updatedAt: serverTimestamp()
@@ -1102,6 +1118,7 @@ export default function PPEditorPage() {
             testimonialsTitle={testimonialsTitle} setTestimonialsTitle={setTestimonialsTitle}
             footerText={footerText} setFooterText={setFooterText} showLogo={showLogo} setShowLogo={setShowLogo}
             whatsappEnabled={whatsappEnabled} setWhatsappEnabled={setWhatsappEnabled}
+            reviewInviteEnabled={reviewInviteEnabled} setReviewInviteEnabled={setReviewInviteEnabled}
             whatsappNumber={whatsappNumber} setWhatsappNumber={setWhatsappNumber}
             externalSiteUrl={externalSiteUrl} setExternalSiteUrl={setExternalSiteUrl}
             externalSiteButtonText={externalSiteButtonText} setExternalSiteButtonText={setExternalSiteButtonText}
@@ -1142,6 +1159,7 @@ export default function PPEditorPage() {
                             testimonialsTitle={testimonialsTitle} setTestimonialsTitle={setTestimonialsTitle}
                             footerText={footerText} setFooterText={setFooterText} showLogo={showLogo} setShowLogo={setShowLogo}
                             whatsappEnabled={whatsappEnabled} setWhatsappEnabled={setWhatsappEnabled}
+            reviewInviteEnabled={reviewInviteEnabled} setReviewInviteEnabled={setReviewInviteEnabled}
                             whatsappNumber={whatsappNumber} setWhatsappNumber={setWhatsappNumber}
                             externalSiteUrl={externalSiteUrl} setExternalSiteUrl={setExternalSiteUrl}
                             externalSiteButtonText={externalSiteButtonText} setExternalSiteButtonText={setExternalSiteButtonText}
