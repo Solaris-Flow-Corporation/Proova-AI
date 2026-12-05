@@ -222,7 +222,7 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
     const status = userData?.membershipStatus;
     if (status === 'enterprise') return 'PRO';
     if (status === 'gold') return 'PREMIUM';
-    if (status === 'trial') return 'TESTE GRÁTIS';
+    if (status === 'trial') return 'EM TESTE';
     if (status === 'expired') return 'EXPIRADO';
     return 'SEM PLANO';
   }, [userData]);

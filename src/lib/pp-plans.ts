@@ -13,7 +13,7 @@ export function ppPlanOf(membershipStatus?: string | null): PPPlan {
   return 'free';
 }
 
-export const PLAN_LABEL: Record<PPPlan, string> = { free: 'Gratuito', premium: 'Premium', pro: 'PRO' };
+export const PLAN_LABEL: Record<PPPlan, string> = { free: 'Sem plano ativo', premium: 'Premium', pro: 'PRO' };
 
 export type PPCaps = {
   plan: PPPlan;
@@ -55,7 +55,7 @@ export function ppCaps(plan: PPPlan): PPCaps {
   };
 }
 
-/** Respostas geradas por IA por mês (custo de Gemini sob controle): curta no gratuito, generosa para quem paga. */
+/** Respostas geradas por IA por mês (custo de Gemini sob controle): curta sem plano ativo, generosa para quem paga. */
 export const AI_MONTHLY_LIMIT: Record<PPPlan, number> = { free: 20, premium: 300, pro: 1000 };
 
 /** Preços exibidos (mensal). Mantenha igual ao checkout. */

@@ -123,7 +123,7 @@ function PilotUpgradeScreen({ ended }: { ended: boolean }) {
         <div className="space-y-3">
           <h1 className="text-2xl md:text-3xl font-black font-headline tracking-tight">{ended ? 'Seu piloto de 5 minutos terminou' : 'Para assinar, crie sua conta'}</h1>
           <p className="text-sm text-muted-foreground font-medium leading-relaxed">
-            O Proova AI é uma <strong className="text-foreground">ferramenta 100% paga</strong>: não existe plano gratuito. O piloto foi só uma demonstração rápida.
+            O Proova AI é uma <strong className="text-foreground">ferramenta 100% paga</strong>, com garantia de 7 dias. O piloto foi só uma demonstração rápida.
             Para continuar, crie sua conta com o Google, escolha um plano e conclua o pagamento. O seu painel abre assim que o pagamento for confirmado.
           </p>
         </div>
