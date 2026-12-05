@@ -118,13 +118,12 @@ import { useTheme } from 'next-themes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { StudioPanel } from '@/components/studio-panel';
-import { type StudioData, defaultStudio, normalizeStudio, applyStudioCaps, proovaAverage } from '@/lib/studio';
-import { PPBlock, RatingSummary } from '@/components/pp-blocks';
-import { useGoogleRating } from '@/hooks/use-google-rating';
+import { type StudioData, defaultStudio, normalizeStudio } from '@/lib/studio';
 import { normalizeBrWhatsapp, maskBrPhone } from '@/lib/whatsapp';
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 import { normalizeSlugInput, validateSlug } from '@/lib/slug';
 import { changeCompanySlug } from '@/lib/slug-client';
+import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { buildPPPayload, validateLogoFile, readVideoDuration, isOwnPPMedia, LOGO_MAX_VIDEO_SECONDS } from '@/lib/pp-save';
 import { ThemeToggle } from '@/components/theme-toggle';
 
@@ -208,7 +207,7 @@ const RichTextEditor = ({ value, onChange, placeholder, className, allowColor }:
           </button>
           <div className="w-px h-6 bg-white/10 mx-1" />
           <button 
-             className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-widest text-white hover:bg-white/10 transition-colors"
+             className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-widest text-white hover:bg-white/10 transition-colors"
              onMouseDown={(e) => { e.preventDefault(); clearFormat(); }}
           >
             Limpar
@@ -251,7 +250,7 @@ const THEME_PRESETS: { id: string; name: string; color: string; secondary: strin
 ];
 
 const PlanChip = ({ plan = 'Premium' }: { plan?: string }) => (
-  <Link href="/pricing" className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-primary hover:bg-primary/20">
+  <Link href="/pricing" className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-black uppercase tracking-widest text-primary hover:bg-primary/20">
     <Lock className="w-2.5 h-2.5" /> {plan}
   </Link>
 );
@@ -291,6 +290,40 @@ const PublicPageSettings = ({
   const slugError = slugChanging ? validateSlug(currentSlug) : null;
   const tabsScrollRef = useRef<HTMLDivElement>(null);
 
+  // Rascunho = o que está no formulário agora. Vai para o iframe (página real) e serve para saber se há mudança pendente.
+  const draftPP = useMemo(() => ({
+    selectedTestimonialIds: selectedIds,
+    themeColor, secondaryColor, layout, logoUrl, heroTitle, heroSubtitle, testimonialsTitle, footerText, showLogo,
+    whatsappEnabled, reviewInviteEnabled, whatsappNumber: normalizeBrWhatsapp(whatsappNumber) || '',
+    externalSiteUrl, externalSiteButtonText, customSections, studio,
+  }), [selectedIds, themeColor, secondaryColor, layout, logoUrl, heroTitle, heroSubtitle, testimonialsTitle, footerText, showLogo,
+       whatsappEnabled, reviewInviteEnabled, whatsappNumber, externalSiteUrl, externalSiteButtonText, customSections, studio]);
+
+  const previewRef = useRef<HTMLIFrameElement>(null);
+  const draftRef = useRef(draftPP);
+  draftRef.current = draftPP;
+  useEffect(() => {
+    const send = () => previewRef.current?.contentWindow?.postMessage({ type: 'proova-pp-draft', pp: draftRef.current }, window.location.origin);
+    const onMsg = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === 'proova-pp-ready') send(); };
+    window.addEventListener('message', onMsg);
+    const t = setTimeout(send, 150); // pequena espera para não reenviar a cada tecla
+    return () => { window.removeEventListener('message', onMsg); clearTimeout(t); };
+  }, [draftPP]);
+
+  // Alterações pendentes: compara o formulário com o último estado salvo/carregado.
+  const formJson = useMemo(() => JSON.stringify([draftPP, slugEdit]), [draftPP, slugEdit]);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { if (hydrated && baseline === null) setBaseline(formJson); }, [hydrated, baseline, formJson]);
+  // Conta sem página salva ainda: considera "carregado" depois de um instante.
+  useEffect(() => {
+    if (!activeSlug || hydrated) return;
+    const t = setTimeout(() => setHydrated(true), 1500);
+    return () => clearTimeout(t);
+  }, [activeSlug, hydrated]);
+  const isDirty = baseline !== null && formJson !== baseline;
+  useUnsavedGuard(isDirty);
+
   const isVideoLogo = useMemo(() => {
     if (!logoUrl) return false;
     const url = logoUrl.toLowerCase();
@@ -312,7 +345,7 @@ const PublicPageSettings = ({
 
       <div className="p-4 border-b bg-muted/10 shrink-0 space-y-1 md:pt-4">
         <h2 className="text-sm font-black uppercase tracking-widest">Configurações</h2>
-        <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-tight">Personalize sua vitrine Proova</p>
+        <p className="text-xs text-muted-foreground font-medium uppercase tracking-tight">Personalize sua página pública</p>
       </div>
 
       <Tabs defaultValue="geral" className="w-full flex-1 flex flex-col min-h-0">
@@ -327,17 +360,16 @@ const PublicPageSettings = ({
             <TabsList className="flex w-max justify-start rounded-none bg-transparent h-14 shrink-0 gap-0.5">
               {[
                 { id: 'geral', label: 'Visual', icon: Palette },
-                { id: 'selecao', label: 'Seleção', icon: ListChecks, badge: selectedIds.length },
-                { id: 'conteudo', label: 'Conteúdo', icon: Type, locked: !isGoldPlan },
+                { id: 'selecao', label: 'Depoimentos', icon: ListChecks, badge: selectedIds.length },
+                { id: 'conteudo', label: 'Textos', icon: Type, locked: !isGoldPlan },
                 { id: 'blocos', label: 'Blocos', icon: Layout },
-                { id: 'design', label: 'Layout', icon: LayoutGridIcon },
-                { id: 'social', label: 'Contato', icon: MessageCircle },
+                { id: 'social', label: 'Divulgação', icon: Link2 },
               ].map((tab) => (
                 <TabsTrigger 
                   key={tab.id}
                   value={tab.id} 
                   className={cn(
-                    "relative flex flex-col items-center justify-center gap-1.5 px-3 h-full rounded-none border-b-2 border-transparent transition-all min-w-[62px] sm:min-w-[70px]",
+                    "relative flex flex-col items-center justify-center gap-1.5 px-3 h-full rounded-none border-b-2 border-transparent transition-all min-w-[68px] sm:min-w-[78px]",
                     "data-[state=active]:border-primary data-[state=active]:text-primary",
                     "hover:text-primary/70"
                   )}
@@ -345,12 +377,12 @@ const PublicPageSettings = ({
                   <div className="relative">
                     <tab.icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     {tab.badge !== undefined && tab.badge > 0 && (
-                      <span className="absolute -top-1.5 -right-2 bg-primary text-white text-[7px] font-black w-3.5 h-3.5 flex items-center justify-center rounded-full ring-2 ring-background shadow-sm">
+                      <span className="absolute -top-1.5 -right-2 bg-primary text-white text-[11px] font-black w-3.5 h-3.5 flex items-center justify-center rounded-full ring-2 ring-background shadow-sm">
                         {tab.badge}
                       </span>
                     )}
                   </div>
-                  <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-tight flex items-center gap-0.5 whitespace-nowrap">
+                  <span className="text-[11px] sm:text-[11px] font-black uppercase tracking-tight flex items-center gap-0.5 whitespace-nowrap">
                     {tab.label}
                     {tab.locked && <Lock className="w-2 h-2 opacity-50" />}
                   </span>
@@ -364,7 +396,7 @@ const PublicPageSettings = ({
           <div className="p-5 space-y-8 pb-10">
              <TabsContent value="geral" className="mt-0 space-y-8 outline-none">
                 <section className="space-y-4">
-                  <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Identidade de Marca (Logo/GIF/Vídeo)</Label>
+                  <Label className="text-xs font-black uppercase tracking-widest opacity-60">Identidade de Marca (Logo/GIF/Vídeo)</Label>
                   <div className="flex items-center gap-4">
                     <div className={cn(
                       "w-20 h-20 rounded-3xl border-2 border-dashed border-primary/20 flex items-center justify-center bg-primary/5 overflow-hidden group cursor-pointer relative shadow-inner",
@@ -386,14 +418,14 @@ const PublicPageSettings = ({
                     </div>
                     <div className="flex-1 space-y-1">
                       <p className="text-xs font-bold uppercase tracking-tight">Mídia de Identidade</p>
-                      <p className="text-[10px] text-muted-foreground leading-tight font-medium">Aceitamos Imagem, GIF ou Vídeo curto.</p>
-                      {logoUrl && <button onClick={() => setLogoUrl('')} className="text-[10px] font-black uppercase text-destructive hover:underline pt-1 transition-all">Remover</button>}
+                      <p className="text-xs text-muted-foreground leading-tight font-medium">Aceitamos Imagem, GIF ou Vídeo curto.</p>
+                      {logoUrl && <button onClick={() => setLogoUrl('')} className="text-xs font-black uppercase text-destructive hover:underline pt-1 transition-all">Remover</button>}
                     </div>
                   </div>
                 </section>
 
                 <section className="space-y-4">
-                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Temas prontos</Label>
+                   <Label className="text-xs font-black uppercase tracking-widest opacity-60">Temas prontos</Label>
                    <div className="grid grid-cols-2 gap-2.5">
                      {THEME_PRESETS.map(t => {
                        const active = themeColor === t.color && (secondaryColor || '') === (caps.secondaryColor ? t.secondary : '');
@@ -417,16 +449,16 @@ const PublicPageSettings = ({
                              <span className="h-6 w-6 rounded-full border-2 border-background shadow" style={{ backgroundColor: t.color }} />
                              <span className="-ml-2 h-6 w-6 rounded-full border-2 border-background shadow" style={{ backgroundColor: t.secondary || t.color, opacity: t.secondary ? 1 : 0.4 }} />
                            </span>
-                           <span className="text-[10px] font-black uppercase tracking-tight leading-tight">{t.name}</span>
+                           <span className="text-xs font-black uppercase tracking-tight leading-tight">{t.name}</span>
                          </button>
                        );
                      })}
                    </div>
-                   <p className="text-[9px] text-muted-foreground font-medium leading-relaxed">Aplica cores e layout. Seus textos não mudam, e dá para ajustar tudo depois.</p>
+                   <p className="text-xs text-muted-foreground font-medium leading-relaxed">Aplica cores e layout. Seus textos não mudam, e dá para ajustar tudo depois.</p>
                 </section>
 
                 <section className="space-y-4">
-                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Cor Principal (Marca)</Label>
+                   <Label className="text-xs font-black uppercase tracking-widest opacity-60">Cor Principal (Marca)</Label>
                    <div className="flex flex-wrap gap-2.5">
                      {colors.map(c => (
                        <button key={c} onClick={() => setThemeColor(c)} className={cn("w-8 h-8 rounded-full border-2 transition-all hover:scale-110 shadow-sm", themeColor === c ? "border-primary scale-110 ring-4 ring-primary/10" : "border-transparent")} style={{ backgroundColor: c }} />
@@ -439,38 +471,56 @@ const PublicPageSettings = ({
                 </section>
 
                 <section className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Link da Página</Label>
-                    {!isGoldPlan && <Lock className="w-3 h-3 text-muted-foreground opacity-40" />}
+                   <Label className="text-xs font-black uppercase tracking-widest opacity-60">Layout dos Depoimentos</Label>
+                   <div className="grid grid-cols-2 gap-3.5">
+                     {[
+                       { id: 'grid', label: 'Grade', icon: LayoutGridIcon, desc: 'Clássico e sólido' },
+                       { id: 'mural', label: 'Mural', icon: Layout, desc: 'Dinâmico Pinterest' },
+                       { id: 'carousel', label: 'Carrossel', icon: Play, desc: 'Foco um a um' },
+                       { id: 'popup', label: 'Destaque', icon: MessageCircle, desc: 'O melhor por vez' },
+                     ].map(l => (
+                       <button 
+                         key={l.id} 
+                         onClick={() => caps.layouts.includes(l.id) && setLayout(l.id as LayoutType)}
+                         disabled={!caps.layouts.includes(l.id)}
+                         className={cn(
+                           "flex flex-col items-center justify-center p-5 rounded-[1.5rem] border-2 transition-all gap-2 text-center shadow-sm relative",
+                           !caps.layouts.includes(l.id) && "opacity-50 cursor-not-allowed",
+                           layout === l.id ? "bg-primary/5 border-primary shadow-inner" : "bg-muted/20 border-transparent hover:border-primary/20"
+                         )}
+                       >
+                         {!caps.layouts.includes(l.id) && <span className="absolute top-2 right-2"><PlanChip /></span>}
+                         <l.icon className={cn("w-6 h-6", layout === l.id ? "text-primary" : "text-muted-foreground")} />
+                         <div className="space-y-0.5">
+                            <p className="text-xs font-black uppercase tracking-tight">{l.label}</p>
+                            <p className="text-[11px] opacity-60 font-medium leading-none uppercase">{l.desc}</p>
+                         </div>
+                       </button>
+                     ))}
+                   </div>
+                </section>
+                
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-muted/20 border border-muted">
+                    <div className="space-y-1">
+                      <p className="text-xs font-black uppercase tracking-tight flex items-center gap-2">Cor Secundária (Efeitos) {!caps.secondaryColor && <PlanChip />}</p>
+                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-tight">Ativa brilho e bordas na cor secundária</p>
+                    </div>
+                    <div className="relative">
+                       <input type="color" disabled={!caps.secondaryColor} value={secondaryColor || '#ffffff'} onChange={(e) => setSecondaryColor(e.target.value)} className="w-8 h-8 rounded-full border-2 border-transparent cursor-pointer shadow-md" />
+                    </div>
                   </div>
-                  <div className={cn(
-                    "flex items-center gap-1 bg-muted/20 rounded-xl px-4 border border-transparent focus-within:ring-2 focus-within:ring-primary/20 transition-all",
-                    !isGoldPlan && "opacity-60 cursor-not-allowed bg-muted/40"
-                  )}>
-                    <span className="text-[10px] font-black opacity-40 uppercase tracking-tighter">/pp/</span>
-                    <input 
-                      disabled={!isGoldPlan}
-                      value={currentSlug} 
-                      onChange={(e) => setSlugEdit(normalizeSlugInput(e.target.value))} maxLength={40} aria-label="Link da página" aria-invalid={!!slugError} 
-                      className="h-12 flex-1 bg-transparent border-none focus:ring-0 text-xs font-mono font-bold" 
-                    />
-                  </div>
-                  {slugError && <p className="text-[11px] font-bold text-destructive px-1" role="alert">{slugError}</p>}
-                  {slugChanging && !slugError && (
-                    <p className="text-[11px] font-medium text-muted-foreground leading-relaxed px-1 rounded-xl bg-amber-500/10 border border-amber-500/20 p-3">
-                      Este link também é o da sua página de coleta (<span className="font-mono">/c/{currentSlug}</span>). O link antigo continua funcionando e redireciona para o novo, inclusive QR Codes e links já enviados. Mesmo assim, atualize o que estiver impresso quando puder.
-                    </p>
-                  )}
+                  {secondaryColor && <button onClick={() => setSecondaryColor('')} className="text-xs font-black uppercase text-destructive hover:underline ml-1 transition-all">Desativar Efeitos</button>}
                 </section>
              </TabsContent>
 
              <TabsContent value="selecao" className="mt-0 space-y-6 outline-none">
                 <div className="flex items-center justify-between mb-4 bg-primary/5 p-4 rounded-2xl border border-primary/10">
                   <div className="space-y-0.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary">Seu Acervo</Label>
-                    <p className="text-[9px] text-muted-foreground font-medium">Selecione para exibir</p>
+                    <Label className="text-xs font-black uppercase tracking-widest text-primary">Seu Acervo</Label>
+                    <p className="text-xs text-muted-foreground font-medium">Selecione para exibir</p>
                   </div>
-                  <Badge variant="secondary" className="font-black h-6 text-[10px] bg-primary text-white border-none px-2">
+                  <Badge variant="secondary" className="font-black h-6 text-xs bg-primary text-white border-none px-2">
                     {selectedIds.length} / {SELECTION_LIMIT === Infinity ? '∞' : SELECTION_LIMIT}
                   </Badge>
                 </div>
@@ -479,7 +529,7 @@ const PublicPageSettings = ({
                   {approvedTestimonials?.length === 0 ? (
                     <div className="py-12 text-center opacity-30 bg-muted/10 rounded-2xl border-2 border-dashed border-primary/10">
                       <MessageSquare className="w-8 h-8 mx-auto mb-3" />
-                      <p className="text-[9px] font-black uppercase tracking-widest">Nenhum depoimento aprovado</p>
+                      <p className="text-xs font-black uppercase tracking-widest">Nenhum depoimento aprovado</p>
                     </div>
                   ) : approvedTestimonials?.map((t: any) => {
                     const isSelected = selectedIds.includes(t.id);
@@ -500,8 +550,8 @@ const PublicPageSettings = ({
                         </div>
                         <div className="flex-1 min-w-0 space-y-1">
                           <p className="font-black text-[11px] uppercase truncate tracking-tight">{t.userName}</p>
-                          <p className="text-[10px] text-muted-foreground leading-relaxed italic line-clamp-2 font-medium">"{t.text}"</p>
-                          {t.videoUrl && <Badge variant="outline" className="text-[7px] h-4 px-1 font-black uppercase border-primary/30 text-primary mt-1">VÍDEO REVIEW</Badge>}
+                          <p className="text-xs text-muted-foreground leading-relaxed italic line-clamp-2 font-medium">"{t.text}"</p>
+                          {t.videoUrl && <Badge variant="outline" className="text-[11px] h-4 px-1 font-black uppercase border-primary/30 text-primary mt-1">VÍDEO REVIEW</Badge>}
                         </div>
                       </div>
                     );
@@ -514,35 +564,35 @@ const PublicPageSettings = ({
                  <div className="p-8 text-center bg-primary/5 rounded-[2.5rem] border-2 border-dashed border-primary/20 space-y-5">
                    <div className="mx-auto w-14 h-14 bg-primary/10 rounded-[1.5rem] flex items-center justify-center text-primary shadow-inner"><Gem className="w-7 h-7" /></div>
                    <div className="space-y-2">
-                     <h4 className="text-sm font-black uppercase tracking-tight">Conteúdo VIP Ativado</h4>
-                     <p className="text-[10px] text-muted-foreground font-medium leading-relaxed">Assine o plano Proova AI Premium para liberar edição rica de texto, cores personalizadas e seções ilimitadas.</p>
+                     <h4 className="text-sm font-black uppercase tracking-tight">Textos personalizados</h4>
+                     <p className="text-xs text-muted-foreground font-medium leading-relaxed">Assine o plano Proova AI Premium para liberar edição rica de texto, cores personalizadas e seções ilimitadas.</p>
                    </div>
-                   <Button onClick={() => router.push('/pricing')} className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-[9px] bg-primary shadow-lg hover:bg-primary/90">Garantir Acesso Gold</Button>
+                   <Button onClick={() => router.push('/pricing')} className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-xs bg-primary shadow-lg hover:bg-primary/90">Ver planos</Button>
                  </div>
                ) : (
                  <div className="space-y-6">
                     <section className="space-y-3">
-                      <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Título de Impacto (Herói)</Label>
+                      <Label className="text-xs font-black uppercase tracking-widest opacity-60">Título de Impacto (Herói)</Label>
                       <RichTextEditor value={heroTitle} onChange={setHeroTitle} allowColor={isGoldPlan} placeholder="Ex: O que dizem sobre nossa marca" />
                     </section>
                     <section className="space-y-3">
-                      <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Subtítulo de Apoio</Label>
+                      <Label className="text-xs font-black uppercase tracking-widest opacity-60">Subtítulo de Apoio</Label>
                       <RichTextEditor value={heroSubtitle} onChange={setHeroSubtitle} allowColor={isGoldPlan} placeholder="Ex: Milhares de clientes satisfeitos pelo Brasil" />
                     </section>
                     <section className="space-y-3">
-                      <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Título da Seção de Depoimentos</Label>
+                      <Label className="text-xs font-black uppercase tracking-widest opacity-60">Título da Seção de Depoimentos</Label>
                       <Input value={testimonialsTitle} onChange={(e) => setTestimonialsTitle(e.target.value)} placeholder="Ex: Relatos Reais" className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 text-xs font-bold" />
                     </section>
 
                     <section className="space-y-4 pt-4">
                        <div className="flex items-center justify-between">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest opacity-60">Seções Customizadas</h4>
+                          <h4 className="text-xs font-black uppercase tracking-widest opacity-60">Seções Customizadas</h4>
                           <Button 
                             size="sm" 
                             variant="outline" 
                             disabled={customSections.length >= caps.customSections}
                             onClick={() => setCustomSections([...customSections, { id: Date.now().toString(), title: 'Nova Seção', subtitle: '', content: 'Conteúdo da seção...', buttonText: '', buttonUrl: '', variant: 'light' }])}
-                            className="h-8 rounded-lg text-[9px] font-black uppercase gap-1.5 border-primary/20 text-primary hover:bg-primary/5"
+                            className="h-8 rounded-lg text-xs font-black uppercase gap-1.5 border-primary/20 text-primary hover:bg-primary/5"
                           >
                             <Plus className="w-3.5 h-3.5" /> Adicionar
                           </Button>
@@ -556,7 +606,7 @@ const PublicPageSettings = ({
                              </AccordionTrigger>
                              <AccordionContent className="space-y-4 pb-6">
                                 <div className="space-y-2">
-                                   <Label className="text-[9px] font-black uppercase">Título</Label>
+                                   <Label className="text-xs font-black uppercase">Título</Label>
                                    <Input value={section.title} onChange={(e) => {
                                       const newSections = [...customSections];
                                       newSections[index].title = e.target.value;
@@ -564,7 +614,7 @@ const PublicPageSettings = ({
                                    }} className="h-10 rounded-xl" />
                                 </div>
                                 <div className="space-y-2">
-                                   <Label className="text-[9px] font-black uppercase">Subtítulo</Label>
+                                   <Label className="text-xs font-black uppercase">Subtítulo</Label>
                                    <RichTextEditor value={section.subtitle} onChange={(val) => {
                                       const newSections = [...customSections];
                                       newSections[index].subtitle = val;
@@ -572,7 +622,7 @@ const PublicPageSettings = ({
                                    }} allowColor={isGoldPlan} placeholder="Subtítulo opcional" />
                                 </div>
                                 <div className="space-y-2">
-                                   <Label className="text-[9px] font-black uppercase">Texto</Label>
+                                   <Label className="text-xs font-black uppercase">Texto</Label>
                                    <Textarea value={section.content} onChange={(e) => {
                                       const newSections = [...customSections];
                                       newSections[index].content = e.target.value;
@@ -581,7 +631,7 @@ const PublicPageSettings = ({
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
                                    <div className="space-y-2">
-                                      <Label className="text-[9px] font-black uppercase">Botão</Label>
+                                      <Label className="text-xs font-black uppercase">Botão</Label>
                                       <Input value={section.buttonText} onChange={(e) => {
                                          const newSections = [...customSections];
                                          newSections[index].buttonText = e.target.value;
@@ -589,7 +639,7 @@ const PublicPageSettings = ({
                                       }} placeholder="Opcional" className="h-10 rounded-xl text-xs" />
                                    </div>
                                    <div className="space-y-2">
-                                      <Label className="text-[9px] font-black uppercase">URL</Label>
+                                      <Label className="text-xs font-black uppercase">URL</Label>
                                       <Input value={section.buttonUrl} onChange={(e) => {
                                          const newSections = [...customSections];
                                          newSections[index].buttonUrl = e.target.value;
@@ -598,7 +648,7 @@ const PublicPageSettings = ({
                                    </div>
                                 </div>
                                 <div className="space-y-2">
-                                   <Label className="text-[9px] font-black uppercase">Estilo</Label>
+                                   <Label className="text-xs font-black uppercase">Estilo</Label>
                                    <Select value={section.variant} onValueChange={(val: any) => {
                                       const newSections = [...customSections];
                                       newSections[index].variant = val;
@@ -616,7 +666,7 @@ const PublicPageSettings = ({
                                 </div>
                                 <button 
                                   onClick={() => setCustomSections(customSections.filter((_, i) => i !== index))}
-                                  className="w-full h-10 rounded-xl text-destructive hover:bg-destructive/10 text-[9px] font-black uppercase gap-2 border border-transparent transition-colors mt-2"
+                                  className="w-full h-10 rounded-xl text-destructive hover:bg-destructive/10 text-xs font-black uppercase gap-2 border border-transparent transition-colors mt-2"
                                 >
                                   <Trash2 className="w-3.5 h-3.5 mx-auto" />
                                 </button>
@@ -633,52 +683,32 @@ const PublicPageSettings = ({
                <StudioPanel studio={studio} setStudio={setStudio} googlePlaceId={googlePlaceId} caps={caps} />
              </TabsContent>
 
-             <TabsContent value="design" className="mt-0 space-y-8 outline-none">
-                <section className="space-y-4">
-                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Layout dos Depoimentos</Label>
-                   <div className="grid grid-cols-2 gap-3.5">
-                     {[
-                       { id: 'grid', label: 'Grade VIP', icon: LayoutGridIcon, desc: 'Clássico e sólido' },
-                       { id: 'mural', label: 'Mural', icon: Layout, desc: 'Dinâmico Pinterest' },
-                       { id: 'carousel', label: 'Carrossel', icon: Play, desc: 'Foco um a um' },
-                       { id: 'popup', label: 'Destaque', icon: MessageCircle, desc: 'O melhor por vez' },
-                     ].map(l => (
-                       <button 
-                         key={l.id} 
-                         onClick={() => caps.layouts.includes(l.id) && setLayout(l.id as LayoutType)}
-                         disabled={!caps.layouts.includes(l.id)}
-                         className={cn(
-                           "flex flex-col items-center justify-center p-5 rounded-[1.5rem] border-2 transition-all gap-2 text-center shadow-sm relative",
-                           !caps.layouts.includes(l.id) && "opacity-50 cursor-not-allowed",
-                           layout === l.id ? "bg-primary/5 border-primary shadow-inner" : "bg-muted/20 border-transparent hover:border-primary/20"
-                         )}
-                       >
-                         {!caps.layouts.includes(l.id) && <span className="absolute top-2 right-2"><PlanChip /></span>}
-                         <l.icon className={cn("w-6 h-6", layout === l.id ? "text-primary" : "text-muted-foreground")} />
-                         <div className="space-y-0.5">
-                            <p className="text-xs font-black uppercase tracking-tight">{l.label}</p>
-                            <p className="text-[8px] opacity-60 font-medium leading-none uppercase">{l.desc}</p>
-                         </div>
-                       </button>
-                     ))}
-                   </div>
-                </section>
-                
-                <section className="space-y-4">
-                  <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-muted/20 border border-muted">
-                    <div className="space-y-1">
-                      <p className="text-xs font-black uppercase tracking-tight flex items-center gap-2">Cor Secundária (Efeitos) {!caps.secondaryColor && <PlanChip />}</p>
-                      <p className="text-[9px] text-muted-foreground font-medium uppercase tracking-tight">Ativa brilhos e bordas VIP</p>
-                    </div>
-                    <div className="relative">
-                       <input type="color" disabled={!caps.secondaryColor} value={secondaryColor || '#ffffff'} onChange={(e) => setSecondaryColor(e.target.value)} className="w-8 h-8 rounded-full border-2 border-transparent cursor-pointer shadow-md" />
-                    </div>
-                  </div>
-                  {secondaryColor && <button onClick={() => setSecondaryColor('')} className="text-[9px] font-black uppercase text-destructive hover:underline ml-1 transition-all">Desativar Efeitos</button>}
-                </section>
-             </TabsContent>
-
              <TabsContent value="social" className="mt-0 space-y-8 outline-none">
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-black uppercase tracking-widest opacity-60">Link da Página</Label>
+                    {!isGoldPlan && <Lock className="w-3 h-3 text-muted-foreground opacity-40" />}
+                  </div>
+                  <div className={cn(
+                    "flex items-center gap-1 bg-muted/20 rounded-xl px-4 border border-transparent focus-within:ring-2 focus-within:ring-primary/20 transition-all",
+                    !isGoldPlan && "opacity-60 cursor-not-allowed bg-muted/40"
+                  )}>
+                    <span className="text-xs font-black opacity-40 uppercase tracking-tighter">/pp/</span>
+                    <input 
+                      disabled={!isGoldPlan}
+                      value={currentSlug} 
+                      onChange={(e) => setSlugEdit(normalizeSlugInput(e.target.value))} maxLength={40} aria-label="Link da página" aria-invalid={!!slugError} 
+                      className="h-12 flex-1 bg-transparent border-none focus:ring-0 text-xs font-mono font-bold" 
+                    />
+                  </div>
+                  {slugError && <p className="text-[11px] font-bold text-destructive px-1" role="alert">{slugError}</p>}
+                  {slugChanging && !slugError && (
+                    <p className="text-[11px] font-medium text-muted-foreground leading-relaxed px-1 rounded-xl bg-amber-500/10 border border-amber-500/20 p-3">
+                      Este link também é o da sua página de coleta (<span className="font-mono">/c/{currentSlug}</span>). O link antigo continua funcionando e redireciona para o novo, inclusive QR Codes e links já enviados. Mesmo assim, atualize o que estiver impresso quando puder.
+                    </p>
+                  )}
+                </section>
+
                 <section className="space-y-4">
                    <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-green-500/5 border border-green-500/20 shadow-sm">
                       <div className="flex items-center gap-3">
@@ -690,7 +720,7 @@ const PublicPageSettings = ({
                    {whatsappEnabled && (
                      <div className="space-y-4 p-5 rounded-[2rem] border-2 border-dashed border-green-500/30 bg-green-500/5 animate-in fade-in slide-in-from-top-3">
                         <div className="space-y-2.5">
-                           <Label className="text-[9px] font-black uppercase ml-1 opacity-60">Seu WhatsApp (com DDD)</Label>
+                           <Label className="text-xs font-black uppercase ml-1 opacity-60">Seu WhatsApp (com DDD)</Label>
                            <Input placeholder="(85) 99999-9999" inputMode="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(maskBrPhone(e.target.value))} className="h-12 rounded-xl bg-background border-green-500/20 focus:ring-green-500/20 font-bold" />
                         </div>
                      </div>
@@ -703,7 +733,7 @@ const PublicPageSettings = ({
                          <div className="p-2.5 rounded-xl bg-primary/10 text-primary"><Star className="w-5 h-5" /></div>
                          <div>
                             <p className="text-xs font-black uppercase tracking-tight">Convite para avaliar</p>
-                            <p className="text-[10px] font-medium text-muted-foreground mt-0.5">Bloco "Já foi atendido?" no fim da página, com o botão para o cliente deixar a avaliação.</p>
+                            <p className="text-xs font-medium text-muted-foreground mt-0.5">Bloco "Já foi atendido?" no fim da página, com o botão para o cliente deixar a avaliação.</p>
                          </div>
                       </div>
                       <Switch checked={reviewInviteEnabled} onCheckedChange={setReviewInviteEnabled} />
@@ -711,7 +741,7 @@ const PublicPageSettings = ({
                 </section>
 
                 <section className="space-y-4">
-                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center gap-2">Site Oficial (Botão Rodapé) {!caps.externalSite && <PlanChip />}</Label>
+                   <Label className="text-xs font-black uppercase tracking-widest opacity-60 flex items-center gap-2">Site Oficial (Botão Rodapé) {!caps.externalSite && <PlanChip />}</Label>
                    <div className="space-y-4">
                       <Input disabled={!caps.externalSite} value={externalSiteButtonText} onChange={(e) => setExternalSiteButtonText(e.target.value)} placeholder="Texto do botão" className="h-11 rounded-xl" />
                       <Input disabled={!caps.externalSite} value={externalSiteUrl} onChange={(e) => setExternalSiteUrl(e.target.value)} placeholder="https://www.seusite.com.br" className="h-11 rounded-xl" />
@@ -719,11 +749,11 @@ const PublicPageSettings = ({
                 </section>
 
                 <section className="space-y-5">
-                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Configurações de Rodapé</Label>
+                   <Label className="text-xs font-black uppercase tracking-widest opacity-60">Configurações de Rodapé</Label>
                    <div className="space-y-4">
                       <Input value={footerText} onChange={(e) => setFooterText(e.target.value)} placeholder="Copyright" className="h-11 rounded-xl" />
                       <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-muted/10 border border-muted">
-                        <p className="text-[10px] font-black uppercase tracking-tight flex items-center gap-2">Exibir Powered by Proova AI {!caps.removeBranding && <PlanChip plan="PRO" />}</p>
+                        <p className="text-xs font-black uppercase tracking-tight flex items-center gap-2">Exibir Powered by Proova AI {!caps.removeBranding && <PlanChip plan="PRO" />}</p>
                         <Switch checked={showLogo || !caps.removeBranding} disabled={!caps.removeBranding} onCheckedChange={setShowLogo} />
                       </div>
                    </div>
@@ -868,15 +898,10 @@ export default function PPEditorPage() {
   const [externalSiteButtonText, setExternalSiteButtonText] = useState('');
   const [customSections, setCustomSections] = useState<CustomSection[]>([]);
   const [studio, setStudio] = useState<StudioData>(defaultStudio());
-  const previewStudio = useMemo(() => applyStudioCaps(studio, caps), [studio, caps]);
-  const googleRating = useGoogleRating(previewStudio.showRating ? user?.uid : null);
-  const proovaRating = useMemo(() => (previewStudio.showRating ? proovaAverage(approvedTestimonials as any[]) : null), [previewStudio.showRating, approvedTestimonials]);
   const [slugEdit, setSlugEdit] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [muralIndex, setMuralIndex] = useState(0);
-  const [isAnimating, setIsAnimating] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   
@@ -904,6 +929,7 @@ export default function PPEditorPage() {
   useEffect(() => {
     if (!ppData || !activeSlug || hydratedSlug.current === activeSlug) return;
     hydratedSlug.current = activeSlug;
+    setHydrated(true);
     setSelectedIds(ppData.selectedTestimonialIds || []);
     setThemeColor(ppData.themeColor || '#f97316');
     setSecondaryColor(ppData.secondaryColor || '');
@@ -942,22 +968,10 @@ export default function PPEditorPage() {
     if (!authLoading && !user) router.replace('/login');
   }, [user, authLoading, router]);
 
-  useEffect(() => {
-    if ((layout === 'mural' || layout === 'popup' || layout === 'carousel') && selectedIds.length > 0) {
-      const interval = setInterval(() => {
-        setIsAnimating(true);
-        setTimeout(() => {
-          setMuralIndex(prev => (prev + 1) % selectedIds.length);
-          setIsAnimating(false);
-        }, 500);
-      }, layout === 'popup' ? 8000 : 6000);
-      return () => clearInterval(interval);
-    }
-  }, [layout, selectedIds]);
-
   const handleSave = async () => {
     if (!user || !db || !userData) return;
     setIsSaving(true);
+    const savedJson = formJson;
     const oldSlug = userData.companySlug;
     const newSlug = normalizeSlugInput(slugEdit.trim());
     const isSlugChanging = newSlug !== oldSlug && newSlug !== '';
@@ -998,6 +1012,7 @@ export default function PPEditorPage() {
       const stale = Array.from(new Set([ppData?.logoUrl, ...uploadedMedia.current].filter((u): u is string => !!u && u !== logoUrl && isOwnPPMedia(u, user.uid))));
       uploadedMedia.current = [];
       if (storage) await Promise.all(stale.map(u => deleteObject(ref(storage, u)).catch(() => {})));
+      setBaseline(savedJson);
       toast({ title: "Configuração Salva!" });
     } catch (err: any) {
       toast({ variant: "destructive", title: "Erro ao salvar", description: err.message });
@@ -1065,28 +1080,6 @@ export default function PPEditorPage() {
     setSelectedIds(isRemoving ? selectedIds.filter(i => i !== id) : [...selectedIds, id]);
   };
 
-  const currentSelection = approvedTestimonials?.filter(t => selectedIds.includes(t.id)) || [];
-
-  const visibleTestimonialsPreview = useMemo(() => {
-    if (currentSelection.length === 0) return [];
-    
-    if (layout === 'mural') {
-      const slice = [];
-      const count = 2; 
-      for (let i = 0; i < Math.min(count, currentSelection.length); i++) {
-        const idx = (muralIndex + i) % currentSelection.length;
-        slice.push(currentSelection[idx]);
-      }
-      return slice;
-    }
-    
-    if (layout === 'carousel' || layout === 'popup') {
-      return [currentSelection[muralIndex % currentSelection.length]];
-    }
-    
-    return currentSelection;
-  }, [currentSelection, layout, muralIndex]);
-
   const isVideoLogo = useMemo(() => {
     if (!logoUrl) return false;
     const url = logoUrl.toLowerCase();
@@ -1135,7 +1128,7 @@ export default function PPEditorPage() {
             data-tour="e-view"
             variant="outline"
             className="flex h-10 md:h-12 px-3 md:px-6 rounded-xl font-bold gap-2 border-primary/20 text-primary hover:bg-primary/5 shadow-sm transition-all active:scale-95"
-            onClick={() => router.push(`/pp/${activeSlug}`)}
+            onClick={() => window.open(`/pp/${activeSlug}`, '_blank', 'noopener')}
           >
             <Eye className="w-4 h-4" />
             <span className="hidden xs:inline">Visualizar</span>
@@ -1144,9 +1137,11 @@ export default function PPEditorPage() {
             data-tour="e-save"
             onClick={handleSave} 
             disabled={isSaving || isUploading} 
-            className="flex h-10 md:h-12 px-3 md:px-6 rounded-xl font-bold gap-2 shadow-lg bg-primary hover:bg-primary/90 text-white transition-all active:scale-95"
+            className={cn("relative flex h-10 md:h-12 px-3 md:px-6 rounded-xl font-bold gap-2 shadow-lg bg-primary hover:bg-primary/90 text-white transition-all active:scale-95", !isDirty && "opacity-80")}
           >
-            {isSaving ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />} Salvar
+            {isSaving ? <Loader2 className="animate-spin h-4 w-4" /> : isDirty ? <Save className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+            {isSaving ? 'Salvando…' : isDirty ? 'Salvar alterações' : 'Salvo'}
+            {isDirty && !isSaving && <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-background animate-pulse" aria-hidden="true" />}
           </Button>
         </div>
       </header>
@@ -1185,16 +1180,16 @@ export default function PPEditorPage() {
                  <div className="space-y-1">
                     <h2 className="text-2xl font-black font-headline tracking-tighter uppercase">Editor de Página Pública</h2>
                     <p className="text-xs text-muted-foreground font-medium uppercase tracking-tight">Visualize suas alterações em tempo real.</p>
-                    <button type="button" onClick={tour.start} className="mt-1 text-[10px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5"><CircleHelp className="w-3.5 h-3.5" /> Como funciona</button>
+                    <button type="button" onClick={tour.start} className="mt-1 text-xs font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5"><CircleHelp className="w-3.5 h-3.5" /> Como funciona</button>
                  </div>
                  <div className="flex items-center gap-4">
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                       <SheetTrigger asChild>
-                         <Button data-tour="e-panel-btn" variant="outline" className="lg:hidden h-12 rounded-xl font-black uppercase tracking-widest text-[10px] gap-2 border-primary/20 text-primary shadow-sm bg-background"><Palette className="w-4 h-4" /> Menu de Edição</Button>
+                         <Button data-tour="e-panel-btn" variant="outline" className="lg:hidden h-12 rounded-xl font-black uppercase tracking-widest text-xs gap-2 border-primary/20 text-primary shadow-sm bg-background"><Palette className="w-4 h-4" /> Menu de Edição</Button>
                       </SheetTrigger>
                       <SheetContent ref={swipe.ref} onTouchStart={swipe.onTouchStart} onTouchMove={swipe.onTouchMove} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} side="left" className="p-0 w-full sm:max-w-xs border-none shadow-2xl overflow-hidden">
                          <SheetHeader className="sr-only">
-                           <SheetTitle>Painel de Edição VIP</SheetTitle>
+                           <SheetTitle>Painel de edição</SheetTitle>
                            <SheetDescription>Configurações avançadas da sua página de autoridade.</SheetDescription>
                          </SheetHeader>
                          <PublicPageSettings 
@@ -1228,68 +1223,21 @@ export default function PPEditorPage() {
                   <div className="w-full max-w-sm flex flex-col gap-3 shrink-0 mb-6 px-1">
                     <div className="flex items-center gap-2.5 opacity-60">
                       <div className="p-1.5 rounded-lg bg-primary/10 text-primary"><Monitor className="w-4 h-4" /></div>
-                      <h3 className="text-[10px] font-black uppercase tracking-[0.2em]">Live Preview</h3>
+                      <h3 className="text-xs font-black uppercase tracking-[0.2em]">Pré-visualização · página real</h3>
                     </div>
                   </div>
                   
                   <div data-tour="e-preview" className="relative w-full max-w-[360px] flex-1 bg-background rounded-[3rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] border-[10px] border-muted overflow-hidden flex flex-col aspect-[9/19] scale-[0.85] sm:scale-100 transition-all duration-700 ring-1 ring-primary/5">
-                    <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col">
-                        <header className="p-8 text-center space-y-6 shrink-0 pt-12">
-                          {logoUrl && (
-                             isVideoLogo ? (
-                               <div className="w-24 h-24 mx-auto rounded-[2rem] overflow-hidden shadow-2xl border-4 border-background ring-1 ring-primary/10 relative">
-                                 <video src={logoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
-                                 <div className="absolute top-2 right-2 bg-black/40 p-1 rounded-full"><FileVideo className="w-3 h-3 text-white" /></div>
-                               </div>
-                             ) : (
-                               <div className="w-24 h-24 mx-auto rounded-[2rem] overflow-hidden shadow-2xl border-4 border-background ring-1 ring-primary/10 bg-background">
-                                 <img src={logoUrl} className="w-full h-full object-cover" />
-                               </div>
-                             )
-                          )}
-                          <div className="space-y-4">
-                              <div className="text-2xl font-black leading-[1.1] tracking-tighter" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroTitle || 'Seu Título') }} />
-                              <div className="text-[11px] text-muted-foreground font-medium italic opacity-80 leading-relaxed px-2" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroSubtitle) }} />
-                          </div>
-                          {previewStudio.showRating && <div className="mt-4"><RatingSummary proova={proovaRating} google={googleRating} themeColor={themeColor} compact /></div>}
-                        </header>
-
-                        <div className="flex flex-col flex-1">
-                        <main style={{ order: previewStudio.order.indexOf('testimonials') }} className="p-8 space-y-8">
-                          <div className={cn("grid gap-6", "grid-cols-1")}>
-                              {visibleTestimonialsPreview.map((t, idx) => (
-                                <div 
-                                  key={`${t.id}-${idx}-${muralIndex}`} 
-                                  className={cn(
-                                    "p-6 rounded-[2.5rem] bg-card shadow-2xl border-none animate-in fade-in zoom-in-95 duration-1000",
-                                    layout === 'mural' && (idx % 2 === 0 ? "slide-in-from-left-6" : "slide-in-from-right-6")
-                                  )}
-                                  style={{ 
-                                    boxShadow: secondaryColor ? `0 0 30px ${secondaryColor}30, 0 10px 40px -10px rgba(0,0,0,0.1)` : `0 15px 40px -15px ${themeColor}25`,
-                                    border: secondaryColor ? `2px solid ${secondaryColor}20` : 'none'
-                                  }}
-                                >
-                                  <div className="flex items-center gap-4 mb-5">
-                                      <div className="h-10 w-10 rounded-full border flex items-center justify-center shrink-0 bg-transparent transition-colors duration-700" style={{ borderColor: secondaryColor ? `${secondaryColor}30` : `${themeColor}30` }}>
-                                        <User className="w-5 h-5" style={{ color: secondaryColor ? secondaryColor : themeColor }} />
-                                      </div>
-                                      <div className="min-w-0">
-                                        <p className="font-black text-[11px] uppercase truncate max-w-[100px] tracking-tight leading-none">{t.userName}</p>
-                                        <div className="flex gap-0.5 mt-1">{[1,2,3,4,5].map(s => <Star key={s} className={cn("w-2.5 h-2.5", s <= t.rating ? "fill-current" : "opacity-10")} style={{ color: secondaryColor ? secondaryColor : themeColor }} />)}</div>
-                                      </div>
-                                  </div>
-                                  <p className="text-xs font-bold italic opacity-80 leading-relaxed tracking-tight">"{t.text}"</p>
-                                </div>
-                              ))}
-                          </div>
-                        </main>
-                        {previewStudio.order.filter(id => id !== 'testimonials').map(id => (
-                          <div key={id} style={{ order: previewStudio.order.indexOf(id) }}>
-                            <PPBlock id={id} studio={previewStudio} themeColor={themeColor} compact />
-                          </div>
-                        ))}
-                        </div>
-                    </div>
+                    {activeSlug ? (
+                      <iframe
+                        ref={previewRef}
+                        title="Pré-visualização da página pública"
+                        src={`/pp/${encodeURIComponent(activeSlug)}?preview=1`}
+                        className="w-full h-full flex-1 border-0 bg-background"
+                      />
+                    ) : (
+                      <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground p-6 text-center">Defina o nome da empresa para ver a página.</div>
+                    )}
                   </div>
               </div>
            </div>
@@ -1302,7 +1250,7 @@ export default function PPEditorPage() {
           <div className="flex-1 relative bg-black">{tempImage && <Cropper image={tempImage} crop={crop} zoom={zoom} aspect={1} onCropChange={setCrop} onCropComplete={(a, p) => setCroppedAreaPixels(p)} onZoomChange={setZoom} />}</div>
           <div className="p-6 border-t bg-background shrink-0 space-y-6">
             <Slider value={[zoom]} min={1} max={3} step={0.1} onValueChange={(vals) => setZoom(vals[0])} />
-            <DialogFooter className="gap-3"><Button variant="ghost" onClick={() => setTempImage(null)} className="font-bold uppercase text-xs">Cancelar</Button><Button onClick={handleConfirmCrop} className="h-12 px-8 rounded-xl font-black uppercase tracking-widest text-[10px] bg-primary shadow-lg">Confirmar Recorte</Button></DialogFooter>
+            <DialogFooter className="gap-3"><Button variant="ghost" onClick={() => setTempImage(null)} className="font-bold uppercase text-xs">Cancelar</Button><Button onClick={handleConfirmCrop} className="h-12 px-8 rounded-xl font-black uppercase tracking-widest text-xs bg-primary shadow-lg">Confirmar Recorte</Button></DialogFooter>
           </div>
         </DialogContent>
       </Dialog>
