@@ -99,6 +99,17 @@ SAÍDA:
 /**
  * Gera a resposta pública. Lança erro se a IA falhar ou devolver texto vazio.
  */
+const CALL_TIMEOUT_MS = 12_000;
+
+/** Rejeita com DEADLINE_EXCEEDED se a chamada passar do tempo (a chamada original continua em segundo plano, mas o usuário não espera). */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error(`DEADLINE_EXCEEDED: a IA não respondeu em ${ms / 1000}s`), { status: 'DEADLINE_EXCEEDED' })), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export async function generateReply(input: ReplyInput): Promise<string> {
   const firstName = firstNameOf(input.authorName);
   const text = input.text?.trim().slice(0, 1500);
@@ -112,8 +123,12 @@ export async function generateReply(input: ReplyInput): Promise<string> {
   try {
     // Modelo principal (com 1 nova tentativa) e, se o Google seguir sobrecarregado,
     // modelo de reserva. Erros de configuração (chave, modelo) não passam pela reserva.
-    const response = await runWithFallback([AI_MODEL, AI_FALLBACK_MODEL], (model) =>
-      ai.generate({ model, system, prompt })
+    // Cada chamada tem limite de tempo: antes, uma chamada travada deixava o usuário esperando minutos. Estourar o tempo conta como
+    // erro temporário (DEADLINE_EXCEEDED) e passa para a nova tentativa / modelo de reserva.
+    const response = await runWithFallback(
+      [AI_MODEL, AI_FALLBACK_MODEL],
+      (model) => withTimeout(ai.generate({ model, system, prompt }), CALL_TIMEOUT_MS),
+      { retryDelayMs: 300 }
     );
 
     const reply = response.text?.trim().replace(/^["“]+|["”]+$/g, '').trim();
