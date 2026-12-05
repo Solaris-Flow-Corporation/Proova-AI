@@ -187,7 +187,11 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   // Com `initial` (vindo do servidor) a página já nasce completa; o Firestore só mantém tudo atualizado ao vivo.
   const ready = !!initial?.found && !initial.locked;
   const [isLoading, setIsLoading] = useState(!initial);
-  const [ppData, setPPData] = useState<any>(ready ? initial!.ppData : null);
+  const [savedPP, setPPData] = useState<any>(ready ? initial!.ppData : null);
+  // Modo pré-visualização (iframe do editor, ?preview=1): mostra o rascunho enviado pelo editor, sem contar visitas.
+  const [isPreview, setIsPreview] = useState(false);
+  const [draftPP, setDraftPP] = useState<any>(null);
+  const ppData = isPreview && draftPP ? draftPP : savedPP;
   const [allTestimonials, setAllTestimonials] = useState<any[]>(ready ? initial!.testimonials : []);
   const [targetUserId, setTargetUserId] = useState<string | null>(ready ? initial!.uid : null);
   const [muralIndex, setMuralIndex] = useState(0);
@@ -204,6 +208,18 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   const [api, setApi] = useState<CarouselApi>();
 
   useEffect(() => {
+    if (typeof window === 'undefined' || new URLSearchParams(window.location.search).get('preview') !== '1' || window.parent === window) return;
+    setIsPreview(true);
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.data?.type !== 'proova-pp-draft' || typeof e.data.pp !== 'object') return;
+      setDraftPP(e.data.pp);
+    };
+    window.addEventListener('message', onMessage);
+    window.parent.postMessage({ type: 'proova-pp-ready' }, window.location.origin);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       setIsStandalone(window.matchMedia('(display-mode: standalone)').matches);
       setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -213,7 +229,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   useEffect(() => {
     // Dados já vieram do servidor: só contabiliza a visita.
     if (ready) {
-      if (shouldCountOnce(`pp_visited_${initial!.uid}`)) trackPPVisit(initial!.uid);
+      if (!new URLSearchParams(window.location.search).has('preview') && shouldCountOnce(`pp_visited_${initial!.uid}`)) trackPPVisit(initial!.uid);
       return;
     }
     if (initial?.locked) return;
@@ -233,7 +249,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
           setOwnerStatus(snap1.docs[0].data().membershipStatus || '');
           setOwnerWhatsapp(snap1.docs[0].data().contactWhatsapp || '');
 
-          if (shouldCountOnce(`pp_visited_${uId}`)) trackPPVisit(uId);
+          if (!new URLSearchParams(window.location.search).has('preview') && shouldCountOnce(`pp_visited_${uId}`)) trackPPVisit(uId);
         }
       } catch (err) {
         console.error("Erro ao resolver slug:", err);
@@ -282,7 +298,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   const showProovaBranding = caps.removeBranding ? ppData?.showLogo !== false : true;
   const whatsappEnabled = caps.whatsappButton && (ppData?.whatsappEnabled || false);
   // O WhatsApp cadastrado na conta (configurações/dash) vale primeiro; o do editor é reserva.
-  const whatsappNumber = normalizeBrWhatsapp(ownerWhatsapp) || ppData?.whatsappNumber || '';
+  const whatsappNumber = (isPreview && draftPP ? normalizeBrWhatsapp(ppData?.whatsappNumber) : null) || normalizeBrWhatsapp(ownerWhatsapp) || ppData?.whatsappNumber || '';
   const externalSiteUrl = caps.externalSite ? (ppData?.externalSiteUrl || '') : '';
   const externalSiteButtonText = ppData?.externalSiteButtonText || 'Visitar Site Oficial';
   const customSections = (ppData?.customSections || []).slice(0, caps.customSections);
@@ -332,7 +348,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   if (ownerLocked) return <PageOffline />;
 
   const handleWhatsappClick = () => {
-    if (targetUserId) {
+    if (targetUserId && !isPreview) {
       if (shouldCountOnce(`pp_whatsapp_clicked_${targetUserId}`)) trackWhatsappClick(targetUserId);
     }
   };
@@ -362,9 +378,12 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   );
 
   return (
-    <div className="min-h-screen bg-background font-body flex flex-col relative overflow-x-hidden text-foreground">
+    <div
+      className="min-h-screen bg-background font-body flex flex-col relative overflow-x-hidden text-foreground"
+      onClickCapture={isPreview ? (e) => { if ((e.target as HTMLElement).closest('a')) e.preventDefault(); } : undefined}
+    >
       <style dangerouslySetInnerHTML={{ __html: '.pp-acc{color:var(--acc-l)}.dark .pp-acc{color:var(--acc-d)}' }} />
-      {!isStandalone && (
+      {!isStandalone && !isPreview && (
         <nav className="h-16 border-b flex items-center px-6 justify-between bg-background/95 backdrop-blur-md sticky top-0 z-[60] shadow-sm">
           <div className="flex items-center gap-2">
              {companyName && <span className="text-sm font-black tracking-tight truncate max-w-[55vw]">{companyName}</span>}
