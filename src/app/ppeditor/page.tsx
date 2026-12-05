@@ -123,6 +123,8 @@ import { PPBlock, RatingSummary } from '@/components/pp-blocks';
 import { useGoogleRating } from '@/hooks/use-google-rating';
 import { normalizeBrWhatsapp, maskBrPhone } from '@/lib/whatsapp';
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
+import { normalizeSlugInput, validateSlug } from '@/lib/slug';
+import { changeCompanySlug } from '@/lib/slug-client';
 import { ThemeToggle } from '@/components/theme-toggle';
 
 type LayoutType = 'grid' | 'mural' | 'carousel' | 'popup';
@@ -275,7 +277,7 @@ const PublicPageSettings = ({
   isGoldPlan,
   isAgency,
   logoInputRef,
-  currentSlug, setSlugEdit,
+  currentSlug, setSlugEdit, activeSlug,
   onClose,
   approvedTestimonials,
   selectedIds,
@@ -284,6 +286,8 @@ const PublicPageSettings = ({
 }: any) => {
   const colors = ['#f97316', '#D4AF37', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6', '#e11d48', '#0d9488', '#7c3aed', '#475569', '#000000', '#ffffff'];
   const router = useRouter();
+  const slugChanging = !!currentSlug && currentSlug !== activeSlug;
+  const slugError = slugChanging ? validateSlug(currentSlug) : null;
   const tabsScrollRef = useRef<HTMLDivElement>(null);
 
   const isVideoLogo = useMemo(() => {
@@ -446,10 +450,16 @@ const PublicPageSettings = ({
                     <input 
                       disabled={!isGoldPlan}
                       value={currentSlug} 
-                      onChange={(e) => setSlugEdit(e.target.value.toLowerCase().replace(/\s+/g, '-'))} 
+                      onChange={(e) => setSlugEdit(normalizeSlugInput(e.target.value))} maxLength={40} aria-label="Link da página" aria-invalid={!!slugError} 
                       className="h-12 flex-1 bg-transparent border-none focus:ring-0 text-xs font-mono font-bold" 
                     />
                   </div>
+                  {slugError && <p className="text-[11px] font-bold text-destructive px-1" role="alert">{slugError}</p>}
+                  {slugChanging && !slugError && (
+                    <p className="text-[11px] font-medium text-muted-foreground leading-relaxed px-1 rounded-xl bg-amber-500/10 border border-amber-500/20 p-3">
+                      Este link também é o da sua página de coleta (<span className="font-mono">/c/{currentSlug}</span>). O link antigo continua funcionando e redireciona para o novo, inclusive QR Codes e links já enviados. Mesmo assim, atualize o que estiver impresso quando puder.
+                    </p>
+                  )}
                 </section>
              </TabsContent>
 
@@ -930,22 +940,13 @@ export default function PPEditorPage() {
     if (!user || !db || !userData) return;
     setIsSaving(true);
     const oldSlug = userData.companySlug;
-    const newSlug = slugEdit.trim().toLowerCase();
+    const newSlug = normalizeSlugInput(slugEdit.trim());
     const isSlugChanging = newSlug !== oldSlug && newSlug !== '';
 
     try {
+      // Troca de link: atômica, com redirecionamento do link antigo e a página acompanhando o novo.
+      if (isSlugChanging) await changeCompanySlug(db, user.uid, oldSlug, newSlug, 'pp');
       const batch = writeBatch(db);
-      if (isSlugChanging) {
-        if (!newSlug) throw new Error("Link vazio.");
-        const slugCheck = await getDoc(doc(db, 'slugs', newSlug));
-        if (slugCheck.exists()) throw new Error("Link em uso.");
-        batch.set(doc(db, 'slugs', newSlug), { userId: user.uid, type: 'pp', createdAt: serverTimestamp() });
-        if (oldSlug) {
-          batch.delete(doc(db, 'slugs', oldSlug));
-          batch.delete(doc(db, 'users', user.uid, 'pp', oldSlug));
-        }
-        batch.update(doc(db, 'users', user.uid), { companySlug: newSlug });
-      }
       const waNormalized = normalizeBrWhatsapp(whatsappNumber);
       if (whatsappNumber.trim() && !waNormalized) throw new Error("WhatsApp inválido. Use DDD + número, ex.: (85) 99999-9999.");
       if (waNormalized) batch.update(doc(db, 'users', user.uid), { contactWhatsapp: waNormalized });
@@ -1126,7 +1127,7 @@ export default function PPEditorPage() {
             studio={studio} setStudio={setStudio} googlePlaceId={userData?.googlePlaceId} caps={caps}
             onFileSelect={onFileSelect}
             isUploading={isUploading} isGoldPlan={isGoldPlan} isAgency={isAgency}
-            logoInputRef={logoInputRef} currentSlug={slugEdit} setSlugEdit={setSlugEdit}
+            logoInputRef={logoInputRef} currentSlug={slugEdit} setSlugEdit={setSlugEdit} activeSlug={activeSlug}
             approvedTestimonials={approvedTestimonials}
             selectedIds={selectedIds}
             toggleSelection={toggleSelection}
@@ -1167,7 +1168,7 @@ export default function PPEditorPage() {
             studio={studio} setStudio={setStudio} googlePlaceId={userData?.googlePlaceId} caps={caps}
                             onFileSelect={onFileSelect}
                             isUploading={isUploading} isGoldPlan={isGoldPlan} isAgency={isAgency}
-                            logoInputRef={logoInputRef} currentSlug={slugEdit} setSlugEdit={setSlugEdit}
+                            logoInputRef={logoInputRef} currentSlug={slugEdit} setSlugEdit={setSlugEdit} activeSlug={activeSlug}
                             onClose={() => setIsSheetOpen(false)}
                             approvedTestimonials={approvedTestimonials}
                             selectedIds={selectedIds}
