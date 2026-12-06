@@ -16,6 +16,7 @@ import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { trackEvent } from '@/lib/track';
+import { forgetDevice, registerDevice } from '@/lib/push-devices-client';
 import { getPushToken, isPushOff, listenForeground, revokePushToken, setPushOff } from '@/lib/push-client';
 
 /** Cor do selo de acordo com o plano (membershipLabel das páginas). */
@@ -108,11 +109,9 @@ export function AppSideMenu({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushOff, setPushOffState] = useState(false);
   const registerToken = async () => {
-    const idToken = await auth?.currentUser?.getIdToken();
-    if (!idToken) throw new Error('Sessão expirada. Entre novamente.');
+    if (!db || !user) throw new Error('Sessão expirada. Entre novamente.');
     const token = await getPushToken();
-    const r = await fetch('/api/push-token', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ token }) });
-    if (!r.ok) throw new Error('Não foi possível registrar este aparelho.');
+    try { await registerDevice(db, user.uid, token); } catch { throw new Error('Não foi possível registrar este aparelho.'); }
   };
   useEffect(() => {
     if (!user || !isPaid || typeof window === 'undefined') return;
@@ -154,11 +153,9 @@ export function AppSideMenu({
     if (!user) return;
     setPushBusy(true);
     try {
-      const idToken = await auth?.currentUser?.getIdToken();
       const token = await revokePushToken();
-      if (token && idToken) {
-        const r = await fetch('/api/push-token', { method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ token }) });
-        if (!r.ok) throw new Error('Não foi possível desativar neste aparelho.');
+      if (token && db) {
+        try { await forgetDevice(db, user.uid, token); } catch { throw new Error('Não foi possível desativar neste aparelho.'); }
       }
       setPushOff(user.uid, true);
       setPushOffState(true);

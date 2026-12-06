@@ -1,3 +1,4 @@
+import { findDeadTokens, getPushTokens, prunePushTokens, setPushDiag } from '@/lib/push-devices';
 import { Resend } from 'resend';
 import { getMessaging } from 'firebase-admin/messaging';
 import { adminDb } from '@/lib/firebase-admin';
@@ -45,8 +46,7 @@ async function sendEmail(to: string, plan: string, days: number, dateStr: string
 
 async function sendPush(uid: string, plan: string, days: number, dateStr: string) {
   try {
-    const ref = adminDb().doc(`user_push/${uid}`);
-    const tokens: string[] = (await ref.get()).data()?.tokens || [];
+    const tokens = await getPushTokens(uid);
     if (!tokens.length) return false;
     const res = await getMessaging().sendEachForMulticast({
       tokens,
@@ -58,11 +58,7 @@ async function sendPush(uid: string, plan: string, days: number, dateStr: string
       },
       webpush: { headers: { TTL: '86400' } },
     });
-    const alive = tokens.filter((_, i) => {
-      const code = res.responses[i].error?.code || '';
-      return res.responses[i].success || !(code.includes('not-registered') || code.includes('invalid-registration-token') || code.includes('invalid-argument'));
-    });
-    if (alive.length !== tokens.length) await ref.set({ tokens: alive }, { merge: true });
+    await prunePushTokens(uid, findDeadTokens(tokens, res.responses));
     return res.successCount > 0;
   } catch (e) {
     console.error('[renewal] push', (e as Error).message);

@@ -144,6 +144,17 @@ service cloud.firestore {
         );
       }
 
+      // Aparelhos com aviso push (um documento por aparelho; id = sha256 do token).
+      // O dono lê e grava só os próprios. Ids que começam com "_" (ex.: _diag) são do servidor.
+      match /devices/{deviceId} {
+        allow read, delete: if request.auth != null && request.auth.uid == userId;
+        allow create, update: if request.auth != null && request.auth.uid == userId
+          && !deviceId.matches('^_.*')
+          && request.resource.data.keys().hasOnly(['token', 'ua', 'createdAt', 'lastSeenAt'])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 400;
+      }
+
       // Avaliações do Google (gravadas só pelo servidor via firebase-admin).
       // O dono lê e só pode mudar o andamento (status/copiedAt).
       match /googleReviews/{reviewId} {
