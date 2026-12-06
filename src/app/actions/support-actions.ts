@@ -1,6 +1,7 @@
 
 'use server';
 
+import { findDeadTokens, getPushTokens, prunePushTokens, setPushDiag } from '@/lib/push-devices';
 import { SITE_URL } from '@/lib/site';
 import { mailFrom } from '@/lib/mail';
 import { Resend } from 'resend';
@@ -31,19 +32,14 @@ export async function notifySupportPresence(targetUserId: string, adminIdToken: 
 
     // Push (segundo plano): só dados, o service worker monta a notificação.
     try {
-      const pushRef = adminDb().doc(`user_push/${targetUserId}`);
-      const tokens: string[] = (await pushRef.get()).data()?.tokens || [];
+      const tokens = await getPushTokens(targetUserId);
       if (tokens.length) {
         const res = await getMessaging().sendEachForMulticast({
           tokens,
           data: { title: '🎧 Um atendente entrou no seu chat', body: 'Volte ao Proova AI para conversar em tempo real.', link: `${SITE_URL}/support`, tag: 'support-presence' },
           webpush: { headers: { Urgency: 'high', TTL: '3600' } },
         });
-        const alive = tokens.filter((_, i) => {
-          const code = res.responses[i].error?.code || '';
-          return res.responses[i].success || !(code.includes('not-registered') || code.includes('invalid-registration-token') || code.includes('invalid-argument'));
-        });
-        if (alive.length !== tokens.length) await pushRef.set({ tokens: alive }, { merge: true });
+        await prunePushTokens(targetUserId, findDeadTokens(tokens, res.responses));
       }
     } catch (e) {
       console.error('[support-presence] push', e);

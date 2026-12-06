@@ -1,3 +1,4 @@
+import { findDeadTokens, getPushTokens, prunePushTokens, setPushDiag } from '@/lib/push-devices';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { adminDb } from '@/lib/firebase-admin';
@@ -16,10 +17,9 @@ export async function notifyOwnerNewFeedback(uid: string, opts: { clientName: st
   }
   if (!opts.push) return;
   try {
-    const pushRef = adminDb().doc(`user_push/${uid}`);
-    const tokens: string[] = (await pushRef.get()).data()?.tokens || [];
+    const tokens = await getPushTokens(uid);
     if (!tokens.length) {
-      await pushRef.set({ lastSend: { at: FieldValue.serverTimestamp(), skipped: 'no_tokens', kind: 'inbox-new' } }, { merge: true }).catch(() => {});
+      await setPushDiag(uid, { skipped: 'no_tokens', kind: 'inbox-new' });
       return;
     }
     const name = String(opts.clientName || 'Um cliente').slice(0, 40);
@@ -39,15 +39,11 @@ export async function notifyOwnerNewFeedback(uid: string, opts: { clientName: st
       res = await getMessaging().sendEachForMulticast({ tokens, ...message, webpush: { headers: { TTL: '86400' } } });
     }
     // Só descarta o token quando o FCM diz que ele não existe mais. 'invalid-argument' é problema da mensagem, não do aparelho.
-    const alive = tokens.filter((_, i) => {
-      const code = res.responses[i].error?.code || '';
-      return res.responses[i].success || !(code.includes('not-registered') || code.includes('invalid-registration-token'));
-    });
     const codes = Array.from(new Set(res.responses.map((r) => r.error?.code).filter(Boolean))) as string[];
-    // Diagnóstico (visível em user_push/{uid}.lastSend): quantos aparelhos receberam e por que algum falhou.
-    await pushRef.set({ lastSend: { at: FieldValue.serverTimestamp(), kind: 'inbox-new', ok: res.successCount, fail: res.failureCount, codes, tokens: tokens.length, retried } }, { merge: true }).catch(() => {});
+    // Diagnóstico (visível em users/{uid}/devices/_diag): quantos aparelhos receberam e por que algum falhou.
+    await setPushDiag(uid, { kind: 'inbox-new', ok: res.successCount, fail: res.failureCount, codes, tokens: tokens.length, retried });
     if (res.failureCount) console.error('[inbox-alert] push falhas:', codes.join(','));
-    if (alive.length !== tokens.length) await pushRef.set({ tokens: alive }, { merge: true });
+    await prunePushTokens(uid, findDeadTokens(tokens, res.responses, { invalidArgument: false }));
   } catch (e) {
     console.error('[inbox-alert] push', (e as Error).message);
   }

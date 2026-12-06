@@ -63,6 +63,7 @@ import { getConsultantResponse, matchConsultantKey } from '@/lib/consultant-rule
 import { ppPlanOf } from '@/lib/pp-plans';
 import { toast } from '@/hooks/use-toast';
 import { PageSkeleton } from '@/components/page-skeleton';
+import { registerDevice } from '@/lib/push-devices-client';
 import { getPushToken, isPushOff, setPushOff } from '@/lib/push-client';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
@@ -186,9 +187,8 @@ export default function SupportPage() {
 
   // Avisos push: se já autorizado, só renova o token; se ainda não, oferece ativar (uma faixa discreta).
   const sendTokenToServer = async (token: string) => {
-    const tk = await auth?.currentUser?.getIdToken();
-    if (!tk) return;
-    await fetch('/api/push-token', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify({ token }) });
+    if (!db || !user) return;
+    await registerDevice(db, user.uid, token);
   };
   useEffect(() => {
     if (!user || typeof window === 'undefined' || !('Notification' in window) || !process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY) return;

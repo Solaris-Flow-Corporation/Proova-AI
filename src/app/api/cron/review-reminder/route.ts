@@ -1,3 +1,4 @@
+import { findDeadTokens, getPushTokens, prunePushTokens, setPushDiag } from '@/lib/push-devices';
 import { NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
@@ -61,8 +62,7 @@ export async function GET(req: Request) {
     if (Date.now() - t0 > 55_000) break;
     await Promise.all(targets.slice(i, i + CONC).map(async (d) => {
       try {
-        const pushRef = adminDb().doc(`user_push/${d.id}`);
-        const tokens: string[] = (await pushRef.get()).data()?.tokens || [];
+        const tokens = await getPushTokens(d.id);
         if (!tokens.length) { noTokens++; return; }
         const res = await getMessaging().sendEachForMulticast({
           tokens,
@@ -70,11 +70,7 @@ export async function GET(req: Request) {
           webpush: { headers: { TTL: '43200' } },
         });
         sent += res.successCount;
-        const alive = tokens.filter((_, k) => {
-          const code = res.responses[k].error?.code || '';
-          return res.responses[k].success || !(code.includes('not-registered') || code.includes('invalid-registration-token') || code.includes('invalid-argument'));
-        });
-        if (alive.length !== tokens.length) await pushRef.set({ tokens: alive }, { merge: true });
+        await prunePushTokens(d.id, findDeadTokens(tokens, res.responses));
       } catch (e) {
         failed++;
         console.error('[cron reminder]', d.id, (e as Error).message);

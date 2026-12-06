@@ -1,3 +1,4 @@
+import { findDeadTokens, getPushTokens, prunePushTokens, setPushDiag } from '@/lib/push-devices';
 import { Resend } from 'resend';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
@@ -14,8 +15,7 @@ function ageLabel(h: number) { return h < 48 ? `${Math.floor(h)} h` : `${Math.fl
 
 async function pushReminder(uid: string, count: number, oldestH: number) {
   try {
-    const ref = adminDb().doc(`user_push/${uid}`);
-    const tokens: string[] = (await ref.get()).data()?.tokens || [];
+    const tokens = await getPushTokens(uid);
     if (!tokens.length) return false;
     const res = await getMessaging().sendEachForMulticast({
       tokens,
@@ -27,6 +27,7 @@ async function pushReminder(uid: string, count: number, oldestH: number) {
       },
       webpush: { headers: { Urgency: 'high', TTL: '86400' } },
     });
+    await prunePushTokens(uid, findDeadTokens(tokens, res.responses));
     return res.successCount > 0;
   } catch (e) {
     console.error('[inbox-stale] push', (e as Error).message);
