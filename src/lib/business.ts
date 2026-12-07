@@ -23,17 +23,28 @@ export const BUSINESS_TYPES: { value: string; label: string }[] = [
 export type Business = {
   id: string;
   ownerUid: string;
-  name: string;
-  slug: string;
+  // Os campos mantêm os nomes que já existiam no perfil do usuário (companyName, companySlug...).
+  companyName: string;
+  companySlug: string;
   businessType: string;
-  whatsappNumber?: string;
+  contactWhatsapp?: string;
+  city?: string;
+  state?: string;
+  googlePlaceId?: string;
   googleMapsUrl?: string;
-  placeId?: string;
+  googleConnected?: boolean;
   logoUrl?: string;
+  testimonialsCount?: number;
+  collectionViewCount?: number;
   ppVisitCount?: number;
   googleRedirectCount?: number;
   whatsappClickCount?: number;
   inboxNewCount?: number;
+  onboardingDone?: boolean;
+  isSetupProcessDone?: boolean;
+  firstLinkSharedAt?: unknown;
+  firstApprovedAt?: unknown;
+  lastReviewSyncAt?: unknown;
   createdAt?: unknown;
   [key: string]: unknown;
 };
@@ -43,7 +54,7 @@ export function maxBusinessesFor(membershipStatus?: string | null): number {
   return ppCaps(ppPlanOf(membershipStatus)).maxBusinesses;
 }
 
-export type BusinessInput = { name: string; slug: string; businessType: string };
+export type BusinessInput = { companyName: string; companySlug: string; businessType: string; city?: string; state?: string; contactWhatsapp?: string };
 
 export type CreateBusinessError = 'unauthorized' | 'bad_request' | 'invalid_slug' | 'slug_taken' | 'limit' | 'server_error';
 
