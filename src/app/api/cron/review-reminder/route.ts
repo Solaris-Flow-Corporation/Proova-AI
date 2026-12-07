@@ -1,4 +1,5 @@
 import { findDeadTokens, getPushTokens, prunePushTokens, setPushDiag } from '@/lib/push-devices';
+import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
@@ -49,6 +50,7 @@ export async function GET(req: Request) {
     const now = Timestamp.now().toMillis();
     const over = due.docs.filter((d) => (d.data().trialEndsAt?.toMillis?.() ?? 0) <= now).slice(0, 400);
     await Promise.all(over.map((d) => d.ref.update({ membershipStatus: 'expired', planUpdatedAt: FieldValue.serverTimestamp() })));
+    await Promise.all(over.map((d) => syncBusinessesPlan(d.id)));
     trialsExpired = over.length;
   } catch (e) { console.error('[cron trial]', (e as Error).message); }
   const dow = new Date().getUTCDay(); // 0 = domingo, 6 = sábado

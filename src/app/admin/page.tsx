@@ -153,10 +153,9 @@ export default function AdminPage() {
     
     setIsUpdatingPlan(true);
     try {
-      const userRef = doc(db, 'users', selectedUser.id);
-      await updateDoc(userRef, {
-        membershipStatus: newPlanStatus
-      });
+      const idToken = await user?.getIdToken();
+      const res = await fetch('/api/admin/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ uid: selectedUser.id, plan: newPlanStatus }) });
+      if (!res.ok) throw new Error('Não foi possível alterar o plano.');
       toast({
         title: "Plano Atualizado",
         description: `O status do usuário foi alterado para ${newPlanStatus.toUpperCase()}.`
