@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { maxBusinessesFor, BUSINESS_TYPES } from '@/lib/business';
 import { normalizeSlugInput, validateSlug } from '@/lib/slug';
+import { planFieldsFor } from '@/lib/business-plan-sync';
 
 export const runtime = 'nodejs';
 
@@ -47,6 +48,7 @@ export async function POST(req: Request) {
         onboardingDone: false, isSetupProcessDone: false, googleConnected: false,
         testimonialsCount: 0, collectionViewCount: 0,
         ppVisitCount: 0, googleRedirectCount: 0, whatsappClickCount: 0, inboxNewCount: 0,
+        ...planFieldsFor(user), // plano do dono, público: as páginas não leem users/
         createdAt: FieldValue.serverTimestamp(),
       });
       if (!user.activeBusinessId) tx.set(userRef, { activeBusinessId: bizRef.id }, { merge: true });

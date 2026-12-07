@@ -1,18 +1,17 @@
 import { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/site';
 import { adminDb } from '@/lib/firebase-admin';
-import { isAccessLocked } from '@/lib/trial';
 
 export const revalidate = 86400;
 
-/** Páginas públicas (/pp) de contas com plano ativo e página configurada. Falha em silêncio: o sitemap fixo continua valendo. */
+/** Páginas públicas (/pp) de empresas com plano ativo e página configurada. Falha em silêncio: o sitemap fixo continua valendo. */
 async function publicPages(): Promise<MetadataRoute.Sitemap> {
   try {
-    const snap = await adminDb().collection('users').where('companySlug', '>', '').limit(1000).get();
-    const owners = snap.docs.filter(d => !isAccessLocked(d.data()));
-    if (!owners.length) return [];
-    const ppDocs = await adminDb().getAll(...owners.map(d => adminDb().doc(`users/${d.id}/pp/${d.data().companySlug}`)));
-    return owners
+    const snap = await adminDb().collection('businesses').where('companySlug', '>', '').limit(1000).get();
+    const open = snap.docs.filter(d => d.data().ownerLocked !== true);
+    if (!open.length) return [];
+    const ppDocs = await adminDb().getAll(...open.map(d => adminDb().doc(`businesses/${d.id}/pp/main`)));
+    return open
       .filter((_, i) => ppDocs[i].exists && (ppDocs[i].data()?.selectedTestimonialIds || []).length > 0)
       .map(d => ({ url: `${SITE_URL}/pp/${encodeURIComponent(d.data().companySlug)}`, changeFrequency: 'weekly' as const, priority: 0.6 }));
   } catch (e) {
