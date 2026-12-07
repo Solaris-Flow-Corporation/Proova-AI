@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
         pilotConvertedAt: FieldValue.serverTimestamp(),
       });
     });
+    await syncBusinessesPlan(uid);
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error('[pilot:convert]', (e as Error).message);
