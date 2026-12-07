@@ -12,7 +12,7 @@ export interface NormalizedReview {
 
 export type ReviewStatus = 'pending' | 'copied' | 'dismissed' | 'replied';
 
-/** Documento salvo em users/{uid}/googleReviews/{reviewId}. */
+/** Documento salvo em businesses/{businessId}/googleReviews/{reviewId}. */
 export interface StoredReview extends NormalizedReview {
   status: ReviewStatus;
   aiReply: string | null;
@@ -31,8 +31,8 @@ export interface ReviewSource {
 export const REVIEW_RETENTION_DAYS = 30;
 export const REVIEW_RETENTION_MS = REVIEW_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
-/** Planos que recebem a busca automática ('trial' só por compatibilidade com contas antigas; não é mais vendido). */
-export const AUTO_FETCH_PLANS = ['gold', 'enterprise', 'trial'] as const;
+/** Planos (ownerPlan da empresa) que recebem a busca automática. */
+export const AUTO_FETCH_PLANS = ['premium', 'pro'] as const;
 
 /** True se a avaliação do Google já passou dos 30 dias guardados (o cron diário a apaga; até lá, esconde da tela). */
 export function isReviewExpired(r: { fetchedAt?: { toMillis?: () => number } | null }): boolean {

@@ -55,7 +55,7 @@ export async function GET(req: Request) {
   if (dow === 0 || dow === 6) return NextResponse.json({ ok: true, renewals, reminders: 'weekend_skip', trialsExpired, staleCritics, retention, payNudges });
   const msg = MSGS[new Date().getUTCDate() % MSGS.length];
   const snap = await adminDb().collection('users').where('membershipStatus', 'in', PAID).get();
-  const targets = snap.docs.filter((d) => d.data().reminderPush !== false && !!d.data().companySlug);
+  const targets = snap.docs.filter((d) => d.data().reminderPush !== false && !!d.data().activeBusinessId);
   let sent = 0, noTokens = 0, failed = 0;
   const CONC = 10;
   for (let i = 0; i < targets.length; i += CONC) {
