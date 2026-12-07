@@ -1,6 +1,5 @@
 'use client';
 
-import { isAccessLocked } from '@/lib/trial';
 import { PageOffline } from '@/components/page-offline';
 import { sanitizeHtml, safeUrl } from '@/lib/safe-html';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -32,7 +31,7 @@ import { PPBlock, RatingSummary } from '@/components/pp-blocks';
 import { useGoogleRating } from '@/hooks/use-google-rating';
 import { normalizeStudio, applyStudioCaps, proovaAverage } from '@/lib/studio';
 import { normalizeBrWhatsapp, whatsappLink } from '@/lib/whatsapp';
-import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
+import { ppCaps } from '@/lib/pp-plans';
 import type { PublicPP } from '@/lib/pp-public';
 import { SITE_URL } from '@/lib/site';
 import { accentVars, textOn } from '@/lib/color';
@@ -193,11 +192,11 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   const [draftPP, setDraftPP] = useState<any>(null);
   const ppData = isPreview && draftPP ? draftPP : savedPP;
   const [allTestimonials, setAllTestimonials] = useState<any[]>(ready ? initial!.testimonials : []);
-  const [targetUserId, setTargetUserId] = useState<string | null>(ready ? initial!.uid : null);
+  const [businessId, setTargetUserId] = useState<string | null>(ready ? initial!.businessId : null);
   const [muralIndex, setMuralIndex] = useState(0);
   const [isStandalone, setIsStandalone] = useState(false);
   const [companyName, setCompanyName] = useState(ready ? initial!.companyName : '');
-  const [ownerStatus, setOwnerStatus] = useState(ready ? initial!.ownerStatus : '');
+  const [ownerPlan, setOwnerPlan] = useState(ready ? initial!.ownerPlan : 'free');
   const [ownerLocked, setOwnerLocked] = useState(!!initial?.locked);
   const [ownerWhatsapp, setOwnerWhatsapp] = useState(ready ? initial!.ownerWhatsapp : '');
   const [shared, setShared] = useState(false);
@@ -229,7 +228,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   useEffect(() => {
     // Dados já vieram do servidor: só contabiliza a visita.
     if (ready) {
-      if (!new URLSearchParams(window.location.search).has('preview') && shouldCountOnce(`pp_visited_${initial!.uid}`)) trackPPVisit(initial!.uid);
+      if (!new URLSearchParams(window.location.search).has('preview') && shouldCountOnce(`pp_visited_${initial!.businessId}`)) trackPPVisit(initial!.businessId);
       return;
     }
     if (initial?.locked) return;
@@ -238,15 +237,15 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
       try {
         setIsLoading(true);
         const decodedSlug = decodeURIComponent(slug).toLowerCase().trim();
-        const usersRef = collection(db, 'users');
-        const q1 = query(usersRef, where('companySlug', '==', decodedSlug), limit(1));
+        const bizRef = collection(db, 'businesses');
+        const q1 = query(bizRef, where('companySlug', '==', decodedSlug), limit(1));
         const snap1 = await getDocs(q1);
         if (!snap1.empty) {
-          if (isAccessLocked(snap1.docs[0].data())) { setOwnerLocked(true); return; }
+          if (snap1.docs[0].data().ownerLocked === true) { setOwnerLocked(true); return; }
           const uId = snap1.docs[0].id;
           setTargetUserId(uId);
           setCompanyName(snap1.docs[0].data().companyName);
-          setOwnerStatus(snap1.docs[0].data().membershipStatus || '');
+          setOwnerPlan(snap1.docs[0].data().ownerPlan || 'free');
           setOwnerWhatsapp(snap1.docs[0].data().contactWhatsapp || '');
 
           if (!new URLSearchParams(window.location.search).has('preview') && shouldCountOnce(`pp_visited_${uId}`)) trackPPVisit(uId);
@@ -261,22 +260,22 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   }, [db, slug, ready, initial]);
 
   useEffect(() => {
-    if (!db || !targetUserId || !slug) return;
+    if (!db || !businessId || !slug) return;
     const decodedSlug = decodeURIComponent(slug).toLowerCase().trim();
-    const ppRef = doc(db, 'users', targetUserId, 'pp', decodedSlug);
+    const ppRef = doc(db, 'businesses', businessId, 'pp', 'main');
     const unsubPP = onSnapshot(ppRef, (docSnap) => {
       if (docSnap.exists()) setPPData(docSnap.data());
     });
-    const testimonialsRef = collection(db, 'users', targetUserId, 'testimonials');
+    const testimonialsRef = collection(db, 'businesses', businessId, 'testimonials');
     const tQuery = query(testimonialsRef, where('status', '==', 'approved'));
     const unsubTestimonials = onSnapshot(tQuery, (snapshot) => {
       setAllTestimonials(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
     });
     return () => { unsubPP(); unsubTestimonials(); if (touchTimer.current) clearTimeout(touchTimer.current); };
-  }, [db, targetUserId, slug]);
+  }, [db, businessId, slug]);
 
   // Limites do plano ATUAL do dono (quem faz downgrade deixa de exibir o que o plano não cobre).
-  const caps = useMemo(() => ppCaps(ppPlanOf(ownerStatus)), [ownerStatus]);
+  const caps = useMemo(() => ppCaps(ownerPlan as any), [ownerPlan]);
 
   const filteredTestimonials = useMemo(() => {
     if (!ppData || !allTestimonials.length) return [];
@@ -303,7 +302,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   const externalSiteButtonText = ppData?.externalSiteButtonText || 'Visitar Site Oficial';
   const customSections = (ppData?.customSections || []).slice(0, caps.customSections);
   const studio = useMemo(() => applyStudioCaps(normalizeStudio(ppData?.studio), caps), [ppData, caps]);
-  const googleRating = useGoogleRating(studio.showRating ? targetUserId : null);
+  const googleRating = useGoogleRating(studio.showRating ? businessId : null);
   const proovaRating = useMemo(() => (studio.showRating ? proovaAverage(allTestimonials) : null), [studio.showRating, allTestimonials]);
 
   const isVideoLogo = useMemo(() => {
@@ -348,8 +347,8 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   if (ownerLocked) return <PageOffline />;
 
   const handleWhatsappClick = () => {
-    if (targetUserId && !isPreview) {
-      if (shouldCountOnce(`pp_whatsapp_clicked_${targetUserId}`)) trackWhatsappClick(targetUserId);
+    if (businessId && !isPreview) {
+      if (shouldCountOnce(`pp_whatsapp_clicked_${businessId}`)) trackWhatsappClick(businessId);
     }
   };
 
@@ -406,7 +405,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
       )}
 
       <div className="flex-1 flex flex-col">
-        {!targetUserId ? (
+        {!businessId ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-muted-foreground">
             <Globe className="w-12 h-12 mb-4" />
             <h2 className="text-xl font-bold uppercase tracking-widest">Página não localizada</h2>
