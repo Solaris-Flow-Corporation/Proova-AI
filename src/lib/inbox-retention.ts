@@ -13,11 +13,11 @@ export const DELETE_AFTER_DAYS = 730;              // qualquer crítica: apaga d
  */
 export async function runInboxRetention(deadlineMs: number) {
   const db = adminDb();
-  const users = await db.collection('users').where('membershipStatus', 'in', ['gold', 'enterprise', 'trial', 'expired']).limit(500).get();
+  const users = await db.collection('businesses').limit(500).get();
   let anonymized = 0, deleted = 0;
   for (const u of users.docs) {
     if (Date.now() > deadlineMs) break;
-    const snap = await db.collection(`users/${u.id}/private_feedbacks`).orderBy('createdAt', 'asc').limit(200).get();
+    const snap = await db.collection(`businesses/${u.id}/private_feedbacks`).orderBy('createdAt', 'asc').limit(200).get();
     for (const d of snap.docs) {
       const f = d.data();
       const created = f.createdAt?.toMillis?.() ?? 0;
