@@ -1,6 +1,5 @@
 'use client';
 
-import { isAccessLocked } from '@/lib/trial';
 import { PageOffline } from '@/components/page-offline';
 import { sanitizeHtml, safeUrl } from '@/lib/safe-html';
 import { useState, useMemo, useEffect, use } from 'react';
@@ -36,7 +35,7 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
   const [companyData, setCompanyData] = useState<any>(null);
   const [widgetData, setWidgetData] = useState<any>(null);
   const [allTestimonials, setAllTestimonials] = useState<any[]>([]);
-  const [targetUserId, setTargetUserId] = useState<string | null>(null);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [muralIndex, setMuralIndex] = useState(0);
   const [api, setApi] = useState<CarouselApi>();
   const [isStandalone, setIsStandalone] = useState(false);
@@ -57,10 +56,10 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
         const decodedSlug = decodeURIComponent(rawSlug).toLowerCase();
         
         // 1. Tentar busca direta por Document ID (UID)
-        const docSnap = await getDocs(query(collection(db, 'users'), where('__name__', '==', rawSlug), limit(1)));
+        const docSnap = await getDocs(query(collection(db, 'businesses'), where('__name__', '==', rawSlug), limit(1)));
         
         if (!docSnap.empty) {
-          setTargetUserId(docSnap.docs[0].id);
+          setBusinessId(docSnap.docs[0].id);
           setCompanyData(docSnap.docs[0].data());
           return;
         }
@@ -76,10 +75,10 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
         const uniqueVariations = Array.from(new Set(variations));
 
         for (const v of uniqueVariations) {
-          const q = query(collection(db, 'users'), where('companySlug', '==', v), limit(1));
+          const q = query(collection(db, 'businesses'), where('companySlug', '==', v), limit(1));
           const snap = await getDocs(q);
           if (!snap.empty) {
-            setTargetUserId(snap.docs[0].id);
+            setBusinessId(snap.docs[0].id);
             setCompanyData(snap.docs[0].data());
             return;
           }
@@ -95,18 +94,18 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
     findCompany();
   }, [db, rawSlug]);
 
-  // Carregar dados do Widget e Testemunhos após encontrar o targetUserId
+  // Carregar dados do Widget e Testemunhos após encontrar o businessId
   useEffect(() => {
-    if (!db || !targetUserId || !widgetId) return;
+    if (!db || !businessId || !widgetId) return;
 
-    const widgetRef = doc(db, 'users', targetUserId, 'widgets', widgetId);
+    const widgetRef = doc(db, 'businesses', businessId, 'widgets', widgetId);
     const unsubWidget = onSnapshot(widgetRef, (docSnap) => {
       if (docSnap.exists()) {
         setWidgetData(docSnap.data());
       }
     });
 
-    const testimonialsRef = collection(db, 'users', targetUserId, 'testimonials');
+    const testimonialsRef = collection(db, 'businesses', businessId, 'testimonials');
     const tQuery = query(testimonialsRef, where('status', '==', 'approved'));
     const unsubTestimonials = onSnapshot(tQuery, (snapshot) => {
       const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -117,7 +116,7 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
       unsubWidget();
       unsubTestimonials();
     };
-  }, [db, targetUserId, widgetId]);
+  }, [db, businessId, widgetId]);
 
   const filteredTestimonials = useMemo(() => {
     if (!widgetData || !allTestimonials.length) return [];
@@ -180,7 +179,7 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
     return filteredTestimonials;
   }, [filteredTestimonials, muralIndex, layout]);
 
-  if (!isLoading && isAccessLocked(companyData)) return <PageOffline />;
+  if (!isLoading && companyData?.ownerLocked === true) return <PageOffline />;
 
   if (isLoading) {
     return (
@@ -283,7 +282,7 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
       )}
 
       <div className="flex-1 flex flex-col">
-        {!targetUserId ? (
+        {!businessId ? (
            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
              <MessageSquare className="w-12 h-12 text-muted-foreground/20" />
              <h2 className="text-xl font-bold">Empresa não localizada</h2>
