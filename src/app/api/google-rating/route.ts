@@ -3,14 +3,14 @@ import { adminDb } from '@/lib/firebase-admin';
 
 /**
  * Nota e quantidade de avaliações do Google de uma empresa, para a página pública.
- * Recebe o uid do dono (nunca um placeId: não vira proxy aberto da nossa chave) e guarda
+ * Recebe o id da empresa (nunca um placeId: não vira proxy aberto da nossa chave) e guarda
  * o resultado em cache por 6 horas, então visitas repetidas não geram custo.
  */
 const TTL_MS = 6 * 60 * 60 * 1000;
 const memo = new Map<string, { at: number; value: { rating: number; count: number } | null }>();
 
 export async function GET(req: Request) {
-  const uid = new URL(req.url).searchParams.get('uid') || '';
+  const uid = new URL(req.url).searchParams.get('businessId') || '';
   if (!/^[A-Za-z0-9]{10,64}$/.test(uid)) return NextResponse.json({ error: 'bad_request' }, { status: 400 });
 
   const apiKey = process.env.GOOGLE_MAPS_API_KEY;
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   if (hit && Date.now() - hit.at < TTL_MS) return respond(hit.value);
 
   try {
-    const snap = await adminDb().doc(`users/${uid}`).get();
+    const snap = await adminDb().doc(`businesses/${uid}`).get();
     const placeId = snap.data()?.googlePlaceId;
     if (!snap.exists || typeof placeId !== 'string' || !/^[A-Za-z0-9_-]{10,200}$/.test(placeId)) {
       memo.set(uid, { at: Date.now(), value: null });

@@ -15,9 +15,9 @@ export async function POST(req: Request) {
   let body: any;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'bad_request' }, { status: 400 }); }
 
-  const { targetUserId, testimonialId, collection } = body || {};
+  const { businessId, testimonialId, collection } = body || {};
   const raw = typeof body?.contact === 'string' ? body.contact.trim().slice(0, 120) : '';
-  const ids = [targetUserId, testimonialId];
+  const ids = [businessId, testimonialId];
   if (ids.some((v) => typeof v !== 'string' || !v || v.length > 128 || v.includes('/'))) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 });
   }
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
   try {
     const db = adminDb();
-    const ref = db.doc(`users/${targetUserId}/${colName}/${testimonialId}`);
+    const ref = db.doc(`businesses/${businessId}/${colName}/${testimonialId}`);
     const snap = await ref.get();
     const t = snap.data();
     if (!t) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -40,13 +40,13 @@ export async function POST(req: Request) {
 
     await ref.update({ contactInfo: contact, contactAt: new Date() });
 
-    const owner = (await db.doc(`users/${targetUserId}`).get()).data();
-    const status = owner?.membershipStatus;
+    const biz = (await db.doc(`businesses/${businessId}`).get()).data();
+    const owner = biz?.ownerUid ? (await db.doc(`users/${biz.ownerUid}`).get()).data() : undefined;
 
-    if (owner && (status === 'gold' || status === 'enterprise' || status === 'trial')) {
+    if (biz && owner && (biz.ownerPlan === 'premium' || biz.ownerPlan === 'pro')) {
       await sendFeedbackAlert({
         ownerEmail: owner.email,
-        companyName: owner.companyName || '',
+        companyName: biz.companyName || '',
         clientName: t.userName || 'Cliente',
         rating: t.rating,
         clientContact: contact,

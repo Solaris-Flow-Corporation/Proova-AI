@@ -15,11 +15,11 @@ async function isBot() {
 /**
  * Incrementa o contador de visitas da Página Pública (o navegador já manda no máx. 1x por dia, e nunca o dono/admin).
  */
-export async function trackPPVisit(userId: string) {
+export async function trackPPVisit(businessId: string) {
   try {
     if (await isBot()) return { success: true, skipped: 'bot' };
     const { firestore } = initializeFirebase();
-    const userRef = doc(firestore, 'users', userId);
+    const userRef = doc(firestore, 'businesses', businessId);
     await updateDoc(userRef, { 
       ppVisitCount: increment(1) 
     });
@@ -33,11 +33,11 @@ export async function trackPPVisit(userId: string) {
 /**
  * Incrementa o contador de cliques no botão de WhatsApp da Página Pública.
  */
-export async function trackWhatsappClick(userId: string) {
+export async function trackWhatsappClick(businessId: string) {
   try {
     if (await isBot()) return { success: true, skipped: 'bot' };
     const { firestore } = initializeFirebase();
-    const userRef = doc(firestore, 'users', userId);
+    const userRef = doc(firestore, 'businesses', businessId);
     await updateDoc(userRef, { 
       whatsappClickCount: increment(1) 
     });
