@@ -82,7 +82,19 @@ export default function AdminPage() {
     );
   }, [db, user, isAdminVerified]);
 
-  const { data: leadsList, loading: leadsLoading } = useCollection(leadsQuery);
+  const { data: rawLeads, loading: leadsLoading } = useCollection(leadsQuery);
+  // Os dados da empresa (nome, cidade, contadores) ficam em businesses/; aqui juntamos a 1ª empresa de cada pessoa à linha dela.
+  const businessesQuery = useMemo(() => (db && isAdminVerified ? collection(db, 'businesses') : null), [db, isAdminVerified]);
+  const { data: businessesList } = useCollection(businessesQuery);
+  const leadsList = useMemo(() => {
+    if (!rawLeads) return rawLeads;
+    const byOwner = new Map<string, any>();
+    (businessesList || []).forEach((b: any) => { if (!byOwner.has(b.ownerUid)) byOwner.set(b.ownerUid, b); });
+    return rawLeads.map((u: any) => {
+      const b = byOwner.get(u.id);
+      return b ? { ...u, companyName: b.companyName, companySlug: b.companySlug, businessType: b.businessType, city: b.city, state: b.state, googleMapsUrl: b.googleMapsUrl, testimonialsCount: b.testimonialsCount } : u;
+    });
+  }, [rawLeads, businessesList]);
 
   const paymentEventsQuery = useMemo(() => {
     if (!db || !user || !isAdminVerified) return null;
