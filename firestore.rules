@@ -25,6 +25,19 @@ service cloud.firestore {
         && d.get('externalSiteUrl', '').size() <= 600
         && d.get('logoUrl', '').size() <= 2000;
     }
+
+    // Empresas (businesses/{id}): o dono da empresa é o campo ownerUid.
+    function bizOwnerUid(bid) {
+      return get(/databases/$(database)/documents/businesses/$(bid)).data.ownerUid;
+    }
+    function isBizOwner(bid) {
+      return request.auth != null && bizOwnerUid(bid) == request.auth.uid;
+    }
+    // Equipe convidada: documento businesses/{id}/members/{e-mail em minúsculas}, gravado só pelo servidor.
+    function isBizMember(bid) {
+      return request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/businesses/$(bid)/members/$(request.auth.token.email.lower()));
+    }
     
     // Regras para a coleção de avisos globais
     match /announcements/{announcementId} {
@@ -204,6 +217,83 @@ service cloud.firestore {
       }
     }
 
+    // ===== Empresas =====
+    // Perfil público da empresa (as páginas públicas e os widgets leem por aqui). Dados de cobrança ficam em users/.
+    match /businesses/{businessId} {
+      function counterOk(key) {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        return !changed.hasAny([key])
+          || request.resource.data[key] == resource.data.get(key, 0) + 1;
+      }
+      // Visitantes sem login só podem somar +1 nestes contadores.
+      function isCounterBump() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['googleRedirectCount', 'ppVisitCount', 'whatsappClickCount'])
+          && counterOk('googleRedirectCount')
+          && counterOk('ppVisitCount')
+          && counterOk('whatsappClickCount');
+      }
+
+      allow get: if true;
+      // Listagem: de 1 em 1 (público) ou só as empresas do próprio usuário. Admin lista tudo pela Regra Mestra.
+      allow list: if request.query.limit <= 1
+        || (request.auth != null && resource.data.ownerUid == request.auth.uid);
+      // Criação e exclusão só pelo servidor (/api/business): é ele que aplica o limite de empresas do plano.
+      allow create, delete: if false;
+      allow update: if
+        (request.auth != null
+          && request.auth.uid == resource.data.ownerUid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+               'ownerUid', 'createdAt', 'lastReviewSyncAt', 'lastReviewRunId']))
+        || isCounterBump();
+
+      // Avaliações do Google (gravadas só pelo servidor via firebase-admin).
+      // O dono lê e só pode mudar o andamento (status/copiedAt).
+      match /googleReviews/{reviewId} {
+        allow read: if isBizOwner(businessId);
+        allow update: if isBizOwner(businessId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'copiedAt'])
+          && request.resource.data.status in ['pending', 'copied', 'dismissed', 'replied'];
+        allow create, delete: if false;
+      }
+
+      // Página Pública: um documento por empresa (pp/main). O endereço vem do slug da empresa.
+      match /pp/{docId} {
+        allow read: if true;
+        allow create, update: if isBizOwner(businessId)
+          && ppWithinLimits(bizOwnerUid(businessId), request.resource.data);
+        allow delete: if isBizOwner(businessId);
+      }
+
+      // Depoimentos públicos (abertos para leitura de widgets externos).
+      match /testimonials/{testimonialId} {
+        allow read: if true;
+        // Criação só pelo servidor (submitTestimonialAction) ou pelo dono (promover uma crítica).
+        allow create: if isBizOwner(businessId);
+        allow update, delete: if isBizOwner(businessId)
+          || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true);
+      }
+
+      // Equipe com acesso ao Inbox: convites gravados só pelo servidor (/api/team). Chave = e-mail em minúsculas.
+      match /members/{memberId} {
+        allow read: if isBizOwner(businessId);
+        allow write: if false;
+      }
+
+      // Feedbacks privados (Inbox).
+      match /private_feedbacks/{feedbackId} {
+        allow create: if false;
+        allow read, update: if isBizOwner(businessId) || isBizMember(businessId);
+        allow delete: if isBizOwner(businessId);
+      }
+
+      // Configurações de widgets (leitura aberta para o script oficial).
+      match /widgets/{widgetId} {
+        allow read: if true;
+        allow create, update, delete: if isBizOwner(businessId);
+      }
+    }
+
     // Pedidos de reembolso: criados só pelo servidor (/api/refund); o cliente lê os próprios.
     match /refund_requests/{requestId} {
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;
@@ -223,6 +313,12 @@ service cloud.firestore {
     }
     match /{path=**}/widgets/{widget} {
       allow read: if true;
+    }
+
+    // "Em quais empresas este e-mail foi convidado?": consulta em todas as subcoleções members pelo próprio e-mail.
+    match /{path=**}/members/{memberId} {
+      allow read: if request.auth != null && request.auth.token.email_verified == true
+        && resource.data.email == request.auth.token.email.lower();
     }
 
     // Regra Mestra para Administradores
