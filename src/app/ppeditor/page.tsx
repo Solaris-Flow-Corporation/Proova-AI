@@ -124,6 +124,7 @@ import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 import { normalizeSlugInput, validateSlug } from '@/lib/slug';
 import { SITE_URL } from '@/lib/site';
 import { changeCompanySlug } from '@/lib/slug-client';
+import { useActiveBusiness } from '@/hooks/use-business';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { buildPPPayload, validateLogoFile, readVideoDuration, isOwnPPMedia, LOGO_MAX_VIDEO_SECONDS } from '@/lib/pp-save';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -907,7 +908,10 @@ export default function PPEditorPage() {
   const { theme, setTheme } = useTheme();
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
+  // Empresa ativa: a página pública é dela. userData = perfil da pessoa (plano) + empresa.
+  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
+  const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
+  useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
   const tour = usePageTour(userDocRef, userData, 'editorTourDone');
   const swipe = useSwipeClose(() => setIsSheetOpen(false));
   const tourSteps: TourStep[] = useMemo(() => {
@@ -926,9 +930,9 @@ export default function PPEditorPage() {
 
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const ppRef = useMemo(() => {
-    if (!db || !user || !activeSlug) return null;
-    return doc(db, 'users', user.uid, 'pp', activeSlug);
-  }, [db, user, activeSlug]);
+    if (!db || !businessId || !activeSlug) return null;
+    return doc(db, 'businesses', businessId, 'pp', 'main');
+  }, [db, businessId, activeSlug]);
   const { data: ppData } = useDoc(ppRef);
 
   const isAgency = useMemo(() => {
@@ -942,7 +946,7 @@ export default function PPEditorPage() {
 
   const testimonialsQuery = useMemo(() => {
     if (!db || !user) return null;
-    return query(collection(db, 'users', user.uid, 'testimonials'), where('status', '==', 'approved'));
+    return query(collection(db, 'businesses', businessId!, 'testimonials'), where('status', '==', 'approved'));
   }, [db, user]);
 
   const { data: approvedTestimonials, loading: testimonialsLoading } = useCollection(testimonialsQuery);
@@ -1041,7 +1045,7 @@ export default function PPEditorPage() {
   }, [user, authLoading, router]);
 
   const handleSave = async () => {
-    if (!user || !db || !userData) return;
+    if (!user || !db || !userData || !businessId) return;
     setIsSaving(true);
     const savedJson = formJson;
     const oldSlug = userData.companySlug;
@@ -1063,13 +1067,12 @@ export default function PPEditorPage() {
       }
 
       // 2) Troca de link: atômica, com redirecionamento do link antigo e a página acompanhando o novo.
-      if (isSlugChanging) await changeCompanySlug(db, user.uid, oldSlug, newSlug, 'pp', { selectionLimit: caps.selectionLimit, customSections: caps.customSections });
+      if (isSlugChanging) await changeCompanySlug(db, user.uid, businessId!, oldSlug, newSlug);
 
       // 3) Grava.
       const batch = writeBatch(db);
-      if (waNormalized) batch.update(doc(db, 'users', user.uid), { contactWhatsapp: waNormalized });
-      const targetSlug = isSlugChanging ? newSlug : (oldSlug || 'minha-pagina');
-      const targetPPRef = doc(db, 'users', user.uid, 'pp', targetSlug);
+      if (waNormalized) batch.update(doc(db, 'businesses', businessId!), { contactWhatsapp: waNormalized });
+      const targetPPRef = doc(db, 'businesses', businessId!, 'pp', 'main');
       batch.set(targetPPRef, {
         ...clean,
         themeColor, secondaryColor, layout, logoUrl, showLogo,
@@ -1081,7 +1084,7 @@ export default function PPEditorPage() {
       if (isSlugChanging) { hydratedSlug.current = newSlug; setActiveSlug(newSlug); } // o formulário já tem o que foi salvo
 
       // 4) Apaga do Storage as mídias que ficaram sem uso (logo anterior e uploads descartados).
-      const stale = Array.from(new Set([ppData?.logoUrl, ...uploadedMedia.current].filter((u): u is string => !!u && u !== logoUrl && isOwnPPMedia(u, user.uid))));
+      const stale = Array.from(new Set([ppData?.logoUrl, ...uploadedMedia.current].filter((u): u is string => !!u && u !== logoUrl && isOwnPPMedia(u, user.uid, businessId!))));
       uploadedMedia.current = [];
       if (storage) await Promise.all(stale.map(u => deleteObject(ref(storage, u)).catch(() => {})));
       setBaseline(savedJson);
@@ -1112,7 +1115,7 @@ export default function PPEditorPage() {
       if (!user || !storage || !activeSlug) return;
       setIsUploading(true);
       try {
-        const storageRef = ref(storage, `users/${user.uid}/pp/${activeSlug}/${type}_${Date.now()}.${check.ext}`);
+        const storageRef = ref(storage, `users/${user.uid}/b/${businessId}/pp/${type}_${Date.now()}.${check.ext}`);
         await uploadBytes(storageRef, file, { contentType: file.type });
         const url = await getDownloadURL(storageRef);
         uploadedMedia.current.push(url);
@@ -1138,7 +1141,7 @@ export default function PPEditorPage() {
     setIsUploading(true); setTempImage(null);
     try {
       const croppedBlob = await getCroppedImg(tempImage, croppedAreaPixels, cropType);
-      const storageRef = ref(storage, `users/${user.uid}/pp/${activeSlug}/${cropType}_${Date.now()}.jpg`);
+      const storageRef = ref(storage, `users/${user.uid}/b/${businessId}/pp/${cropType}_${Date.now()}.jpg`);
       await uploadBytes(storageRef, croppedBlob);
       const url = await getDownloadURL(storageRef);
       uploadedMedia.current.push(url);
