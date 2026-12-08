@@ -105,6 +105,10 @@ export function AppSideMenu({
   );
   const { data: ppData } = useDoc(ppRef);
   // Selo do Inbox: pendências da curadoria + feedbacks críticos novos (contador no próprio perfil, sem leituras extras).
+  // Plano/perfil ficam na conta da pessoa; o marco de 'link compartilhado' fica na empresa.
+  const meRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
+  const { data: me } = useDoc(meRef);
+  const bizRef = useMemo(() => (db && businessId ? doc(db, 'businesses', businessId) : null), [db, businessId]);
   const inboxBadge = (pendingCount || 0) + (Number((business as any)?.inboxNewCount) || 0);
   // Avisos no celular (planos pagos): renova o token em silêncio a cada sessão e oferece ativar/testar aqui,
   // para o usuário não depender de ter visitado uma página específica.
@@ -179,7 +183,7 @@ export function AppSideMenu({
       await navigator.clipboard.writeText(collectionUrl);
       trackEvent('link_copied');
       // Mesma ativação do painel: a 1ª vez que o link de coleta é copiado/enviado fica gravada.
-      if (meRef && me && !me.firstLinkSharedAt) updateDoc(meRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
+      if (bizRef && business && !(business as any).firstLinkSharedAt) updateDoc(bizRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
       toast({ title: 'Link de coleta copiado!', description: 'Pronto para enviar ao cliente por WhatsApp.' });
     } catch {
       toast({ variant: 'destructive', title: 'Não foi possível copiar' });
