@@ -160,7 +160,7 @@ export default function PrivateInboxPage() {
   const [pushState, setPushState] = useState<'hidden' | 'ask' | 'busy'>('hidden');
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Convidado da equipe: abre o Inbox de outra conta com ?owner=UID (só críticas; sem curadoria, promover ou excluir).
+  // Convidado da equipe: abre o Inbox de outra conta com ?business=ID_DA_EMPRESA (só críticas; sem curadoria, promover ou excluir).
   // (?business=ID_DA_EMPRESA; sem o parâmetro vale a empresa ativa da própria conta.)
   const [bizParam, setBizParam] = useState<string | null>(null);
   const [paramReady, setParamReady] = useState(false);
