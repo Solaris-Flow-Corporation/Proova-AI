@@ -54,6 +54,7 @@ import {
   SheetTrigger
 } from '@/components/ui/sheet';
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useActiveBusiness } from '@/hooks/use-business';
 import { useUser, useFirestore, useCollection, useDoc, useAuth } from '@/firebase';
 import { doc, collection, query, where, orderBy, limit, startAfter, getDocs } from 'firebase/firestore';
 import { isReviewExpired } from '@/lib/reviews/types';
@@ -131,11 +132,13 @@ export default function SocialCardsPage() {
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  const { data: userData } = useDoc(userDocRef);
+  const { userData: person, business, businessId, hasNoBusiness } = useActiveBusiness();
+  const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
+  useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
   const tour = usePageTour(userDocRef, userData, 'cardsTourDone');
 
   // Marca da clínica (logo e nome) vem da página pública do usuário.
-  const ppRef = useMemo(() => (db && user && userData?.companySlug ? doc(db, 'users', user.uid, 'pp', userData.companySlug) : null), [db, user, userData?.companySlug]);
+  const ppRef = useMemo(() => (db && businessId ? doc(db, 'businesses', businessId, 'pp', 'main') : null), [db, businessId]);
   const { data: ppData } = useDoc(ppRef);
   const caps = useMemo(() => ppCaps(ppPlanOf(userData?.membershipStatus)), [userData?.membershipStatus]);
   const showProova = caps.removeBranding ? ppData?.showLogo !== false : true;
@@ -171,7 +174,7 @@ export default function SocialCardsPage() {
 
   // Nunca lemos a coleção inteira (cada documento lido é cobrado): 1ª página de 15 em tempo real
   // (índice status ASC + createdAt DESC) e "Carregar mais" busca as próximas 15 por vez.
-  const testimonialsCol = useMemo(() => (db && user ? collection(db, 'users', user.uid, 'testimonials') : null), [db, user]);
+  const testimonialsCol = useMemo(() => (db && businessId ? collection(db, 'businesses', businessId, 'testimonials') : null), [db, businessId]);
   const firstPageQuery = useMemo(
     () => (testimonialsCol ? query(testimonialsCol, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), limit(CARDS_PAGE_SIZE)) : null),
     [testimonialsCol]
@@ -184,8 +187,8 @@ export default function SocialCardsPage() {
 
   // Avaliações do Google (já guardadas só por 30 dias e apagadas pelo cron diário): entram como cards as de 4 e 5 estrelas com texto.
   const googleQuery = useMemo(
-    () => (db && user ? query(collection(db, 'users', user.uid, 'googleReviews'), orderBy('fetchedAt', 'desc'), limit(30)) : null),
-    [db, user]
+    () => (db && businessId ? query(collection(db, 'businesses', businessId, 'googleReviews'), orderBy('fetchedAt', 'desc'), limit(30)) : null),
+    [db, businessId]
   );
   const { data: googleReviews } = useCollection(googleQuery);
   const googleCards = useMemo(

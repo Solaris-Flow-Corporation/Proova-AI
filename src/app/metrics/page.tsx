@@ -56,6 +56,7 @@ import {
   Pie,
   Cell
 } from 'recharts';
+import { useActiveBusiness } from '@/hooks/use-business';
 import { useUser, useFirestore, useDoc, useAuth, useCollection } from '@/firebase';
 import { doc, collection, query, where, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useGoogleRating } from '@/hooks/use-google-rating';
@@ -99,7 +100,10 @@ export default function MetricsPage() {
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
+  // Empresa ativa: userData = perfil da pessoa (plano) + campos da empresa (contadores, nome, link).
+  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
+  const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
+  useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
   const googleNow = useGoogleRating(user?.uid);
   const [blRating, setBlRating] = useState('');
   const [blCount, setBlCount] = useState('');
@@ -127,13 +131,13 @@ export default function MetricsPage() {
   }, [userData]);
 
   const testimonialsQuery = useMemo(() => {
-    if (!db || !user) return null;
-    return collection(db, 'users', user.uid, 'testimonials');
-  }, [db, user]);
+    if (!db || !businessId) return null;
+    return collection(db, 'businesses', businessId, 'testimonials');
+  }, [db, businessId]);
 
   const { data: rawTestimonials, loading: testimonialsLoading } = useCollection(testimonialsQuery);
   // Críticas privadas (Inbox) também entram na nota: a média tem que refletir a realidade.
-  const privateQuery = useMemo(() => (db && user ? collection(db, 'users', user.uid, 'private_feedbacks') : null), [db, user]);
+  const privateQuery = useMemo(() => (db && businessId ? collection(db, 'businesses', businessId, 'private_feedbacks') : null), [db, businessId]);
   const { data: rawPrivate } = useCollection(privateQuery);
 
   const pendingTestimonialsCount = useMemo(() => {
@@ -153,7 +157,7 @@ export default function MetricsPage() {
     }
     setIsSendingReport(true);
     try {
-      const result = await sendWeeklyPerformanceReport(user.uid);
+      const result = await sendWeeklyPerformanceReport(await user.getIdToken(), businessId);
       if (result.success) {
         toast({ 
           title: "Relatório Enviado!", 
