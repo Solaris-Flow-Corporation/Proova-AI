@@ -40,8 +40,8 @@ export function readVideoDuration(file: File): Promise<number | null> {
 }
 
 /** O arquivo é uma mídia da página pública deste usuário no nosso Storage? (só esses podem ser apagados) */
-export function isOwnPPMedia(url: string, uid: string): boolean {
-  try { return /^https:\/\/firebasestorage\.googleapis\.com\//.test(url) && decodeURIComponent(url).includes(`/users/${uid}/pp/`); } catch { return false; }
+export function isOwnPPMedia(url: string, uid: string, businessId: string): boolean {
+  try { return /^https:\/\/firebasestorage\.googleapis\.com\//.test(url) && decodeURIComponent(url).includes(`/users/${uid}/b/${businessId}/pp/`); } catch { return false; }
 }
 
 /* ---------- Dados da página: limites do plano e limpeza ---------- */

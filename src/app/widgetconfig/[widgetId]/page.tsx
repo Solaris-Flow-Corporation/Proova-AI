@@ -43,6 +43,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { useActiveBusiness } from '@/hooks/use-business';
 import { useUser, useFirestore, useDoc, useCollection, useAuth } from '@/firebase';
 import { doc, updateDoc, collection, query, where, getDoc, serverTimestamp } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
@@ -89,14 +90,17 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
   const { theme, setTheme } = useTheme();
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
+  // Empresa ativa: os widgets pertencem a ela. userData = perfil da pessoa (plano) + empresa.
+  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
+  const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
+  useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
 
-  const widgetRef = useMemo(() => (db && user ? doc(db, 'users', user.uid, 'widgets', widgetId) : null), [db, user, widgetId]);
+  const widgetRef = useMemo(() => (db && businessId ? doc(db, 'businesses', businessId, 'widgets', widgetId) : null), [db, businessId, widgetId]);
   const { data: widgetData, loading: widgetLoading } = useDoc(widgetRef);
 
   const testimonialsQuery = useMemo(() => {
     if (!db || !user) return null;
-    return query(collection(db, 'users', user.uid, 'testimonials'), where('status', '==', 'approved'));
+    return query(collection(db, 'businesses', businessId!, 'testimonials'), where('status', '==', 'approved'));
   }, [db, user]);
 
   const { data: approvedTestimonials, loading: testimonialsLoading } = useCollection(testimonialsQuery);
@@ -149,7 +153,7 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
     if (!db || !user || !widgetId) return;
     setIsSaving(true);
     try {
-      await updateDoc(doc(db, 'users', user.uid, 'widgets', widgetId), {
+      await updateDoc(doc(db, 'businesses', businessId!, 'widgets', widgetId), {
         name,
         selectedTestimonialIds: selectedIds,
         themeColor,
@@ -194,13 +198,13 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
     return currentSelection;
   }, [currentSelection, layout, muralIndex]);
 
-  const iframeCode = `<iframe src="${baseUrl}/widgetpublic/${user?.uid}/${widgetId}" width="100%" height="600px" style="border:none;" allowtransparency="true"></iframe>`;
+  const iframeCode = `<iframe src="${baseUrl}/widgetpublic/${businessId}/${widgetId}" width="100%" height="600px" style="border:none;" allowtransparency="true"></iframe>`;
   
   const floatingScriptCode = `
 <script>
   (function() {
     var iframe = document.createElement('iframe');
-    iframe.src = '${baseUrl}/widgetpublic/${user?.uid}/${widgetId}';
+    iframe.src = '${baseUrl}/widgetpublic/${businessId}/${widgetId}';
     iframe.style.position = 'fixed';
     iframe.style.bottom = '20px';
     iframe.style.left = '20px';
@@ -446,7 +450,7 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
                  <Button variant="outline" className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest gap-2 bg-background border-primary/20 text-primary hover:bg-primary/5" onClick={() => setIsEmbedDialogOpen(true)}>
                     <Code className="w-5 h-5" /> Opções de Instalação
                  </Button>
-                 <Button className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest gap-2 bg-foreground text-background hover:opacity-90 shadow-xl" onClick={() => router.push(`/widgetpublic/${user?.uid}/${widgetId}`)}>
+                 <Button className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest gap-2 bg-foreground text-background hover:opacity-90 shadow-xl" onClick={() => router.push(`/widgetpublic/${businessId}/${widgetId}`)}>
                     <Eye className="w-5 h-5" /> Tela Cheia
                  </Button>
               </div>
