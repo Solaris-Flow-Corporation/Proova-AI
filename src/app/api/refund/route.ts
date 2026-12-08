@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   await db.collection('refund_requests').add({
     uid,
     email: user.email || null,
-    companyName: user.companyName || null,
+    companyName: (await db.doc(`businesses/${user.activeBusinessId || '_'}`).get()).data()?.companyName || null,
     plan: user.membershipStatus,
     reason,
     windowUnknown: check.windowUnknown,

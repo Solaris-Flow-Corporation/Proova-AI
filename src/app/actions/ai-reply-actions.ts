@@ -5,6 +5,7 @@ import { generateReply } from '@/ai/reply';
 import { reserveAiReplies, releaseAiReplies, QUOTA_MESSAGE, monthKey } from '@/lib/ai-quota';
 import { isTransientError } from '@/ai/resilience';
 import { AI_MONTHLY_LIMIT, ppPlanOf, PLAN_LABEL } from '@/lib/pp-plans';
+import { ownedBusiness, ownedBusinesses } from '@/lib/owner-business';
 
 
 /**
@@ -26,7 +27,7 @@ function friendlyAiError(e: unknown): string {
  */
 export async function regenerateReplyAction(
   idToken: string,
-  input: { authorName: string; testimonialText: string; rating: number; clientSharedContact?: boolean; mode?: 'public' | 'message' },
+  input: { authorName: string; testimonialText: string; rating: number; clientSharedContact?: boolean; mode?: 'public' | 'message'; businessId?: string },
 ): Promise<ReplyResult> {
   let uid: string;
   try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
@@ -35,6 +36,8 @@ export async function regenerateReplyAction(
   const snap = await adminDb().doc(`users/${uid}`).get();
   if (!snap.exists) return { ok: false, error: 'Conta não encontrada.' };
   const user = snap.data()!;
+  const biz = await ownedBusiness(uid, user, input.businessId);
+  if (!biz) return { ok: false, error: 'Cadastre sua empresa em Configurações para usar a IA.' };
 
   const quota = await reserveAiReplies(uid, user.membershipStatus, 1);
   if (!quota.ok) return { ok: false, error: QUOTA_MESSAGE };
@@ -45,9 +48,9 @@ export async function regenerateReplyAction(
       authorName: String(input.authorName || 'Cliente').slice(0, 80),
       rating,
       text: String(input.testimonialText || '').slice(0, 2000),
-      companyName: user.companyName || '',
-      businessType: user.businessType,
-      contactWhatsapp: user.contactWhatsapp || undefined,
+      companyName: biz.data.companyName || '',
+      businessType: biz.data.businessType,
+      contactWhatsapp: biz.data.contactWhatsapp || undefined,
       clientSharedContact: input.clientSharedContact === true,
       mode: input.mode === 'message' ? 'message' : 'public',
     });
@@ -80,7 +83,7 @@ export async function getAiUsageAction(idToken: string): Promise<{ used: number;
  * Só o dono da conta; usa os dados da crítica gravados no banco; consome 1 resposta da cota mensal.
  * Grava o rascunho em aiReplyDraft e devolve o texto.
  */
-export async function generateInboxReplyAction(idToken: string, feedbackId: string): Promise<ReplyResult> {
+export async function generateInboxReplyAction(idToken: string, feedbackId: string, businessId?: string): Promise<ReplyResult> {
   let uid: string;
   try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
   catch { return { ok: false, error: 'Sessão expirada. Entre novamente.' }; }
@@ -90,9 +93,16 @@ export async function generateInboxReplyAction(idToken: string, feedbackId: stri
   const userSnap = await db.doc(`users/${uid}`).get();
   if (!userSnap.exists) return { ok: false, error: 'Conta não encontrada.' };
   const user = userSnap.data()!;
-  const ref = db.doc(`users/${uid}/private_feedbacks/${feedbackId}`);
-  const fb = await ref.get();
-  if (!fb.exists) return { ok: false, error: 'Crítica não encontrada.' };
+  // Sem businessId, procura a crítica entre as empresas da conta (a ativa primeiro).
+  let biz: { id: string; data: Record<string, any> } | null = null;
+  let ref = null as FirebaseFirestore.DocumentReference | null;
+  let fb = null as FirebaseFirestore.DocumentSnapshot | null;
+  for (const b of await ownedBusinesses(uid, user, businessId)) {
+    const r = db.doc(`businesses/${b.id}/private_feedbacks/${feedbackId}`);
+    const snap = await r.get();
+    if (snap.exists) { biz = b; ref = r; fb = snap; break; }
+  }
+  if (!biz || !ref || !fb) return { ok: false, error: 'Crítica não encontrada.' };
   const f = fb.data()!;
 
   const quota = await reserveAiReplies(uid, user.membershipStatus, 1);
@@ -102,9 +112,9 @@ export async function generateInboxReplyAction(idToken: string, feedbackId: stri
       authorName: String(f.userName || 'Cliente').slice(0, 80),
       rating: Math.min(5, Math.max(1, Math.round(Number(f.rating) || 1))),
       text: String(f.text || '').trim().slice(0, 2000) || '[Avaliação apenas com nota]',
-      companyName: user.companyName || '',
-      businessType: user.businessType,
-      contactWhatsapp: user.contactWhatsapp || undefined,
+      companyName: biz.data.companyName || '',
+      businessType: biz.data.businessType,
+      contactWhatsapp: biz.data.contactWhatsapp || undefined,
       clientSharedContact: !!f.contactInfo,
       mode: 'message',
     });

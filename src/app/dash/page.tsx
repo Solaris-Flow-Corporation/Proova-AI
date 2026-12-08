@@ -114,6 +114,8 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { useUser, useFirestore, useDoc, useAuth, useCollection } from '@/firebase';
+import { useActiveBusiness } from '@/hooks/use-business';
+import { changeCompanySlug } from '@/lib/slug-client';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { REVIEW_RETENTION_DAYS, REVIEW_RETENTION_MS } from '@/lib/reviews/types';
 import { saveGooglePlace } from '@/lib/google-place-client';
@@ -184,7 +186,11 @@ export default function DashPage() {
   const [isRefreshingReviews, setIsRefreshingReviews] = useState(false);
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
+  // Empresa ativa: userData = perfil da pessoa (plano, lembretes) + campos da empresa (nome, link, Google, contadores).
+  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
+  const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
+  const bizDocRef = useMemo(() => (db && businessId ? doc(db, 'businesses', businessId) : null), [db, businessId]);
+  useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
 
   // Contas ainda em um teste antigo: se venceu, o servidor marca como expirada.
   const trialSyncedRef = useRef(false);
@@ -230,13 +236,13 @@ export default function DashPage() {
   };
   const finishTour = () => {
     setTourClosed(true);
-    if (user && db) updateDoc(doc(db, 'users', user.uid), { onboardingDone: true }).catch(() => {});
+    if (db && businessId) updateDoc(doc(db, 'businesses', businessId), { onboardingDone: true }).catch(() => {});
   };
 
   const { permission, requestPermission, isSupported: pushSupported } = useNotifications(user?.uid);
 
   const googleReviewsQuery = useMemo(
-    () => (db && user ? query(collection(db, 'users', user.uid, 'googleReviews'), orderBy('fetchedAt', 'desc'), limit(30)) : null),
+    () => (db && businessId ? query(collection(db, 'businesses', businessId, 'googleReviews'), orderBy('fetchedAt', 'desc'), limit(30)) : null),
     [db, user]
   );
   const { data: googleReviews, loading: isLoadingApi } = useCollection(googleReviewsQuery);
@@ -301,7 +307,7 @@ export default function DashPage() {
   // Depoimentos do link de coleta: nunca lemos a coleção inteira (cada documento lido é cobrado).
   // A 1ª página (15, mais novos primeiro) fica em tempo real; "Carregar mais" busca as próximas 15 por vez.
   // Índice composto necessário no Firestore (testimonials): status ASC + createdAt DESC.
-  const testimonialsCol = useMemo(() => (db && user ? collection(db, 'users', user.uid, 'testimonials') : null), [db, user]);
+  const testimonialsCol = useMemo(() => (db && businessId ? collection(db, 'businesses', businessId, 'testimonials') : null), [db, businessId]);
   const firstPageQuery = useMemo(
     () => (testimonialsCol ? query(testimonialsCol, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), limit(TESTIMONIALS_PAGE_SIZE)) : null),
     [testimonialsCol]
@@ -398,7 +404,7 @@ export default function DashPage() {
     const need = (approvedTestimonials || []).filter((t: any) => t.hasContact && contacts[t.id] === undefined).map((t: any) => t.id).slice(0, 30);
     if (!need.length) return;
     let cancelled = false;
-    user.getIdToken().then((tk) => getTestimonialContactsAction(tk, need)).then((m) => {
+    user.getIdToken().then((tk) => getTestimonialContactsAction(tk, businessId!, need)).then((m) => {
       if (cancelled) return;
       setContacts((prev) => { const next = { ...prev }; need.forEach((id: string) => { next[id] = m[id] ?? ''; }); return next; });
     }).catch(() => {});
@@ -444,7 +450,7 @@ export default function DashPage() {
   // Ativação: a 1ª vez que o dono copia ou manda o link de coleta fica gravada (firstLinkSharedAt)
   const markLinkShared = () => {
     trackEvent('link_copied');
-    if (userDocRef && userData && !userData.firstLinkSharedAt) updateDoc(userDocRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
+    if (bizDocRef && userData && !userData.firstLinkSharedAt) updateDoc(bizDocRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
   };
 
   const copyToClipboard = (text: string, description: string) => {
@@ -456,7 +462,7 @@ export default function DashPage() {
   const setReviewStatus = async (id: string, status: 'copied' | 'dismissed' | 'replied') => {
     if (!db || !user) return;
     try {
-      await updateDoc(doc(db, 'users', user.uid, 'googleReviews', id), {
+      await updateDoc(doc(db, 'businesses', businessId!, 'googleReviews', id), {
         status,
         ...(status === 'copied' ? { copiedAt: serverTimestamp() } : {}),
       });
@@ -476,7 +482,7 @@ export default function DashPage() {
     setIsRefreshingReviews(true);
     try {
       const idToken = await user.getIdToken();
-      const res = await fetch('/api/reviews/refresh', { method: 'POST', headers: { Authorization: `Bearer ${idToken}` } });
+      const res = await fetch('/api/reviews/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ businessId }) });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         shadcnToast({ title: "Buscando avaliações…", description: "Em cerca de 1 minuto as novas avaliações aparecem aqui." });
@@ -518,7 +524,7 @@ export default function DashPage() {
       await saveGooglePlace(user, {
         placeId: place.place_id,
         ...(city.trim() && state.trim().length === 2 ? { city: city.trim(), state: state.trim() } : {}),
-      });
+      }, businessId);
       shadcnToast({ title: "G-Boost Ativado!", description: "Empresa vinculada com sucesso." });
       setSearchResults([]);
       clearHash();
@@ -535,7 +541,7 @@ export default function DashPage() {
       const saved = await saveGooglePlace(user, {
         url: manualLink.trim(),
         ...(city.trim() && state.trim().length === 2 ? { city: city.trim(), state: state.trim() } : {}),
-      });
+      }, businessId);
       shadcnToast({ title: "Link salvo!", description: saved.googlePlaceId ? "Empresa identificada: o botão de avaliação e a busca automática já funcionam." : "O botão de avaliação no Google já usa este link. A busca automática de avaliações precisa da empresa selecionada na busca." });
       setManualLink('');
       clearHash();
@@ -557,7 +563,7 @@ export default function DashPage() {
     }
     setIsSavingWa(true);
     try {
-      await updateDoc(doc(db, 'users', user.uid), { contactWhatsapp: n });
+      await updateDoc(doc(db, 'businesses', businessId!), { contactWhatsapp: n });
       setWaInput('');
       shadcnToast({ title: "WhatsApp salvo!", description: "Clientes insatisfeitos já poderão falar com a clínica por ele." });
     } catch (err: any) {
@@ -570,7 +576,7 @@ export default function DashPage() {
   const approveDraft = async (id: string, draft: string) => {
     if (!db || !user) return;
     try {
-      await updateDoc(doc(db, 'users', user.uid, 'testimonials', id), { aiReply: draft, aiReplyDraft: deleteField() });
+      await updateDoc(doc(db, 'businesses', businessId!, 'testimonials', id), { aiReply: draft, aiReplyDraft: deleteField() });
       patchLoadedTestimonial(id, { aiReply: draft, aiReplyDraft: undefined });
       shadcnToast({ title: "Resposta publicada", description: "Ela já aparece na sua página pública." });
     } catch { shadcnToast({ variant: "destructive", title: "Erro ao publicar" }); }
@@ -578,7 +584,7 @@ export default function DashPage() {
   const discardDraft = async (id: string) => {
     if (!db || !user) return;
     try {
-      await updateDoc(doc(db, 'users', user.uid, 'testimonials', id), { aiReplyDraft: deleteField() });
+      await updateDoc(doc(db, 'businesses', businessId!, 'testimonials', id), { aiReplyDraft: deleteField() });
       patchLoadedTestimonial(id, { aiReplyDraft: undefined });
     }
     catch { shadcnToast({ variant: "destructive", title: "Erro ao descartar" }); }
@@ -587,19 +593,21 @@ export default function DashPage() {
   const handleUpdateLocation = async () => {
     if (!db || !user || !city || !state) return;
     try {
-      await updateDoc(doc(db, 'users', user.uid), { city, state });
+      await updateDoc(doc(db, 'businesses', businessId!), { city, state });
       shadcnToast({ title: "Localização Atualizada" });
       clearHash();
     } catch (err) { shadcnToast({ variant: "destructive", title: "Erro ao salvar" }); }
   };
 
   const handleUpdateBusinessInfo = async () => {
-    if (!db || !user || !companyNameEdit || !companySlugEdit) return;
+    if (!db || !user || !businessId || !companyNameEdit || !companySlugEdit) return;
     try {
-      await updateDoc(doc(db, 'users', user.uid), { companyName: companyNameEdit, companySlug: companySlugEdit.toLowerCase().replace(/\s+/g, '-') });
+      const newSlug = companySlugEdit.toLowerCase().replace(/\s+/g, '-');
+      if (newSlug !== userData?.companySlug) await changeCompanySlug(db, user.uid, businessId, userData?.companySlug, newSlug);
+      await updateDoc(doc(db, 'businesses', businessId), { companyName: companyNameEdit });
       shadcnToast({ title: "Identidade Atualizada" });
       clearHash();
-    } catch (err) { shadcnToast({ variant: "destructive", title: "Erro ao salvar" }); }
+    } catch (err: any) { shadcnToast({ variant: "destructive", title: "Erro ao salvar", description: err?.message }); }
   };
 
   const handleDownloadPdf = async () => {
@@ -641,14 +649,14 @@ export default function DashPage() {
       if (!user) return;
       const idToken = await user.getIdToken();
       const sharedContact = !!contacts[id];
-      const result = await regenerateReplyAction(idToken, { authorName: name, testimonialText: text, rating: stars, clientSharedContact: sharedContact, mode: isApi ? 'public' : 'message' });
+      const result = await regenerateReplyAction(idToken, { businessId: businessId || undefined, authorName: name, testimonialText: text, rating: stars, clientSharedContact: sharedContact, mode: isApi ? 'public' : 'message' });
       if (!result.ok) throw new Error(result.error);
 
       if (isApi) {
         setLocalReplies(prev => ({ ...prev, [id]: result.reply }));
       } else {
         if (!db || !user) return;
-        const tRef = doc(db, 'users', user.uid, 'testimonials', id);
+        const tRef = doc(db, 'businesses', businessId!, 'testimonials', id);
         // Nota baixa ainda sem resposta publicada: a nova versão continua sendo rascunho.
         const current: any = (approvedTestimonials || []).find((x: any) => x.id === id);
         const stayDraft = stars <= 3 && !current?.aiReply;

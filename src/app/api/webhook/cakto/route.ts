@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
@@ -110,11 +111,13 @@ export async function POST(request: Request) {
         else if (period > 0) update.planRenewsAt = Timestamp.fromMillis(Date.now() + period * 86400000);
         else update.planRenewsAt = FieldValue.delete();
         await userRef.update(update);
+        await syncBusinessesPlan(userRef.id);
         outcome = 'activated';
         await sendWelcomeEmailOnce(userRef, decision.plan);
         reason = decision.plan;
       } else if (decision.action === 'deactivate') {
         await userRef.update({ membershipStatus: 'expired', planUpdatedAt: FieldValue.serverTimestamp(), planRenewsAt: FieldValue.delete() });
+        await syncBusinessesPlan(userRef.id);
         if (event === 'refund' || event === 'chargeback') {
           const open = await db.collection('refund_requests').where('uid', '==', userRef.id).where('status', '==', 'pending').get();
           await Promise.all(open.docs.map((d) => d.ref.update({ status: 'refunded', resolvedAt: FieldValue.serverTimestamp() })));

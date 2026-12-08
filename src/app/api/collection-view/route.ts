@@ -12,18 +12,18 @@ const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|headles
  */
 export async function POST(req: Request) {
   if (BOT.test(req.headers.get('user-agent') || '')) return NextResponse.json({ ok: true, skipped: 'bot' });
-  let targetUserId = '';
+  let businessId = '';
   try {
     const body = await req.json();
-    targetUserId = typeof body?.targetUserId === 'string' ? body.targetUserId : '';
+    businessId = typeof body?.businessId === 'string' ? body.businessId : '';
   } catch {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 });
   }
-  if (!targetUserId || targetUserId.length > 128 || targetUserId.includes('/')) {
+  if (!businessId || businessId.length > 128 || businessId.includes('/')) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 });
   }
   try {
-    const ref = adminDb().doc(`users/${targetUserId}`);
+    const ref = adminDb().doc(`businesses/${businessId}`);
     const snap = await ref.get();
     if (!snap.exists) return NextResponse.json({ error: 'not_found' }, { status: 404 });
     await ref.update({ collectionViewCount: FieldValue.increment(1) });

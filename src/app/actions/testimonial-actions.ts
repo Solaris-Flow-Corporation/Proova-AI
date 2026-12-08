@@ -2,7 +2,6 @@
 
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { isAccessLocked } from '@/lib/trial';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { normalizeBrWhatsapp } from '@/lib/whatsapp';
 import { sendFeedbackAlert } from '@/lib/feedback-alert';
@@ -20,7 +19,7 @@ const CONSENT_TEXT_VERSION = '2026-11-v2';
  * Salva um depoimento com resposta automática via IA.
  */
 export async function submitTestimonialAction(data: {
-  targetUserId: string;
+  businessId: string;
   destination: 'public' | 'private';
   userName: string;
   userEmail?: string;
@@ -41,7 +40,7 @@ export async function submitTestimonialAction(data: {
     // Validação no servidor: o formulário é público e este é o único caminho de escrita (as regras do Firestore bloqueiam o resto).
     const idOk = (v: unknown) => typeof v === 'string' && !!v && v.length <= 128 && !v.includes('/');
     const urlOk = (v: unknown) => v == null || v === '' || (typeof v === 'string' && v.length <= 600 && /^https:\/\//i.test(v));
-    if (!idOk(data.targetUserId)) throw new Error('Empresa não localizada.');
+    if (!idOk(data.businessId)) throw new Error('Empresa não localizada.');
     if (data.destination !== 'public' && data.destination !== 'private') throw new Error('Envio inválido.');
     if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) throw new Error('Nota inválida.');
     if (typeof data.text !== 'string' || data.text.length > 3000) throw new Error('Texto muito longo.');
@@ -64,15 +63,19 @@ export async function submitTestimonialAction(data: {
       throw new Error('É necessário autorizar a publicação do depoimento para enviar.');
     }
 
-    const userRef = db.doc(`users/${data.targetUserId}`);
-    const userSnap = await userRef.get();
-    if (!userSnap.exists) throw new Error("Empresa não localizada.");
-    
-    const userData = userSnap.data()!;
-    if (isAccessLocked(userData)) throw new Error('Esta página está temporariamente fora do ar.');
-    const status = userData.membershipStatus || 'base';
+    const bizRef = db.doc(`businesses/${data.businessId}`);
+    const bizSnap = await bizRef.get();
+    if (!bizSnap.exists) throw new Error("Empresa não localizada.");
+    const bizData = bizSnap.data()!;
+    if (bizData.ownerLocked === true) throw new Error('Esta página está temporariamente fora do ar.');
+    // Dados da pessoa dona (e-mail do aviso, plano da cota de IA, origem do cadastro) ficam no perfil dela, não na empresa.
+    const ownerUid: string = bizData.ownerUid;
+    const ownerSnap = await db.doc(`users/${ownerUid}`).get();
+    // userData = perfil da pessoa dona + campos da empresa (nome, tipo, WhatsApp, contadores).
+    const userData = { ...(ownerSnap.data() || {}), ...bizData } as Record<string, any>;
+    const status = (ownerSnap.data()?.membershipStatus as string) || 'base';
     const shieldEarly = data.destination === 'private' || data.rating <= 3;
-    const isPremium = status === 'gold' || status === 'enterprise' || status === 'trial';
+    const isPremium = bizData.ownerPlan === 'premium' || bizData.ownerPlan === 'pro';
     // A resposta da IA e os motivos da crítica NÃO seguram mais o envio: são gerados depois que o cliente já recebeu o "obrigado"
     // (bloco after() mais abaixo) e gravados no mesmo documento em seguida.
 
@@ -106,11 +109,11 @@ export async function submitTestimonialAction(data: {
     };
 
     const collectionName = isShield ? 'private_feedbacks' : 'testimonials';
-    await userRef.update({ testimonialsCount: FieldValue.increment(1) });
-    const created = await db.collection(`users/${data.targetUserId}/${collectionName}`).add(testimonialData);
+    await bizRef.update({ testimonialsCount: FieldValue.increment(1) });
+    const created = await db.collection(`businesses/${data.businessId}/${collectionName}`).add(testimonialData);
     // Contato do cliente (4 e 5 estrelas): coleção só do servidor; o dono lê pela ação getTestimonialContactsAction.
     if (contactInfo && collectionName === 'testimonials') {
-      await db.doc(`users/${data.targetUserId}/testimonial_contacts/${created.id}`).set({ contact: contactInfo, createdAt: FieldValue.serverTimestamp() });
+      await db.doc(`businesses/${data.businessId}/testimonial_contacts/${created.id}`).set({ contact: contactInfo, createdAt: FieldValue.serverTimestamp() });
     }
 
     // Ativação: 1ª avaliação recebida pela empresa (alimenta o funil em /admin/growth)
@@ -120,7 +123,7 @@ export async function submitTestimonialAction(data: {
         await bumpEvent('first_feedback', userData.attribution?.source || 'direto', true);
         const { adminDb } = await import('@/lib/firebase-admin');
         const { FieldValue } = await import('firebase-admin/firestore');
-        await adminDb().doc(`users/${data.targetUserId}`).update({ firstFeedbackAt: FieldValue.serverTimestamp() });
+        await adminDb().doc(`businesses/${data.businessId}`).update({ firstFeedbackAt: FieldValue.serverTimestamp() });
       } catch { /* métrica nunca bloqueia o envio */ }
     }
     // Ativação: 1º depoimento que chegou a ficar público (aprovado direto, com texto ou mídia)
@@ -129,7 +132,7 @@ export async function submitTestimonialAction(data: {
         const { bumpEvent } = await import('@/lib/analytics-server');
         const { adminDb } = await import('@/lib/firebase-admin');
         const { FieldValue } = await import('firebase-admin/firestore');
-        await adminDb().doc(`users/${data.targetUserId}`).update({ firstApprovedAt: FieldValue.serverTimestamp() });
+        await adminDb().doc(`businesses/${data.businessId}`).update({ firstApprovedAt: FieldValue.serverTimestamp() });
         await bumpEvent('first_approved', userData.attribution?.source || 'direto', true);
       } catch { /* métrica nunca bloqueia o envio */ }
     }
@@ -140,7 +143,7 @@ export async function submitTestimonialAction(data: {
       const docRef = created;
       // Aviso ao dono primeiro (é o que importa rápido); a IA roda em paralelo e atualiza o documento quando terminar.
       const notify = async () => {
-        if (isShield) await notifyOwnerNewFeedback(data.targetUserId, { clientName: testimonialData.userName, rating: data.rating, push: isPremium });
+        if (isShield) await notifyOwnerNewFeedback(ownerUid, data.businessId, { clientName: testimonialData.userName, rating: data.rating, push: isPremium });
         if (isPremium && isShield) {
           await sendFeedbackAlert({
             ownerEmail: userData.email,
@@ -160,7 +163,7 @@ export async function submitTestimonialAction(data: {
         if (!isPremium || isLowRating || !contactInfo) return;
         let reserved = false;
         try {
-          reserved = (await reserveAiReplies(data.targetUserId, status, 1)).ok;
+          reserved = (await reserveAiReplies(ownerUid, status, 1)).ok;
           if (!reserved) return;
           const text = await generateReply({
             authorName: data.userName,
@@ -175,7 +178,7 @@ export async function submitTestimonialAction(data: {
           await docRef.update({ aiReply: text });
         } catch (error) {
           console.error('Falha ao gerar resposta automática por IA:', error);
-          if (reserved) await releaseAiReplies(data.targetUserId, 1);
+          if (reserved) await releaseAiReplies(ownerUid, 1);
         }
       };
       // Motivos da crítica (IA, com palavras-chave como reserva): alimentam os resumos do Inbox.
@@ -196,14 +199,17 @@ export async function submitTestimonialAction(data: {
 }
 
 /** Contatos (WhatsApp/e-mail) deixados por clientes de 4 e 5 estrelas, para o dono da conta. Exige login; só lê a própria conta. */
-export async function getTestimonialContactsAction(idToken: string, ids: string[]): Promise<Record<string, string>> {
+export async function getTestimonialContactsAction(idToken: string, businessId: string, ids: string[]): Promise<Record<string, string>> {
   const { adminAuth } = await import('@/lib/firebase-admin');
   let uid: string;
   try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
   catch { return {}; }
   const list = (Array.isArray(ids) ? ids : []).filter((v) => typeof v === 'string' && v && v.length <= 128 && !v.includes('/')).slice(0, 30);
   const db = adminDb();
-  const snaps = await Promise.all(list.map((id) => db.doc(`users/${uid}/testimonial_contacts/${id}`).get()));
+  if (typeof businessId !== 'string' || !businessId || businessId.includes('/')) return {};
+  const biz = await db.doc(`businesses/${businessId}`).get();
+  if (!biz.exists || biz.data()?.ownerUid !== uid) return {};
+  const snaps = await Promise.all(list.map((id) => db.doc(`businesses/${businessId}/testimonial_contacts/${id}`).get()));
   const out: Record<string, string> = {};
   snaps.forEach((sn, i) => { const c = sn.data()?.contact; if (typeof c === 'string') out[list[i]] = c; });
   return out;

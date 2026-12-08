@@ -4,31 +4,38 @@ import { categoriesOf, categoryLabel } from '@/lib/critic-categories';
 import { SITE_URL } from '@/lib/site';
 import { mailFrom } from '@/lib/mail';
 import { Resend } from 'resend';
-import { initializeFirebase } from '@/firebase';
-import { collection, query, getDocs, doc, getDoc, Timestamp, where, orderBy } from 'firebase/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
+import { adminAuth, adminDb } from '@/lib/firebase-admin';
+import { ownedBusiness } from '@/lib/owner-business';
 
 /**
  * @fileOverview Lógica para geração e envio de relatórios de performance via e-mail.
  * Design atualizado para um padrão executivo de alta performance.
  */
-export async function sendWeeklyPerformanceReport(userId: string) {
+/** Relatório semanal de UMA empresa do usuário logado (idToken + businessId; sem businessId, a ativa). */
+export async function sendWeeklyPerformanceReport(idToken: string, businessId?: string | null) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error("RESEND_API_KEY não configurada.");
     return { success: false, error: "O serviço de e-mail não foi configurado." };
   }
 
-  const { firestore } = initializeFirebase();
   const resend = new Resend(apiKey);
 
   try {
-    const userSnap = await getDoc(doc(firestore, 'users', userId));
-    if (!userSnap.exists()) return { success: false, error: "Sua conta não foi localizada." };
-    const userData = userSnap.data();
+    let uid: string;
+    try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
+    catch { return { success: false, error: "Sessão expirada. Entre novamente." }; }
+    const userSnap = await adminDb().doc(`users/${uid}`).get();
+    if (!userSnap.exists) return { success: false, error: "Sua conta não foi localizada." };
+    const biz = await ownedBusiness(uid, userSnap.data(), businessId);
+    if (!biz) return { success: false, error: "Empresa não localizada." };
+    const userId = biz.id; // id da empresa (as coleções do relatório ficam nela)
+    // Perfil da pessoa (nome, e-mail) + dados da empresa (nome, contadores).
+    const userData = { ...userSnap.data(), ...biz.data } as Record<string, any>;
 
     // Restrição de Plano
-    const status = userData.membershipStatus || 'base';
-    const isPremium = status === 'gold' || status === 'enterprise' || status === 'trial';
+    const isPremium = biz.data.ownerPlan === 'premium' || biz.data.ownerPlan === 'pro';
     if (!isPremium) {
       return { success: false, error: "Relatórios avançados disponíveis apenas nos planos Proova AI Premium e PRO." };
     }
@@ -37,19 +44,15 @@ export async function sendWeeklyPerformanceReport(userId: string) {
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
-    const currentRef = collection(firestore, 'users', userId, 'testimonials');
-    const currentSnap = await getDocs(query(
-      currentRef, 
-      where('createdAt', '>=', Timestamp.fromDate(sevenDaysAgo)),
-      orderBy('createdAt', 'desc')
-    ));
+    const currentRef = adminDb().collection(`businesses/${userId}/testimonials`);
+    const currentSnap = await currentRef
+      .where('createdAt', '>=', Timestamp.fromDate(sevenDaysAgo))
+      .orderBy('createdAt', 'desc').get();
     const currentDocs = currentSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-    const previousSnap = await getDocs(query(
-      currentRef,
-      where('createdAt', '>=', Timestamp.fromDate(fourteenDaysAgo)),
-      where('createdAt', '<', Timestamp.fromDate(sevenDaysAgo))
-    ));
+    const previousSnap = await currentRef
+      .where('createdAt', '>=', Timestamp.fromDate(fourteenDaysAgo))
+      .where('createdAt', '<', Timestamp.fromDate(sevenDaysAgo)).get();
 
     const currentCount = currentDocs.length;
     const previousCount = previousSnap.docs.length;
@@ -67,7 +70,7 @@ export async function sendWeeklyPerformanceReport(userId: string) {
     let privateDocs: any[] = [];
     try {
       const { adminDb } = await import('@/lib/firebase-admin');
-      const privSnap = await adminDb().collection(`users/${userId}/private_feedbacks`)
+      const privSnap = await adminDb().collection(`businesses/${userId}/private_feedbacks`)
         .where('createdAt', '>=', Timestamp.fromDate(sevenDaysAgo)).get();
       privateDocs = privSnap.docs.map(d => d.data());
     } catch {}

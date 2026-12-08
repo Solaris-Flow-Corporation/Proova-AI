@@ -9,17 +9,17 @@ export async function POST(req: Request) {
   if (!safeEqual(url.searchParams.get('secret'), process.env.APIFY_WEBHOOK_SECRET)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
-  const uid = url.searchParams.get('uid');
+  const businessId = url.searchParams.get('biz');
   let datasetId: string | undefined;
   try {
     const body = await req.json();
     datasetId = body?.resource?.defaultDatasetId;
   } catch {}
-  if (!uid || !datasetId) return NextResponse.json({ error: 'bad request' }, { status: 400 });
+  if (!businessId || !datasetId) return NextResponse.json({ error: 'bad request' }, { status: 400 });
 
   try {
-    const result = await ingestDataset(uid, datasetId);
-    console.log('[reviews] webhook', uid, result);
+    const result = await ingestDataset(businessId, datasetId);
+    console.log('[reviews] webhook', businessId, result);
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     console.error('[reviews] webhook falhou:', (e as Error).message);

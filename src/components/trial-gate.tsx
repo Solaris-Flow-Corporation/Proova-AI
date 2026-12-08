@@ -76,7 +76,7 @@ export function TrialGate() {
     return null;
   }
   // Convidado da equipe abrindo o Inbox de outra conta: o acesso é decidido pelas regras do banco, não pelo plano dele.
-  try { const o = new URLSearchParams(window.location.search).get('owner'); if (pathname.startsWith('/private') && o && o !== user?.uid) return null; } catch { /* ignore */ }
+  try { const o = new URLSearchParams(window.location.search).get('business'); if (pathname.startsWith('/private') && o) return null; } catch { /* ignore */ }
   if (!LOCKED.some((p) => pathname === p || pathname.startsWith(p + '/'))) return null;
   const reason = lockReason(u);
   if (!reason) return null;

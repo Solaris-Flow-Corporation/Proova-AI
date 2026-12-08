@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { maxBusinessesFor, BUSINESS_TYPES } from '@/lib/business';
 import { normalizeSlugInput, validateSlug } from '@/lib/slug';
+import { planFieldsFor } from '@/lib/business-plan-sync';
 
 export const runtime = 'nodejs';
 
@@ -16,9 +17,10 @@ export async function POST(req: Request) {
   try { uid = (await adminAuth().verifyIdToken(token)).uid; } catch { return NextResponse.json({ error: 'unauthorized' }, { status: 401 }); }
 
   const body = await req.json().catch(() => null);
-  const name = String(body?.name || '').trim();
+  const name = String(body?.companyName || '').trim();
   const businessType = String(body?.businessType || '');
-  const slug = normalizeSlugInput(String(body?.slug || ''));
+  const slug = normalizeSlugInput(String(body?.companySlug || ''));
+  const clip = (v: unknown, n: number) => String(v || '').trim().slice(0, n);
   if (name.length < 2 || name.length > 80 || !BUSINESS_TYPES.some((t) => t.value === businessType)) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 });
   }
@@ -41,8 +43,12 @@ export async function POST(req: Request) {
 
       tx.set(slugRef, { userId: uid, businessId: bizRef.id, type: 'account', createdAt: FieldValue.serverTimestamp() });
       tx.set(bizRef, {
-        ownerUid: uid, name, slug, businessType,
+        ownerUid: uid, companyName: name, companySlug: slug, businessType,
+        city: clip(body?.city, 80), state: clip(body?.state, 40), contactWhatsapp: clip(body?.contactWhatsapp, 30),
+        onboardingDone: false, isSetupProcessDone: false, googleConnected: false,
+        testimonialsCount: 0, collectionViewCount: 0,
         ppVisitCount: 0, googleRedirectCount: 0, whatsappClickCount: 0, inboxNewCount: 0,
+        ...planFieldsFor(user), // plano do dono, público: as páginas não leem users/
         createdAt: FieldValue.serverTimestamp(),
       });
       if (!user.activeBusinessId) tx.set(userRef, { activeBusinessId: bizRef.id }, { merge: true });

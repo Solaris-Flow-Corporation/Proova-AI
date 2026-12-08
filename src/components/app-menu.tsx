@@ -12,6 +12,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth, useUser, useFirestore, useDoc } from '@/firebase';
+import { useActiveBusiness } from '@/hooks/use-business';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -56,8 +57,8 @@ export function AppSideMenu({
   open,
   onOpenChange,
   toggleRef,
-  companyName,
-  companySlug,
+  companyName: companyNameProp,
+  companySlug: companySlugProp,
   membershipLabel,
   pendingCount = 0,
   isAdmin = false,
@@ -90,18 +91,25 @@ export function AppSideMenu({
       .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.path) setAdminPath(j.path); }).catch(() => {});
   }, [isAdmin, user]);
 
+  // Empresa ativa (a conta pode ter várias): nome, link e contador do Inbox vêm dela.
+  const { business, businessId, businesses, switchBusiness } = useActiveBusiness();
+  const companyName = business?.companyName ?? companyNameProp;
+  const companySlug = business?.companySlug ?? companySlugProp;
+
   // Logo da clínica: lê a página pública só depois que o menu é aberto pela primeira vez (1 leitura).
   const [everOpened, setEverOpened] = useState(false);
   useEffect(() => { if (open) setEverOpened(true); }, [open]);
   const ppRef = useMemo(
-    () => (everOpened && db && user && companySlug ? doc(db, 'users', user.uid, 'pp', companySlug) : null),
-    [everOpened, db, user, companySlug]
+    () => (everOpened && db && businessId ? doc(db, 'businesses', businessId, 'pp', 'main') : null),
+    [everOpened, db, businessId]
   );
   const { data: ppData } = useDoc(ppRef);
   // Selo do Inbox: pendências da curadoria + feedbacks críticos novos (contador no próprio perfil, sem leituras extras).
+  // Plano/perfil ficam na conta da pessoa; o marco de 'link compartilhado' fica na empresa.
   const meRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const { data: me } = useDoc(meRef);
-  const inboxBadge = (pendingCount || 0) + (Number(me?.inboxNewCount) || 0);
+  const bizRef = useMemo(() => (db && businessId ? doc(db, 'businesses', businessId) : null), [db, businessId]);
+  const inboxBadge = (pendingCount || 0) + (Number((business as any)?.inboxNewCount) || 0);
   // Avisos no celular (planos pagos): renova o token em silêncio a cada sessão e oferece ativar/testar aqui,
   // para o usuário não depender de ter visitado uma página específica.
   const isPaid = ['gold', 'enterprise', 'trial'].includes(me?.membershipStatus);
@@ -175,7 +183,7 @@ export function AppSideMenu({
       await navigator.clipboard.writeText(collectionUrl);
       trackEvent('link_copied');
       // Mesma ativação do painel: a 1ª vez que o link de coleta é copiado/enviado fica gravada.
-      if (meRef && me && !me.firstLinkSharedAt) updateDoc(meRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
+      if (bizRef && business && !(business as any).firstLinkSharedAt) updateDoc(bizRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
       toast({ title: 'Link de coleta copiado!', description: 'Pronto para enviar ao cliente por WhatsApp.' });
     } catch {
       toast({ variant: 'destructive', title: 'Não foi possível copiar' });
@@ -264,6 +272,12 @@ export function AppSideMenu({
                 <p className="text-sm font-black uppercase tracking-tight truncate leading-tight">{displayName}</p>
                 {user?.email && <p className="text-[11px] font-medium text-muted-foreground truncate leading-tight">{user.email}</p>}
                 <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-widest', planStyle)}>{membershipLabel}</span>
+                {businesses.length > 1 && (
+                  <select value={businessId || ''} onChange={(e) => switchBusiness(e.target.value)} aria-label="Trocar de empresa"
+                    className="mt-1 block w-full rounded-lg border bg-background px-2 py-1 text-[11px] font-bold">
+                    {businesses.map((b) => <option key={b.id} value={b.id}>{b.companyName}</option>)}
+                  </select>
+                )}
               </div>
             </div>
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
   });
 
   // Boas-vindas (uma vez): a compra foi resgatada e o plano ativou.
+  if (result.status === 200) await syncBusinessesPlan(uid);
   if (result.status === 200) await sendWelcomeEmailOnce(db.doc(`users/${uid}`), (result.body as any).plan);
 
   // Atualiza o histórico de pagamentos (admin): "Aguardando resgate" passa a "Resgatado".

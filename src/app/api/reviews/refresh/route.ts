@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
-import { isEligiblePlan, startSyncForUser } from '@/lib/reviews/sync';
+import { isEligiblePlan, startSyncForBusiness } from '@/lib/reviews/sync';
+import { ownedBusiness } from '@/lib/owner-business';
 
 const COOLDOWN_MS = 15 * 60 * 1000;
 
@@ -23,9 +24,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
-  const user = (await adminDb().doc(`users/${uid}`).get()).data();
-  if (!user) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  if (!isEligiblePlan(user.membershipStatus)) return NextResponse.json({ error: 'plan' }, { status: 403 });
+  const userDoc = (await adminDb().doc(`users/${uid}`).get()).data();
+  let reqBiz: string | null = null;
+  try { const b = await req.json(); reqBiz = typeof b?.businessId === 'string' ? b.businessId : null; } catch {}
+  const owned = await ownedBusiness(uid, userDoc, reqBiz);
+  if (!owned) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  const user = owned.data;
+  if (!isEligiblePlan(user.ownerPlan)) return NextResponse.json({ error: 'plan' }, { status: 403 });
   if (!user.googlePlaceId) return NextResponse.json({ error: 'no_place' }, { status: 400 });
 
   const last = user.lastReviewSyncAt?.toMillis?.() ?? 0;
@@ -33,7 +38,7 @@ export async function POST(req: Request) {
   if (wait > 0) return NextResponse.json({ error: 'cooldown', retryInSeconds: Math.ceil(wait / 1000) }, { status: 429 });
 
   try {
-    await startSyncForUser(uid, user.googlePlaceId, !user.reviewsBackfilled);
+    await startSyncForBusiness(owned.id, user.googlePlaceId, !user.reviewsBackfilled);
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error('[reviews refresh]', (e as Error).message);

@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { isValidPlaceId, parseGoogleLink, reviewLinkFor } from '@/lib/google-place';
+import { ownedBusiness } from '@/lib/owner-business';
 import { resolvePlaceIdFromLink } from '@/lib/google-place-resolve';
 
 /**
- * Salva (ou remove) a empresa do Google do usuário logado.
+ * Salva (ou remove) a empresa do Google de uma empresa do usuário logado (body.businessId; padrão: a ativa).
  * Aceita { placeId } (vindo da busca), { url } (link colado manualmente) ou { clear: true }.
  * Grava pelo servidor para não depender das regras do Firestore e validar o link.
  */
@@ -53,7 +54,10 @@ export async function POST(req: Request) {
   if (city && /^[A-Z]{2}$/.test(state)) { update.city = city; update.state = state; }
 
   try {
-    await adminDb().doc(`users/${uid}`).update({ ...update, updatedAt: FieldValue.serverTimestamp() });
+    const userSnap = await adminDb().doc(`users/${uid}`).get();
+    const biz = await ownedBusiness(uid, userSnap.data(), typeof body?.businessId === 'string' ? body.businessId : null);
+    if (!biz) return NextResponse.json({ error: 'no_business' }, { status: 404 });
+    await adminDb().doc(`businesses/${biz.id}`).update({ ...update, updatedAt: FieldValue.serverTimestamp() });
     return NextResponse.json({ ok: true, googlePlaceId: update.googlePlaceId ?? null, googleMapsUrl: update.googleMapsUrl ?? null });
   } catch (e) {
     console.error('[google-place] falha ao gravar:', (e as Error).message);

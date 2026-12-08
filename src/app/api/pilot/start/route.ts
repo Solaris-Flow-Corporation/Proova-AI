@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { planFieldsFor } from '@/lib/business-plan-sync';
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
@@ -44,25 +45,32 @@ export async function POST(req: Request) {
     if (blocked) return NextResponse.json({ error: 'limit' }, { status: 429 });
 
     const endsAt = Date.now() + PILOT_MS;
-    await ref.create({
+    const pilotSlug = `piloto-${Math.random().toString(36).substring(2, 8)}`;
+    const bizRef = db.collection('businesses').doc();
+    const userDoc = {
       name: 'Piloto',
-      companyName: 'Minha Empresa',
-      companySlug: `piloto-${Math.random().toString(36).substring(2, 8)}`,
       email: null,
-      businessType: 'clinica_estetica',
       isAdmin: false,
-      onboardingDone: false,
       membershipStatus: 'pilot',
       pilotStartedAt: FieldValue.serverTimestamp(),
       pilotEndsAt: Timestamp.fromMillis(endsAt),
-      isSetupProcessDone: false,
-      testimonialsCount: 0,
-      googleRedirectCount: 0,
       createdAt: FieldValue.serverTimestamp(),
       termsAccepted: true,
       termsAcceptedAt: FieldValue.serverTimestamp(),
-      googleConnected: false,
+      activeBusinessId: bizRef.id,
+    };
+    // A empresa do piloto nasce junto com a conta (o piloto não passa pelo cadastro).
+    const batch = db.batch();
+    batch.create(ref, userDoc);
+    batch.create(db.doc(`slugs/${pilotSlug}`), { userId: uid, businessId: bizRef.id, type: 'account', createdAt: FieldValue.serverTimestamp() });
+    batch.create(bizRef, {
+      ownerUid: uid, companyName: 'Minha Empresa', companySlug: pilotSlug, businessType: 'clinica_estetica',
+      onboardingDone: false, isSetupProcessDone: false, googleConnected: false,
+      testimonialsCount: 0, collectionViewCount: 0, ppVisitCount: 0, googleRedirectCount: 0, whatsappClickCount: 0, inboxNewCount: 0,
+      ...planFieldsFor(userDoc as any),
+      createdAt: FieldValue.serverTimestamp(),
     });
+    await batch.commit();
     return NextResponse.json({ ok: true, endsAt, now: Date.now() });
   } catch (e) {
     console.error('[pilot:start]', (e as Error).message);

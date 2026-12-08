@@ -1,6 +1,5 @@
 'use client';
 
-import { isAccessLocked } from '@/lib/trial';
 import { PageOffline } from '@/components/page-offline';
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
@@ -54,6 +53,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
   const [created, setCreated] = useState<{ id: string; collection: string } | null>(null);
   const [followContact, setFollowContact] = useState('');
   const [followState, setFollowState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [ownerUid, setOwnerUid] = useState<string | null>(null);
   const [membershipStatus, setMembershipStatus] = useState<string | null>(null);
   const [activeMode, setActiveMode] = useState<CollectionMode>(null);
   const [mediaConsent, setMediaConsent] = useState(false);
@@ -79,17 +79,18 @@ export default function CollectionClient({ slug }: { slug: string }) {
       try {
         setIsLoadingCompany(true);
         const decodedSlug = decodeURIComponent(slug).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-        const usersRef = collection(db, 'users');
-        const q1 = query(usersRef, where('companySlug', '==', decodedSlug), limit(1));
+        const bizRef = collection(db, 'businesses');
+        const q1 = query(bizRef, where('companySlug', '==', decodedSlug), limit(1));
         const snap1 = await getDocs(q1);
         if (!snap1.empty) {
           const data = snap1.docs[0].data();
-          if (isAccessLocked(data)) { setOwnerLocked(true); return; }
+          if (data.ownerLocked === true) { setOwnerLocked(true); return; }
           setTargetUserId(snap1.docs[0].id);
+          setOwnerUid(data.ownerUid || null);
           setCompanyNameDisplay(data.companyName);
           setGoogleMapsUrl(data.googleMapsUrl || null);
           setContactWhatsapp(data.contactWhatsapp || null);
-          setMembershipStatus(data.membershipStatus || 'lead');
+          setMembershipStatus(data.ownerPlan || 'free');
         }
       } catch (err) {
         console.error("Erro ao localizar empresa:", err);
@@ -108,7 +109,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
       const key = `col_view_${targetUserId}`;
       if (sessionStorage.getItem(key)) return;
       sessionStorage.setItem(key, '1');
-      fetch('/api/collection-view', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetUserId }) }).catch(() => {});
+      fetch('/api/collection-view', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ businessId: targetUserId }) }).catch(() => {});
     } catch { /* storage bloqueado: não mede */ }
   }, [targetUserId]);
 
@@ -142,7 +143,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
         fetch('/api/google-click', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ targetUserId }),
+          body: JSON.stringify({ businessId: targetUserId }),
           keepalive: true,
         }).catch(() => {});
       } catch {}
@@ -159,7 +160,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
       const res = await fetch('/api/feedback-contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetUserId, testimonialId: created.id, collection: created.collection, contact }),
+        body: JSON.stringify({ businessId: targetUserId, testimonialId: created.id, collection: created.collection, contact }),
       });
       if (res.ok) { setFollowState('sent'); return; }
       const data = await res.json().catch(() => ({}));
@@ -193,13 +194,13 @@ export default function CollectionClient({ slug }: { slug: string }) {
 
     try {
       if (videoBlob) {
-        const videoRef = ref(storage, `users/${targetUserId}/testimonials_videos/video_${Date.now()}.webm`);
+        const videoRef = ref(storage, `users/${ownerUid}/b/${targetUserId}/testimonials_videos/video_${Date.now()}.webm`);
         await uploadBytes(videoRef, videoBlob, { contentType: videoBlob.type });
         finalVideoUrl = await getDownloadURL(videoRef);
       }
 
       if (photoBlob) {
-        const photoRef = ref(storage, `users/${targetUserId}/testimonials_photos/photo_${Date.now()}.jpg`);
+        const photoRef = ref(storage, `users/${ownerUid}/b/${targetUserId}/testimonials_photos/photo_${Date.now()}.jpg`);
         await uploadBytes(photoRef, photoBlob, { contentType: photoBlob.type });
         finalPhotoUrl = await getDownloadURL(photoRef);
       }
@@ -211,7 +212,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
     }
 
     const result = await submitTestimonialAction({
-      targetUserId, 
+      businessId: targetUserId,
       destination: 'public',
       userName: userName.trim() || 'Cliente', 
       userEmail: '', 
@@ -326,7 +327,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
     );
   }
 
-  const isEnterprise = membershipStatus === 'enterprise' || membershipStatus === 'trial';
+  const isEnterprise = membershipStatus === 'pro';
   const hasMedia = !!recordedPhotoUrl || !!recordedVideoUrl;
   const shouldShowForm = rating > 0 || activeMode === 'text' || hasMedia;
   

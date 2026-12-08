@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
     const endsMs = u.trialEndsAt?.toMillis?.();
     if (!endsMs || endsMs <= Date.now()) {
       await ref.update({ membershipStatus: 'expired', planUpdatedAt: FieldValue.serverTimestamp() });
+      await syncBusinessesPlan(uid);
       return NextResponse.json({ status: 'expired' });
     }
   }

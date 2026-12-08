@@ -58,24 +58,27 @@ async function emailReminder(to: string, company: string, items: { name: string;
   }
 }
 
-/** Lembra o dono (push + e-mail) das críticas abertas há mais de 24 h. Roda no cron diário. */
+/** Lembra o dono (push + e-mail) das críticas abertas (por empresa) há mais de 24 h. Roda no cron diário. */
 export async function runStaleCriticReminders(deadlineMs: number) {
   const db = adminDb();
-  const users = await db.collection('users').where('membershipStatus', 'in', ['gold', 'enterprise', 'trial']).limit(500).get();
+  const users = await db.collection('businesses').where('ownerPlan', 'in', ['premium', 'pro']).limit(500).get();
   let notified = 0;
   for (const d of users.docs) {
     if (Date.now() > deadlineMs) break;
     const u = d.data();
+    if (u.ownerLocked === true) continue;
     const last = u.staleNoticeAt?.toMillis?.() ?? 0;
     if (Date.now() - last < MIN_GAP_H * HOUR) continue;
-    const open = await db.collection(`users/${d.id}/private_feedbacks`).where('status', '==', 'new').limit(50).get();
+    const open = await db.collection(`businesses/${d.id}/private_feedbacks`).where('status', '==', 'new').limit(50).get();
     const stale = open.docs
       .map((f) => ({ name: String(f.data().userName || 'Cliente').slice(0, 40), rating: Number(f.data().rating) || 0, h: (Date.now() - (f.data().createdAt?.toMillis?.() ?? Date.now())) / HOUR }))
       .filter((i) => i.h >= STALE_AFTER_H)
       .sort((a, b) => b.h - a.h);
     if (!stale.length) continue;
-    const pushed = await pushReminder(d.id, stale.length, stale[0].h);
-    const mailed = await emailReminder(u.email, u.companyName, stale);
+    // Push e e-mail vão para a pessoa dona (o e-mail e os aparelhos ficam na conta dela).
+    const owner = (await db.doc(`users/${u.ownerUid}`).get()).data();
+    const pushed = await pushReminder(u.ownerUid, stale.length, stale[0].h);
+    const mailed = await emailReminder(owner?.email, u.companyName, stale);
     if (pushed || mailed) {
       await d.ref.update({ staleNoticeAt: FieldValue.serverTimestamp() });
       notified++;

@@ -5,13 +5,13 @@ import { adminDb } from '@/lib/firebase-admin';
 import { SITE_URL } from '@/lib/site';
 
 /**
- * Novo feedback crítico no Inbox do dono: soma no contador `inboxNewCount` (lido junto com o perfil,
+ * Novo feedback crítico no Inbox da empresa: soma no contador `inboxNewCount` da empresa (lido junto com o perfil,
  * sem leituras extras para o selo do menu) e, nos planos pagos, manda push em segundo plano.
  * Nunca lança: falha aqui não pode derrubar o envio do depoimento.
  */
-export async function notifyOwnerNewFeedback(uid: string, opts: { clientName: string; rating: number; push: boolean }) {
+export async function notifyOwnerNewFeedback(uid: string, businessId: string, opts: { clientName: string; rating: number; push: boolean }) {
   try {
-    await adminDb().doc(`users/${uid}`).set({ inboxNewCount: FieldValue.increment(1) }, { merge: true });
+    await adminDb().doc(`businesses/${businessId}`).set({ inboxNewCount: FieldValue.increment(1) }, { merge: true });
   } catch (e) {
     console.error('[inbox-alert] contador', (e as Error).message);
   }

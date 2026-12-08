@@ -1,4 +1,5 @@
 import { findDeadTokens, getPushTokens, prunePushTokens, setPushDiag } from '@/lib/push-devices';
+import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
@@ -49,13 +50,14 @@ export async function GET(req: Request) {
     const now = Timestamp.now().toMillis();
     const over = due.docs.filter((d) => (d.data().trialEndsAt?.toMillis?.() ?? 0) <= now).slice(0, 400);
     await Promise.all(over.map((d) => d.ref.update({ membershipStatus: 'expired', planUpdatedAt: FieldValue.serverTimestamp() })));
+    await Promise.all(over.map((d) => syncBusinessesPlan(d.id)));
     trialsExpired = over.length;
   } catch (e) { console.error('[cron trial]', (e as Error).message); }
   const dow = new Date().getUTCDay(); // 0 = domingo, 6 = sábado
   if (dow === 0 || dow === 6) return NextResponse.json({ ok: true, renewals, reminders: 'weekend_skip', trialsExpired, staleCritics, retention, payNudges });
   const msg = MSGS[new Date().getUTCDate() % MSGS.length];
   const snap = await adminDb().collection('users').where('membershipStatus', 'in', PAID).get();
-  const targets = snap.docs.filter((d) => d.data().reminderPush !== false && !!d.data().companySlug);
+  const targets = snap.docs.filter((d) => d.data().reminderPush !== false && !!d.data().activeBusinessId);
   let sent = 0, noTokens = 0, failed = 0;
   const CONC = 10;
   for (let i = 0; i < targets.length; i += CONC) {

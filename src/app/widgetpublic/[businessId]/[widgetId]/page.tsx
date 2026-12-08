@@ -1,6 +1,5 @@
 'use client';
 
-import { isAccessLocked } from '@/lib/trial';
 import { useState, useMemo, useEffect, use } from 'react';
 import { useFirestore } from '@/firebase';
 import { doc, onSnapshot, collection, query, where, getDoc } from 'firebase/firestore';
@@ -13,8 +12,8 @@ import { cn } from '@/lib/utils';
  * Comportamento de Notificação Compacta (Bubble)
  * Otimizado para espaços pequenos com fundo 100% transparente e opacidade de leitura elevada (98%).
  */
-export default function WidgetPublicPage({ params }: { params: Promise<{ userId: string, widgetId: string }> }) {
-  const { userId, widgetId } = use(params);
+export default function WidgetPublicPage({ params }: { params: Promise<{ businessId: string, widgetId: string }> }) {
+  const { businessId, widgetId } = use(params);
   const db = useFirestore();
 
   const [widgetData, setWidgetData] = useState<any>(null);
@@ -46,15 +45,15 @@ export default function WidgetPublicPage({ params }: { params: Promise<{ userId:
   }, []);
 
   useEffect(() => {
-    if (!db || !userId || !widgetId) return;
+    if (!db || !businessId || !widgetId) return;
 
     const fetchUser = async () => {
-      const uSnap = await getDoc(doc(db, 'users', userId));
+      const uSnap = await getDoc(doc(db, 'businesses', businessId));
       if (uSnap.exists()) setUserData(uSnap.data());
     };
     fetchUser();
 
-    const widgetRef = doc(db, 'users', userId, 'widgets', widgetId);
+    const widgetRef = doc(db, 'businesses', businessId, 'widgets', widgetId);
     const unsubWidget = onSnapshot(widgetRef, (docSnap) => {
       if (docSnap.exists()) {
         setWidgetData(docSnap.data());
@@ -62,14 +61,14 @@ export default function WidgetPublicPage({ params }: { params: Promise<{ userId:
       setIsLoading(false);
     }, () => setIsLoading(false));
 
-    const testimonialsRef = collection(db, 'users', userId, 'testimonials');
+    const testimonialsRef = collection(db, 'businesses', businessId, 'testimonials');
     const tQuery = query(testimonialsRef, where('status', '==', 'approved'));
     const unsubTestimonials = onSnapshot(tQuery, (snapshot) => {
       setAllTestimonials(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
     });
 
     return () => { unsubWidget(); unsubTestimonials(); };
-  }, [db, userId, widgetId]);
+  }, [db, businessId, widgetId]);
 
   const filteredTestimonials = useMemo(() => {
     if (!widgetData || !allTestimonials.length) return [];
@@ -104,7 +103,7 @@ export default function WidgetPublicPage({ params }: { params: Promise<{ userId:
     };
   }, [filteredTestimonials.length]);
 
-  if (isLoading || !userData || isAccessLocked(userData) || !widgetData || filteredTestimonials.length === 0) {
+  if (isLoading || !userData || userData.ownerLocked === true || !widgetData || filteredTestimonials.length === 0) {
     return (
       <style dangerouslySetInnerHTML={{ __html: `
         html, body { background: transparent !important; background-color: transparent !important; opacity: 0 !important; }

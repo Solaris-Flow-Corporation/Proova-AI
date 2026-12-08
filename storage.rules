@@ -6,21 +6,26 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     
-    // 1. Depoimentos em Vídeo e Foto (Público)
+    // Tudo da empresa fica em users/{ownerUid}/b/{businessId}/... (a pessoa dona pode ter várias empresas).
+
+    // 1. Depoimentos em Vídeo e Foto (Público: o cliente envia sem login)
     // 'update' é necessário para o handshake de upload do SDK do Firebase.
-    match /users/{userId}/testimonials_videos/{fileName} {
-      allow read, create, update: if true;
-    }
-    
-    match /users/{userId}/testimonials_photos/{fileName} {
-      allow read, create, update: if true;
+    // Só imagem/vídeo e com limite de tamanho, para o envio público não virar hospedagem de arquivos.
+    match /users/{userId}/b/{businessId}/testimonials_videos/{fileName} {
+      allow read: if true;
+      allow create, update: if request.resource.size <= 100 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
     }
 
-    // 2. Recursos de Conta, Widgets, Logos e Página Pública (Proprietário)
-    // Permitimos leitura pública para que os logos apareçam nos sites.
-    // A escrita é restrita apenas ao dono da conta autenticado.
-    // Identidade da página pública (logo/GIF/vídeo curto): só imagem ou vídeo, até 15 MB.
-    match /users/{userId}/pp/{slug}/{fileName} {
+    match /users/{userId}/b/{businessId}/testimonials_photos/{fileName} {
+      allow read: if true;
+      allow create, update: if request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // 2. Identidade da página pública (logo/GIF/vídeo curto) da empresa: só o dono; imagem ou vídeo, até 15 MB.
+    // Leitura pública para o logo aparecer nos sites.
+    match /users/{userId}/b/{businessId}/pp/{fileName} {
       allow read: if true;
       allow create, update: if request.auth != null && request.auth.uid == userId
         && request.resource.size <= 15 * 1024 * 1024
@@ -28,12 +33,13 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Demais recursos do dono (exceto a pasta "pp", coberta acima).
+    // Demais recursos do dono. Fora daqui ficam as pastas "b" (empresas, regras acima) e "pp" (legado), que
+    // têm regras próprias: sem essa exclusão a regra genérica liberaria qualquer arquivo ao dono, sem limites.
     match /users/{userId}/{folder}/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId && folder != 'pp';
+      allow write: if request.auth != null && request.auth.uid == userId && folder != 'pp' && folder != 'b';
     }
-    
+
     // 3. Bloqueio padrão para segurança
     match /{allPaths=**} {
       allow read, write: if false;

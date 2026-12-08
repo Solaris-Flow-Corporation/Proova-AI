@@ -65,6 +65,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { useActiveBusiness } from '@/hooks/use-business';
 import { useUser, useFirestore, useCollection, useAuth, useDoc } from '@/firebase';
 import { collection, setDoc, serverTimestamp, doc, deleteDoc, getDoc } from 'firebase/firestore';
 import { toast } from '@/hooks/use-toast';
@@ -93,12 +94,15 @@ export default function WidgetsPage() {
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
+  // Empresa ativa: os widgets pertencem a ela. userData = perfil da pessoa (plano) + empresa.
+  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
+  const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
+  useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
 
   const widgetsQuery = useMemo(() => {
-    if (!db || !user) return null;
-    return collection(db, 'users', user.uid, 'widgets');
-  }, [db, user]);
+    if (!db || !businessId) return null;
+    return collection(db, 'businesses', businessId, 'widgets');
+  }, [db, businessId]);
 
   const { data: widgetsList, loading: widgetsLoading } = useCollection(widgetsQuery);
 
@@ -139,13 +143,13 @@ export default function WidgetsPage() {
       .replace(/-+/g, '-');
 
     try {
-      const widgetRef = doc(db, 'users', user.uid, 'widgets', slug);
+      const widgetRef = doc(db, 'businesses', businessId!, 'widgets', slug);
       const docSnap = await getDoc(widgetRef);
       if (docSnap.exists()) {
         slug = `${slug}-${Math.random().toString(36).substring(2, 5)}`;
       }
 
-      await setDoc(doc(db, 'users', user.uid, 'widgets', slug), {
+      await setDoc(doc(db, 'businesses', businessId!, 'widgets', slug), {
         name: newWidgetName.trim(),
         selectedTestimonialIds: [],
         createdAt: serverTimestamp(),
@@ -168,7 +172,7 @@ export default function WidgetsPage() {
   const handleConfirmDelete = async () => {
     if (!db || !user || !widgetToDelete) return;
     try {
-      await deleteDoc(doc(db, 'users', user.uid, 'widgets', widgetToDelete.id));
+      await deleteDoc(doc(db, 'businesses', businessId!, 'widgets', widgetToDelete.id));
       toast({ title: "Mural Removido" });
       setWidgetToDelete(null);
     } catch (e) {
@@ -181,7 +185,7 @@ export default function WidgetsPage() {
 <script>
   (function() {
     var iframe = document.createElement('iframe');
-    iframe.src = '${baseUrl}/widgetpublic/${user?.uid}/${wId}';
+    iframe.src = '${baseUrl}/widgetpublic/${businessId}/${wId}';
     iframe.style.position = 'fixed';
     iframe.style.bottom = '20px';
     iframe.style.left = '20px';

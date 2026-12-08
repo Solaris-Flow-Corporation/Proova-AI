@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { firestore } = initializeFirebase();
   
   const slug = decodeURIComponent(rawSlug).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const usersRef = collection(firestore, 'users');
+  const usersRef = collection(firestore, 'businesses');
   const q = query(usersRef, where('companySlug', '==', slug), limit(1));
   const snap = await getDocs(q);
 
