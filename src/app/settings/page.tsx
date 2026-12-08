@@ -69,8 +69,10 @@ import {
   AlertTitle 
 } from "@/components/ui/alert";
 import { useUser, useFirestore, useDoc, useAuth } from '@/firebase';
-import { normalizeSlugInput } from '@/lib/slug';
+import { normalizeSlugInput, slugifyCompany } from '@/lib/slug';
 import { changeCompanySlug } from '@/lib/slug-client';
+import { useActiveBusiness } from '@/hooks/use-business';
+import { createBusiness, maxBusinessesFor, BUSINESS_TYPES } from '@/lib/business';
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 import { doc, updateDoc, serverTimestamp, getDoc, writeBatch, collection, query, where, limit, getDocs } from 'firebase/firestore';
 import { signOut, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
@@ -120,11 +122,25 @@ export default function SettingsPage() {
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
+  const { business, businessId, businesses, switchBusiness, loading: bizLoading } = useActiveBusiness();
+  // Dados da empresa ativa (nome, link, Google, contadores). O perfil/plano continuam em userData.
+  const biz: any = business || {};
   const [settingsTab, setSettingsTab] = useState('perfil');
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const aba = new URLSearchParams(window.location.search).get('aba');
+    if (aba === 'empresa' || aba === 'negocio') setSettingsTab('negocio');
+    else if (aba === 'google' || aba === 'perfil') setSettingsTab(aba);
+  }, []);
+  const maxBiz = maxBusinessesFor(userData?.membershipStatus);
+  const [newBizOpen, setNewBizOpen] = useState(false);
+  const [newBizName, setNewBizName] = useState('');
+  const [newBizType, setNewBizType] = useState('clinica_estetica');
+  const [isCreatingBiz, setIsCreatingBiz] = useState(false);
   const tour = usePageTour(userDocRef, userData, 'settingsTourDone');
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Conheça as Configurações ⚙️', text: 'Aqui você ajusta seus dados, a identidade da clínica e a conexão com o Google. Vamos passar pelas 3 áreas em 1 minuto.' },
-    { target: 's-tabs', title: 'Três áreas', text: 'Perfil (seus dados e plano), Negócio (identidade e links) e Google (conexão com o Maps). Troque de área tocando nas abas.', onEnter: () => setSettingsTab('perfil') },
+    { target: 's-tabs', title: 'Três áreas', text: 'Perfil (seus dados e plano), Empresa (identidade e links) e Google (conexão com o Maps). Troque de área tocando nas abas.', onEnter: () => setSettingsTab('perfil') },
     { target: 's-plan', title: 'Seu plano', text: 'Veja o plano ativo e faça upgrade quando quiser. Se pagou com outro e-mail ou precisa da garantia de 7 dias, as opções aparecem logo abaixo.', onEnter: () => setSettingsTab('perfil') },
     { target: 's-business', title: 'Identidade comercial', text: 'Nome da empresa, link da página pública, setor, cidade e UF. Atenção: ao mudar o link (slug), os links e QR Codes já divulgados podem deixar de funcionar.', onEnter: () => setSettingsTab('negocio') },
     { target: 's-google', title: 'Conexão com o Google', text: 'Vincule o perfil da clínica no Google Maps. É isso que leva os pacientes satisfeitos a avaliar você no Google e alimenta a busca automática de avaliações.', onEnter: () => setSettingsTab('google') },
@@ -153,22 +169,23 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (userData) {
-      setName(userData.name || '');
-      setCompanyName(userData.companyName || '');
-      setCompanySlug(userData.companySlug || '');
-      setBusinessType(userData.businessType || '');
-      setCity(userData.city || '');
-      setContactWhatsapp(userData.contactWhatsapp ? formatBrWhatsapp(userData.contactWhatsapp) : '');
-      setState(userData.state || '');
-      setGooglePlaceId(userData.googlePlaceId || '');
-      setGoogleMapsUrl(userData.googleMapsUrl || '');
-    }
+    if (userData) setName(userData.name || '');
   }, [userData]);
+  useEffect(() => {
+    setCompanyName(biz.companyName || '');
+    setCompanySlug(biz.companySlug || '');
+    setBusinessType(biz.businessType || '');
+    setCity(biz.city || '');
+    setContactWhatsapp(biz.contactWhatsapp ? formatBrWhatsapp(biz.contactWhatsapp) : '');
+    setState(biz.state || '');
+    setGooglePlaceId(biz.googlePlaceId || '');
+    setGoogleMapsUrl(biz.googleMapsUrl || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessId, business?.companyName, business?.companySlug, business?.googlePlaceId, business?.googleMapsUrl]);
 
   const isAgency = useMemo(() => {
-    return userData?.businessType === 'agencia';
-  }, [userData]);
+    return biz.businessType === 'agencia';
+  }, [business]);
 
   // Resgate de plano (comprou com outro e-mail)
   const [claimEmail, setClaimEmail] = useState('');
@@ -287,7 +304,7 @@ export default function SettingsPage() {
     if (!searchQuery.trim()) return;
     setIsSearchingPlaces(true);
     try {
-      const results = await searchGooglePlaces(searchQuery, city || userData?.city, state || userData?.state);
+      const results = await searchGooglePlaces(searchQuery, city || biz.city, state || biz.state);
       setSearchResults(results);
     } catch (err) {
       toast({ variant: "destructive", title: "Erro na busca" });
@@ -307,7 +324,7 @@ export default function SettingsPage() {
       return;
     }
     try {
-      const r = await saveGooglePlace(user, { placeId: place.place_id });
+      const r = await saveGooglePlace(user, { placeId: place.place_id }, businessId);
       setGooglePlaceId(r.googlePlaceId || '');
       setGoogleMapsUrl(r.googleMapsUrl || '');
       setSearchResults([]);
@@ -322,7 +339,7 @@ export default function SettingsPage() {
     if (!user || !manualLink.trim() || isSavingLink) return;
     setIsSavingLink(true);
     try {
-      const r = await saveGooglePlace(user, { url: manualLink.trim() });
+      const r = await saveGooglePlace(user, { url: manualLink.trim() }, businessId);
       setGooglePlaceId(r.googlePlaceId || '');
       setGoogleMapsUrl(r.googleMapsUrl || '');
       setManualLink('');
@@ -337,7 +354,7 @@ export default function SettingsPage() {
   const handleUnlinkPlace = async () => {
     if (!user) return;
     try {
-      await saveGooglePlace(user, { clear: true });
+      await saveGooglePlace(user, { clear: true }, businessId);
       setGooglePlaceId('');
       setGoogleMapsUrl('');
       toast({ title: "Empresa desvinculada" });
@@ -362,7 +379,8 @@ export default function SettingsPage() {
       const credential = GoogleAuthProvider.credentialFromResult(result);
       const accessToken = credential?.accessToken;
       
-      const userRef = doc(db, 'users', user.uid);
+      if (!businessId) throw new Error('Cadastre sua empresa antes de conectar o Google.');
+      const userRef = doc(db, 'businesses', businessId);
       await updateDoc(userRef, {
         googleConnected: true,
         lastGoogleSync: serverTimestamp()
@@ -403,7 +421,7 @@ export default function SettingsPage() {
     if (!user || !db || !userData) return;
     setIsSaving(true);
 
-    const oldSlug = userData.companySlug;
+    const oldSlug = biz.companySlug;
     const newSlug = normalizeSlugInput(companySlug.trim());
     const isSlugChanging = newSlug !== oldSlug && newSlug !== '';
 
@@ -413,8 +431,8 @@ export default function SettingsPage() {
           throw new Error("A alteração de link personalizado está disponível apenas nos planos Proova AI Premium e PRO.");
         }
         // Atômica; o link antigo redireciona para o novo e a página pública acompanha.
-        const pc = ppCaps(ppPlanOf(userData.membershipStatus));
-        await changeCompanySlug(db, user.uid, oldSlug, newSlug, 'account', { selectionLimit: pc.selectionLimit, customSections: pc.customSections });
+        if (!businessId) throw new Error('Cadastre sua empresa antes.');
+        await changeCompanySlug(db, user.uid, businessId, oldSlug, newSlug);
       }
       const batch = writeBatch(db);
 
@@ -422,7 +440,6 @@ export default function SettingsPage() {
       if (contactWhatsapp.trim() && !waNormalized) throw new Error('WhatsApp inválido. Informe com DDD, por exemplo (85) 99999-9999.');
 
       const userUpdate = {
-        name: name.trim(),
         companyName: companyName.trim(),
         companySlug: newSlug || oldSlug,
         businessType,
@@ -434,7 +451,8 @@ export default function SettingsPage() {
         updatedAt: serverTimestamp()
       };
 
-      batch.update(doc(db, 'users', user.uid), userUpdate);
+      batch.update(doc(db, 'users', user.uid), { name: name.trim(), updatedAt: serverTimestamp() });
+      if (businessId) batch.update(doc(db, 'businesses', businessId), userUpdate);
       await batch.commit();
       
       toast({ title: "Configurações Salvas!", description: "Seu perfil foi atualizado com sucesso." });
@@ -442,6 +460,30 @@ export default function SettingsPage() {
       toast({ variant: "destructive", title: "Erro ao Salvar", description: err.message });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleCreateBusiness = async () => {
+    if (!user || isCreatingBiz) return;
+    const nm = newBizName.trim();
+    const slug = slugifyCompany(nm);
+    if (!slug) { toast({ variant: "destructive", title: "Nome inválido", description: "Use letras e números comuns para gerar o link." }); return; }
+    setIsCreatingBiz(true);
+    try {
+      let r = await createBusiness(await user.getIdToken(), { companyName: nm, companySlug: slug, businessType: newBizType });
+      // Nome já em uso: tenta com um sufixo curto em vez de travar a pessoa.
+      if ('error' in r && r.error === 'slug_taken') r = await createBusiness(await user.getIdToken(), { companyName: nm, companySlug: `${slug}-${Math.random().toString(36).slice(2, 5)}`, businessType: newBizType });
+      if ('error' in r) {
+        const msg = r.error === 'limit' ? `Seu plano permite ${r.max ?? maxBiz} ${(r.max ?? maxBiz) === 1 ? 'empresa' : 'empresas'}.` : r.error === 'slug_taken' ? 'Esse nome já está em uso. Tente outro.' : (r.message || 'Não foi possível criar a empresa agora.');
+        throw new Error(msg);
+      }
+      await switchBusiness(r.id).catch(() => {});
+      setNewBizName(''); setNewBizOpen(false);
+      toast({ title: "Empresa criada!", description: "Agora complete os dados dela abaixo." });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Erro ao criar empresa", description: err.message });
+    } finally {
+      setIsCreatingBiz(false);
     }
   };
 
@@ -457,7 +499,7 @@ export default function SettingsPage() {
     if (!authLoading && !user) router.replace('/login');
   }, [user, authLoading, router]);
 
-  if (authLoading || userDataLoading || (user && !userData)) {
+  if (authLoading || userDataLoading || bizLoading || (user && !userData)) {
     return <PageSkeleton />;
   }
 
@@ -494,7 +536,7 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
+      <AppSideMenu companySlug={biz.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={biz.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
 
       <main className="flex-1 p-4 md:p-8 space-y-6 md:space-y-8 max-w-5xl mx-auto w-full pt-24 md:pt-32 pb-20">
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -519,7 +561,7 @@ export default function SettingsPage() {
                  <User className="w-3.5 h-3.5 md:w-4 md:h-4" /> Perfil
               </TabsTrigger>
               <TabsTrigger value="negocio" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
-                 <Building2 className="w-3.5 h-3.5 md:w-4 md:h-4" /> Negócio
+                 <Building2 className="w-3.5 h-3.5 md:w-4 md:h-4" /> Empresa
               </TabsTrigger>
               <TabsTrigger value="google" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <MapPinned className="w-3.5 h-3.5 md:w-4 md:h-4" /> Google
@@ -670,6 +712,56 @@ export default function SettingsPage() {
            </TabsContent>
 
            <TabsContent value="negocio" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
+              <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
+                 <CardHeader className="p-6 md:p-8 pb-3">
+                    <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Suas empresas</CardTitle>
+                    <CardDescription className="text-xs font-medium">
+                      {businesses.length === 0 ? 'Cadastre sua primeira empresa para liberar o painel.' : `${businesses.length} de ${maxBiz} ${maxBiz === 1 ? 'empresa' : 'empresas'} no seu plano.`}
+                    </CardDescription>
+                 </CardHeader>
+                 <CardContent className="p-6 md:p-8 pt-2 space-y-4">
+                    {businesses.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {businesses.map((b) => (
+                          <button key={b.id} type="button" onClick={() => switchBusiness(b.id)}
+                            className={cn("px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wide border transition-all",
+                              b.id === businessId ? "bg-primary text-primary-foreground border-primary shadow-md" : "bg-muted/20 border-transparent hover:border-primary/30")}>
+                            {b.companyName}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {(businesses.length === 0 || newBizOpen) ? (
+                      <div className="space-y-4 p-4 rounded-2xl bg-muted/20">
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Nome da empresa</Label>
+                          <Input value={newBizName} onChange={(e) => setNewBizName(e.target.value)} placeholder="Ex.: Clínica Bela Vida" className="h-12 rounded-xl bg-background font-bold text-sm" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Setor de atuação</Label>
+                          <Select value={newBizType} onValueChange={setNewBizType}>
+                            <SelectTrigger className="h-12 rounded-xl bg-background font-bold text-sm"><SelectValue /></SelectTrigger>
+                            <SelectContent>{BUSINESS_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button disabled={isCreatingBiz || newBizName.trim().length < 2} onClick={handleCreateBusiness} className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] gap-2">
+                            {isCreatingBiz ? <Loader2 className="animate-spin w-4 h-4" /> : <Building2 className="w-4 h-4" />} Criar empresa
+                          </Button>
+                          {businesses.length > 0 && <Button variant="ghost" onClick={() => setNewBizOpen(false)} className="h-12 rounded-xl text-[10px] font-black uppercase">Cancelar</Button>}
+                        </div>
+                      </div>
+                    ) : businesses.length < maxBiz ? (
+                      <Button variant="outline" onClick={() => setNewBizOpen(true)} className="h-11 rounded-xl text-[10px] font-black uppercase tracking-widest">+ Nova empresa</Button>
+                    ) : (
+                      <div className="p-4 rounded-2xl bg-primary/5 text-xs font-medium flex flex-wrap items-center justify-between gap-3">
+                        <span>Você atingiu o limite de {maxBiz} {maxBiz === 1 ? 'empresa' : 'empresas'} do seu plano.{maxBiz < 5 ? ' O plano PRO permite até 5.' : ''}</span>
+                        {maxBiz < 5 && <Button size="sm" onClick={() => router.push('/pricing')} className="rounded-xl text-[10px] font-black uppercase">Ver planos</Button>}
+                      </div>
+                    )}
+                 </CardContent>
+              </Card>
+              {businesses.length > 0 && (<>
               <Card data-tour="s-business" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-4">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Identidade Comercial</CardTitle>
@@ -765,6 +857,7 @@ export default function SettingsPage() {
                     </div>
                  </CardContent>
               </Card>
+              </>)}
            </TabsContent>
 
            <TabsContent value="google" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
@@ -790,7 +883,7 @@ export default function SettingsPage() {
                           </div>
                        </div>
                        
-                       {userData?.googleConnected ? (
+                       {biz.googleConnected ? (
                          <div className="flex items-center gap-2 bg-green-500/10 text-green-600 px-4 py-2 rounded-full border border-green-500/20 animate-in zoom-in duration-500">
                             <BadgeCheck className="w-5 h-5 fill-green-500/10" />
                             <span className="text-[10px] font-black uppercase tracking-widest">Conectado</span>
@@ -849,7 +942,7 @@ export default function SettingsPage() {
                               <div className="p-3 rounded-xl bg-green-500/10 text-green-600 shrink-0"><MapPin className="w-6 h-6" /></div>
                               <div className="min-w-0">
                                  <p className="text-[10px] font-black uppercase text-green-600 tracking-widest leading-none mb-1">Empresa Vinculada</p>
-                                 <p className="text-sm font-black uppercase tracking-tight">{userData?.companyName}</p>
+                                 <p className="text-sm font-black uppercase tracking-tight">{biz.companyName}</p>
                                  <p className="text-[10px] text-muted-foreground font-mono opacity-60 truncate">{googlePlaceId || googleMapsUrl}</p>
                               </div>
                            </div>

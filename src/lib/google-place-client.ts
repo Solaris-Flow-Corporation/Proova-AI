@@ -13,12 +13,12 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Salva a empresa/link do Google pelo servidor. Lança Error com mensagem amigável em caso de falha. */
-export async function saveGooglePlace(user: User, payload: GooglePlacePayload) {
+export async function saveGooglePlace(user: User, payload: GooglePlacePayload, businessId?: string | null) {
   const idToken = await user.getIdToken();
   const res = await fetch('/api/google-place', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, ...(businessId ? { businessId } : {}) }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(MESSAGES[data?.error] || MESSAGES.server);
