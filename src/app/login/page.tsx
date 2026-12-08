@@ -45,7 +45,7 @@ export default function LoginPage() {
   useEffect(() => {
     if (!authLoading && user) {
       const convite = new URLSearchParams(window.location.search).get('convite');
-      router.replace(convite ? `/private?owner=${encodeURIComponent(convite)}` : '/dash');
+      router.replace(convite ? `/private?business=${encodeURIComponent(convite)}` : '/dash');
     }
   }, [user, authLoading, router]);
 

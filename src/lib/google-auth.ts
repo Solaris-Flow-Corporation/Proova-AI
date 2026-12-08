@@ -1,5 +1,5 @@
 import { GoogleAuthProvider, signInWithPopup, type Auth, type User } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp, type Firestore } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, collectionGroup, query, where, getDocs, limit, type Firestore } from 'firebase/firestore';
 import { isAccessLocked } from '@/lib/trial';
 import { getAttribution } from '@/lib/attribution';
 import { trackEvent } from '@/lib/track';
@@ -13,21 +13,23 @@ export function isInAppBrowser(): boolean {
   return /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|Bytedance|Snapchat|MicroMessenger|Line\//i.test(navigator.userAgent);
 }
 
-/** Para onde ir depois do login: painel (plano ativo), Inbox da equipe (convidado) ou planos. */
-export async function postLoginPath(db: Firestore, user: User, isNew: boolean, userData: any, invitedOwner?: string | null): Promise<string> {
-  // Convidado da equipe (link do e-mail traz ?convite=UID): vai direto ao Inbox, mesmo sem plano próprio.
+/** Para onde ir depois do login: painel (plano ativo), Inbox da equipe (convidado), cadastro da empresa ou planos. */
+export async function postLoginPath(db: Firestore, user: User, isNew: boolean, userData: any, invitedBusiness?: string | null): Promise<string> {
+  // Convidado da equipe (link do e-mail traz ?convite=ID_DA_EMPRESA): vai direto ao Inbox, mesmo sem plano próprio.
   try {
     const email = (user.email || '').toLowerCase();
     if (email) {
-      const owners = (await getDoc(doc(db, 'team_access', email))).data()?.owners;
-      if (Array.isArray(owners) && owners.length) {
-        if (invitedOwner && owners.includes(invitedOwner)) return `/private?owner=${invitedOwner}`;
-        if (isNew || isAccessLocked(userData)) return `/private?owner=${owners[0]}`;
+      const snap = await getDocs(query(collectionGroup(db, 'members'), where('email', '==', email), limit(20)));
+      const ids = snap.docs.map((d) => d.ref.parent.parent?.id).filter(Boolean) as string[];
+      if (ids.length) {
+        if (invitedBusiness && ids.includes(invitedBusiness)) return `/private?business=${invitedBusiness}`;
+        if (isNew || isAccessLocked(userData)) return `/private?business=${ids[0]}`;
       }
     }
   } catch { /* sem acesso de equipe */ }
-  if (!isNew && !isAccessLocked(userData)) return '/dash';
-  return '/pricing';
+  if (isNew || isAccessLocked(userData)) return '/pricing';
+  // Cadastro pelo Google não cria empresa: a pessoa cadastra em Configurações > Empresa.
+  return userData?.activeBusinessId ? '/dash' : '/settings?aba=empresa';
 }
 
 export type GoogleAuthResult = { user: User; isNew: boolean; userData: any };
@@ -39,7 +41,7 @@ export function isGoogleCancel(e: any): boolean {
 
 /**
  * Um único caminho para entrar OU criar conta com o Google (landing, /login e /signup).
- * Conta nova nasce com membershipStatus 'base' (as regras do Firestore exigem) = sem plano:
+ * A empresa NÃO é criada aqui: a pessoa cadastra em Configurações > Empresa. Conta nova nasce com membershipStatus 'base' (as regras do Firestore exigem) = sem plano:
  * o painel só abre depois da assinatura. Não pede permissões extras do Google (a conexão
  * com a ficha da empresa continua em Configurações), para o login ser de 1 toque.
  */
@@ -51,21 +53,13 @@ export async function continueWithGoogle(auth: Auth, db: Firestore): Promise<Goo
 
   const data = {
     name: result.user.displayName || 'Usuário Google',
-    companyName: 'Minha Empresa',
-    companySlug: `empresa-${Math.random().toString(36).substring(2, 7)}`,
     email: result.user.email,
-    businessType: 'clinica_estetica',
     isAdmin: false,
-    onboardingDone: false,
     membershipStatus: 'base',
-    isSetupProcessDone: false,
-    testimonialsCount: 0,
-    googleRedirectCount: 0,
     createdAt: serverTimestamp(),
     termsAccepted: true,
     termsAcceptedAt: serverTimestamp(),
     attribution: getAttribution(),
-    googleConnected: false,
   };
   await setDoc(ref, data);
   trackEvent('signup_done');

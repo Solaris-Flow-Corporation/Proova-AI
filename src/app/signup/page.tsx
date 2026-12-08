@@ -1,6 +1,7 @@
 'use client';
 
 import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
+import { createBusiness } from '@/lib/business';
 import { isAccessLocked } from '@/lib/trial';
 import { useState, useEffect } from "react";
 import Image from "next/image";
@@ -231,20 +232,12 @@ export default function SignupPage() {
       const newUser = userCredential.user;
       
       const batch = writeBatch(db);
-      batch.set(slugRef, { userId: newUser.uid, type: 'account', createdAt: serverTimestamp() });
 
       const userData = {
         name: name.trim(),
-        companyName: company.trim(),
-        companySlug: slug,
         email: email.trim().toLowerCase(),
-        businessType: businessType,
         isAdmin: false,
-          onboardingDone: false,
         membershipStatus: 'base',
-        isSetupProcessDone: false,
-        testimonialsCount: 0,
-        googleRedirectCount: 0,
         createdAt: serverTimestamp(),
         termsAccepted: true,
         termsAcceptedAt: serverTimestamp(),
@@ -254,6 +247,15 @@ export default function SignupPage() {
 
       batch.set(doc(db, "users", newUser.uid), userData);
       await batch.commit();
+
+      // A empresa é criada pelo servidor (reserva o link e respeita o limite do plano).
+      const created = await createBusiness(await newUser.getIdToken(), { companyName: company.trim(), companySlug: slug, businessType });
+      if ('error' in created) {
+        trackEvent('signup_done');
+        toast({ variant: "destructive", title: "Conta criada, falta a empresa", description: created.error === 'slug_taken' ? "Esse nome acabou de ser usado. Escolha outro nas configurações." : "Cadastre sua empresa nas configurações." });
+        router.push('/settings?aba=empresa');
+        return;
+      }
       
       trackEvent('signup_done');
       toast({ title: "Conta Criada!", description: "Bem-vindo à nova era da prova social." });
