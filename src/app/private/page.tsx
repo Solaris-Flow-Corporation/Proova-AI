@@ -37,6 +37,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUser, useFirestore, useDoc, useAuth, useCollection } from '@/firebase';
+import { useActiveBusiness, useBusinessById } from '@/hooks/use-business';
 import { doc, collection, query, orderBy, deleteDoc, updateDoc, getDocs, limit, arrayUnion, where, addDoc, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { toast } from '@/hooks/use-toast';
@@ -79,7 +80,7 @@ function TeamPanel({ f, db, uid, people }: { f: any; db: any; uid: string; peopl
   const [assignee, setAssignee] = useState<string>(f.assignee || '');
   const [note, setNote] = useState<string>(f.internalNote || '');
   const save = (data: Record<string, any>) =>
-    updateDoc(doc(db, 'users', uid, 'private_feedbacks', f.id), data).catch(() => toast({ variant: 'destructive', title: 'Não foi possível salvar' }));
+    updateDoc(doc(db, 'businesses', uid, 'private_feedbacks', f.id), data).catch(() => toast({ variant: 'destructive', title: 'Não foi possível salvar' }));
   return (
     <div className="rounded-2xl border border-dashed border-primary/20 bg-primary/5 p-3 space-y-2">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary">
@@ -106,13 +107,13 @@ function TeamAccess({ uid, db, user }: { uid: string; db: any; user: any }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
-  const q = useMemo(() => (db ? query(collection(db, 'users', uid, 'team')) : null), [db, uid]);
+  const q = useMemo(() => (db ? query(collection(db, 'businesses', uid, 'members')) : null), [db, uid]);
   const { data: members } = useCollection(q);
   const call = async (action: 'invite' | 'remove', mail: string) => {
     setBusy(true);
     try {
       const idToken = await user.getIdToken();
-      const r = await fetch('/api/team', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ action, email: mail }) });
+      const r = await fetch('/api/team', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ businessId: uid, action, email: mail }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error === 'limit' ? 'Limite de 5 pessoas.' : j.error === 'self' ? 'Esse é o seu e-mail.' : j.error === 'bad_request' ? 'E-mail inválido.' : 'Não foi possível salvar.');
       if (action === 'invite') { setEmail(''); toast({ title: 'Convite enviado', description: 'A pessoa entra com o Google usando este e-mail.' }); }
@@ -160,17 +161,30 @@ export default function PrivateInboxPage() {
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   // Convidado da equipe: abre o Inbox de outra conta com ?owner=UID (só críticas; sem curadoria, promover ou excluir).
-  const [ownerParam, setOwnerParam] = useState<string | null>(null);
+  // (?business=ID_DA_EMPRESA; sem o parâmetro vale a empresa ativa da própria conta.)
+  const [bizParam, setBizParam] = useState<string | null>(null);
   const [paramReady, setParamReady] = useState(false);
-  useEffect(() => { setOwnerParam(new URLSearchParams(window.location.search).get('owner')); setParamReady(true); }, []);
-  const isMember = !!ownerParam && !!user && ownerParam !== user.uid;
-  const ownerUid = (isMember ? ownerParam : user?.uid) as string;
-  const userDocRef = useMemo(() => (db && user && paramReady ? doc(db, 'users', ownerUid) : null), [db, user, paramReady, ownerUid]);
-  const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
-  const tour = usePageTour(isMember ? null : userDocRef, userData, 'inboxTourV2Done');
+  useEffect(() => { setBizParam(new URLSearchParams(window.location.search).get('business')); setParamReady(true); }, []);
+  const active = useActiveBusiness();
+  const isMember = paramReady && !active.loading && !!bizParam && !!user && !active.businesses.some((b) => b.id === bizParam);
+  const memberBiz = useBusinessById(isMember ? bizParam : null);
+  const ownBiz = (bizParam && active.businesses.find((b) => b.id === bizParam)) || active.business;
+  const business: any = isMember ? memberBiz.business : ownBiz;
+  const bizId = (business?.id || null) as string;
+  // Dono: perfil (plano) + empresa. Equipe: só a empresa, com o plano do dono espelhado em ownerPlan.
+  const userData = useMemo(() => {
+    if (!business) return null;
+    if (isMember) return { ...business, membershipStatus: business.ownerPlan === 'pro' ? 'enterprise' : business.ownerPlan === 'premium' ? 'gold' : 'base' } as any;
+    return { ...(active.userData || {}), ...business } as any;
+  }, [business, isMember, active.userData]);
+  const userDataLoading = !paramReady || active.loading || (isMember && memberBiz.loading);
+  const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
+  const bizRef = useMemo(() => (db && bizId ? doc(db, 'businesses', bizId) : null), [db, bizId]);
+  useEffect(() => { if (active.hasNoBusiness && !bizParam && paramReady) router.replace('/settings?aba=empresa'); }, [active.hasNoBusiness, bizParam, paramReady, router]);
+  const tour = usePageTour(isMember ? null : userDocRef, active.userData, 'inboxTourV2Done');
 
   useEffect(() => {
-    if (!authLoading && !user) { const o = new URLSearchParams(window.location.search).get('owner'); router.replace(o ? `/login?convite=${encodeURIComponent(o)}` : '/login'); }
+    if (!authLoading && !user) { const o = new URLSearchParams(window.location.search).get('business'); router.replace(o ? `/login?convite=${encodeURIComponent(o)}` : '/login'); }
   }, [user, authLoading, router]);
 
   const membershipLabel = useMemo(() => {
@@ -184,14 +198,14 @@ export default function PrivateInboxPage() {
   const isPaid = ['gold', 'enterprise', 'trial'].includes(userData?.membershipStatus);
 
   const testimonialsPendingQuery = useMemo(() => {
-    if (!db || !user) return null;
-    return query(collection(db, 'users', ownerUid, 'testimonials'), where('status', '==', 'pending'), orderBy('createdAt', 'desc'));
-  }, [db, user]);
+    if (!db || !user || !bizId) return null;
+    return query(collection(db, 'businesses', bizId, 'testimonials'), where('status', '==', 'pending'), orderBy('createdAt', 'desc'));
+  }, [db, user, bizId]);
 
   const privateFeedbacksQuery = useMemo(() => {
-    if (!db || !user) return null;
-    return query(collection(db, 'users', ownerUid, 'private_feedbacks'), orderBy('createdAt', 'desc'), limit(200));
-  }, [db, user]);
+    if (!db || !user || !bizId) return null;
+    return query(collection(db, 'businesses', bizId, 'private_feedbacks'), orderBy('createdAt', 'desc'), limit(200));
+  }, [db, user, bizId]);
 
   const { data: pendingList, loading: pendingLoading } = useCollection(testimonialsPendingQuery);
   const { data: feedbackList, loading: feedbackLoading } = useCollection(privateFeedbacksQuery);
@@ -262,8 +276,8 @@ export default function PrivateInboxPage() {
 
   // O selo do menu lê `inboxNewCount` do perfil (sem leituras extras): aqui ele se corrige sozinho.
   useEffect(() => {
-    if (!userDocRef || !userData || feedbackLoading || !feedbackList) return;
-    if (!isMember && (Number(userData.inboxNewCount) || 0) !== openCount) updateDoc(userDocRef, { inboxNewCount: openCount }).catch(() => {});
+    if (!bizRef || !userData || feedbackLoading || !feedbackList) return;
+    if (!isMember && (Number(userData.inboxNewCount) || 0) !== openCount) updateDoc(bizRef, { inboxNewCount: openCount }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openCount, feedbackLoading, !!userData]);
 
@@ -301,7 +315,7 @@ export default function PrivateInboxPage() {
 
   const firstWidgetInject = async (id: string) => {
     if (!db || !user) return;
-    const widgetsSnap = await getDocs(query(collection(db, 'users', ownerUid, 'widgets'), limit(1)));
+    const widgetsSnap = await getDocs(query(collection(db, 'businesses', bizId, 'widgets'), limit(1)));
     if (!widgetsSnap.empty) await updateDoc(widgetsSnap.docs[0].ref, { selectedTestimonialIds: arrayUnion(id) });
   };
 
@@ -309,9 +323,9 @@ export default function PrivateInboxPage() {
     if (!db || !user || isProcessing) return;
     setIsProcessing(id);
     try {
-      await updateDoc(doc(db, 'users', ownerUid, 'testimonials', id), { status: 'approved' });
+      await updateDoc(doc(db, 'businesses', bizId, 'testimonials', id), { status: 'approved' });
       await firstWidgetInject(id);
-      markFirstApproved(userDocRef, userData);
+      markFirstApproved(bizRef, userData);
       toast({ title: 'Publicado!', description: 'Avaliação aprovada e adicionada ao seu mural.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro na aprovação' });
@@ -324,7 +338,7 @@ export default function PrivateInboxPage() {
     if (!db || !user || isProcessing) return;
     setIsProcessing(id);
     try {
-      await updateDoc(doc(db, 'users', ownerUid, 'testimonials', id), { status: 'archived' });
+      await updateDoc(doc(db, 'businesses', bizId, 'testimonials', id), { status: 'archived' });
       toast({ title: 'Arquivado', description: 'A avaliação saiu da fila.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao arquivar' });
@@ -338,7 +352,7 @@ export default function PrivateInboxPage() {
     setIsProcessing(f.id);
     try {
       const nowResolved = !isResolved(f);
-      await updateDoc(doc(db, 'users', ownerUid, 'private_feedbacks', f.id), nowResolved ? { status: 'resolved', resolvedAt: serverTimestamp() } : { status: 'new', resolvedAt: null });
+      await updateDoc(doc(db, 'businesses', bizId, 'private_feedbacks', f.id), nowResolved ? { status: 'resolved', resolvedAt: serverTimestamp() } : { status: 'new', resolvedAt: null });
       toast({ title: nowResolved ? 'Marcado como resolvido' : 'Reaberto', description: nowResolved ? 'Boa! Esse cliente foi atendido.' : 'O feedback voltou para as novas.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao atualizar' });
@@ -353,7 +367,7 @@ export default function PrivateInboxPage() {
     if (!window.confirm(`Publicar este feedback de ${feedback.rating} estrela(s) na sua página pública? Ele ficará visível para qualquer pessoa.${warn}`)) return;
     setIsProcessing(feedback.id);
     try {
-      const newDocRef = await addDoc(collection(db, 'users', ownerUid, 'testimonials'), {
+      const newDocRef = await addDoc(collection(db, 'businesses', bizId, 'testimonials'), {
         userName: feedback.userName,
         userEmail: feedback.userEmail || '',
         rating: feedback.rating,
@@ -366,8 +380,8 @@ export default function PrivateInboxPage() {
         source: 'cloned_from_private',
       });
       await firstWidgetInject(newDocRef.id);
-      markFirstApproved(userDocRef, userData);
-      await deleteDoc(doc(db, 'users', ownerUid, 'private_feedbacks', feedback.id));
+      markFirstApproved(bizRef, userData);
+      await deleteDoc(doc(db, 'businesses', bizId, 'private_feedbacks', feedback.id));
       toast({ title: 'Feedback publicado', description: 'O item foi movido para os depoimentos públicos.' });
     } catch (err) {
       console.error(err);
@@ -381,7 +395,7 @@ export default function PrivateInboxPage() {
     if (!db || !user) return;
     if (!window.confirm('Excluir este feedback para sempre?')) return;
     try {
-      await deleteDoc(doc(db, 'users', ownerUid, 'private_feedbacks', id));
+      await deleteDoc(doc(db, 'businesses', bizId, 'private_feedbacks', id));
       toast({ title: 'Removido', description: 'O feedback foi excluído.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao remover' });
@@ -394,7 +408,7 @@ export default function PrivateInboxPage() {
     setGenId(f.id);
     try {
       const idToken = await user.getIdToken();
-      const r = await generateInboxReplyAction(idToken, f.id);
+      const r = await generateInboxReplyAction(idToken, f.id, bizId);
       if (!r.ok) { toast({ variant: 'destructive', title: 'Não foi possível gerar a mensagem', description: r.error }); return; }
       setOpenDraft(f.id);
       toast({ title: 'Mensagem gerada', description: `${r.remaining} resposta${r.remaining === 1 ? '' : 's'} de IA restante${r.remaining === 1 ? '' : 's'} neste mês.` });
@@ -505,7 +519,7 @@ export default function PrivateInboxPage() {
         {isMember && (
           <div className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs font-bold">Você está no Inbox de <b>{userData?.companyName || 'outra conta'}</b> como equipe: pode responder e marcar como resolvido.</div>
         )}
-        {!isMember && user && <TeamAccess uid={user.uid} db={db} user={user} />}
+        {!isMember && user && <TeamAccess uid={bizId} db={db} user={user} />}
 
         <div data-tour="i-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
@@ -629,7 +643,7 @@ export default function PrivateInboxPage() {
                       </div>
                     </div>
 
-                    {user && <TeamPanel f={f} db={db} uid={ownerUid} people={people} />}
+                    {user && <TeamPanel f={f} db={db} uid={bizId} people={people} />}
                     {categoriesOf(f).length > 0 && (
                       <div className="flex flex-wrap gap-1.5">{categoriesOf(f).map((c) => <span key={c} className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-muted-foreground">{categoryLabel(c)}</span>)}</div>
                     )}
