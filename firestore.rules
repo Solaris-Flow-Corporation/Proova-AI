@@ -106,27 +106,10 @@ service cloud.firestore {
 
     // Regras para a coleção de usuários e subcoleções
     match /users/{userId} {
-      // Contadores que o servidor do Proova atualiza SEM login (páginas públicas e envio de
-      // depoimentos). Só podem mudar de 1 em 1.
-      function counterOk(key) {
-        let changed = request.resource.data.diff(resource.data).affectedKeys();
-        return !changed.hasAny([key])
-          || request.resource.data[key] == resource.data.get(key, 0) + 1;
-      }
-
-      function isCounterBump() {
-        return request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['googleRedirectCount', 'ppVisitCount', 'whatsappClickCount'])
-          && counterOk('googleRedirectCount')
-          && counterOk('ppVisitCount')
-          && counterOk('whatsappClickCount');
-      }
-
-      // Leitura de um usuário pelo ID continua pública (páginas públicas e widgets).
-      // Listagem só com limit(1): impede varrer todos os usuários de uma vez.
-      // Administradores listam tudo pela Regra Mestra no fim do arquivo.
-      allow get: if true;
-      allow list: if request.query.limit <= 1;
+      // PRIVADO: perfil e cobrança da pessoa. Só ela lê (admin pela Regra Mestra; o servidor usa o Admin SDK).
+      // Dados públicos da empresa (nome, link, plano) ficam em businesses/{id}.
+      allow get: if request.auth != null && request.auth.uid == userId;
+      allow list: if false;
 
       // Criação: só o próprio usuário logado, e nunca como admin nem com plano pago.
       allow create: if request.auth != null
@@ -134,18 +117,13 @@ service cloud.firestore {
         && request.resource.data.isAdmin == false
         && request.resource.data.membershipStatus == 'base';
 
-      // Atualização:
-      // 1) o dono edita o próprio perfil, mas NUNCA os campos controlados pelo servidor
-      //    (admin, plano, período de teste e controle da busca de avaliações);
-      // 2) visitantes sem login só podem somar +1 nos contadores acima.
-      //    O plano é ativado só pelo webhook da Cakto (firebase-admin).
-      allow update: if
-        (request.auth != null
-          && request.auth.uid == userId
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-               'isAdmin', 'membershipStatus', 'trialUsed', 'trialStartedAt', 'trialEndsAt', 'planUpdatedAt', 'planActivatedAt',
-               'caktoSubscriptionId', 'billingEmail', 'email', 'lastReviewSyncAt', 'lastReviewRunId']))
-        || isCounterBump();
+      // Atualização: o dono edita o próprio perfil, mas NUNCA os campos controlados pelo servidor
+      // (admin, plano e período de teste). O plano é ativado só pelo webhook da Cakto (firebase-admin).
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+             'isAdmin', 'membershipStatus', 'trialUsed', 'trialStartedAt', 'trialEndsAt', 'planUpdatedAt', 'planActivatedAt',
+             'caktoSubscriptionId', 'billingEmail', 'email']);
 
       allow delete: if request.auth != null && request.auth.uid == userId;
       
@@ -166,54 +144,6 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['token', 'ua', 'createdAt', 'lastSeenAt'])
           && request.resource.data.token is string
           && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 400;
-      }
-
-      // Avaliações do Google (gravadas só pelo servidor via firebase-admin).
-      // O dono lê e só pode mudar o andamento (status/copiedAt).
-      match /googleReviews/{reviewId} {
-        allow read: if request.auth != null && request.auth.uid == userId;
-        allow update: if request.auth != null && request.auth.uid == userId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'copiedAt'])
-          && request.resource.data.status in ['pending', 'copied', 'dismissed', 'replied'];
-        allow create, delete: if false;
-      }
-
-      // Página Pública (PP)
-      match /pp/{slug} {
-        allow read: if true;
-        allow create, update: if request.auth != null && request.auth.uid == userId
-          && ppWithinLimits(userId, request.resource.data);
-        allow delete: if request.auth != null && request.auth.uid == userId;
-      }
-
-      // Depoimentos Públicos (Abertos para leitura de widgets externos)
-      match /testimonials/{testimonialId} {
-        allow read: if true;
-        // Criação só pelo servidor (Admin SDK, em submitTestimonialAction) ou pelo próprio dono (promover uma crítica).
-        allow create: if request.auth != null && request.auth.uid == userId;
-        allow update, delete: if request.auth != null && (request.auth.uid == userId || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true);
-      }
-
-      // Feedbacks Privados (Inbox)
-      // Equipe com acesso ao Inbox: convites gravados só pelo servidor (/api/team). Chave = e-mail em minúsculas.
-      match /team/{memberId} {
-        allow read: if request.auth != null && request.auth.uid == userId;
-        allow write: if false;
-      }
-
-      match /private_feedbacks/{feedbackId} {
-        // Criação só pelo servidor (Admin SDK). Ninguém grava direto aqui.
-        allow create: if false;
-        allow read, update: if request.auth != null && (request.auth.uid == userId
-          || (request.auth.token.email_verified == true
-              && exists(/databases/$(database)/documents/users/$(userId)/team/$(request.auth.token.email.lower()))));
-        allow delete: if request.auth != null && request.auth.uid == userId;
-      }
-
-      // Configurações de Widgets (Abertos para leitura do script oficial)
-      match /widgets/{widgetId} {
-        allow read: if true;
-        allow update, create, delete: if request.auth != null && request.auth.uid == userId;
       }
     }
 
@@ -244,7 +174,7 @@ service cloud.firestore {
         (request.auth != null
           && request.auth.uid == resource.data.ownerUid
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-               'ownerUid', 'createdAt', 'lastReviewSyncAt', 'lastReviewRunId']))
+               'ownerUid', 'createdAt', 'lastReviewSyncAt', 'lastReviewRunId', 'ownerPlan', 'ownerLocked']))
         || isCounterBump();
 
       // Avaliações do Google (gravadas só pelo servidor via firebase-admin).
@@ -327,11 +257,5 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
-    // Índice "em quais Inboxes este e-mail tem acesso": só o servidor grava; o próprio e-mail lê.
-    match /team_access/{emailId} {
-      allow read: if request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() == emailId;
-      allow write: if false;
-    }
   }
 }
