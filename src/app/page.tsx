@@ -653,10 +653,13 @@ export default function Home() {
   const pricingRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    // Injeta o widget apenas na Landing Page com ciclo de vida controlado
+    // Injeta o widget apenas na Landing Page com ciclo de vida controlado.
+    // O widget de demonstração é de uma empresa: defina NEXT_PUBLIC_DEMO_WIDGET_PATH=<idDaEmpresa>/<idDoWidget> (sem ele, não aparece).
+    const demoPath = process.env.NEXT_PUBLIC_DEMO_WIDGET_PATH;
+    if (!demoPath) return;
     const iframe = document.createElement('iframe');
     iframe.id = 'proova-mural-widget';
-    iframe.src = 'https://www.useproovaai.com.br/widgetpublic/EE6Mqdqq4Pc4maNgFy7rNq52ms13/primeiromuralproova';
+    iframe.src = `https://www.useproovaai.com.br/widgetpublic/${demoPath}`;
     iframe.style.position = 'fixed';
     iframe.style.bottom = '20px';
     iframe.style.left = '20px';
