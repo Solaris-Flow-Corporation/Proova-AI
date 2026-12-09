@@ -25,7 +25,7 @@ export function useActiveBusiness() {
     () => (db && user ? query(collection(db, 'businesses'), where('ownerUid', '==', user.uid)) : null),
     [db, user]
   );
-  const { data: list, loading: listLoading } = useCollection<any>(listQuery);
+  const { data: list, loading: listLoading, error: listError } = useCollection<any>(listQuery);
 
   const businesses = useMemo<Business[]>(
     () => ((list as Business[] | null) || []).slice().sort((a: any, b: any) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)),
@@ -36,7 +36,11 @@ export function useActiveBusiness() {
     [businesses, userData?.activeBusinessId]
   );
 
-  const loading = authLoading || (!!user && (userLoading || listLoading));
+  // useCollection/useDoc têm um render em que a consulta já existe mas `loading` ainda está false e `data` é null
+  // (antes do efeito rodar). Sem esta checagem, "sem empresa" aparecia por um instante e as telas
+  // redirecionavam para Configurações antes de a lista chegar. Só vale "carregado" com a lista em mãos (ou erro).
+  const listPending = !!listQuery && list === null && !listError;
+  const loading = authLoading || (!!user && (userLoading || listLoading || listPending));
 
   const switchBusiness = useCallback(
     async (id: string) => {
