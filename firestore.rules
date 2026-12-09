@@ -90,13 +90,6 @@ service cloud.firestore {
     // Sem acesso público: antes a listagem aberta expunha os IPs de quem enviou depoimentos.
     // (Regra Mestra no fim do arquivo: só admin.)
 
-    // Regras para Estatísticas de Conversão
-    // (Nenhum código do app usa esta coleção hoje. Leitura pública continua; escrita só admin,
-    // pela Regra Mestra no fim do arquivo.)
-    match /platform_stats/{statsId} {
-      allow read: if true;
-    }
-
     // Analytics próprio (funil de aquisição). Escrita só pelo servidor (Admin SDK); leitura só admin.
     match /analytics_daily/{day} {
       allow read: if request.auth != null &&
