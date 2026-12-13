@@ -71,3 +71,14 @@ export async function createBusiness(idToken: string, input: BusinessInput): Pro
     return { error: 'server_error' };
   }
 }
+
+/** Vocabulário por categoria, para o painel falar a língua do negócio (cliente, paciente, hóspede...). */
+export type Vocab = { cliente: string; clientes: string; empresa: string; atendimento: string };
+const VOCABS: Record<string, Vocab> = {
+  clinica: { cliente: 'paciente', clientes: 'pacientes', empresa: 'clínica', atendimento: 'consulta' },
+  hotel: { cliente: 'hóspede', clientes: 'hóspedes', empresa: 'hospedagem', atendimento: 'estadia' },
+  restaurante: { cliente: 'cliente', clientes: 'clientes', empresa: 'restaurante', atendimento: 'visita' },
+  salao: { cliente: 'cliente', clientes: 'clientes', empresa: 'salão', atendimento: 'atendimento' },
+};
+const DEFAULT_VOCAB: Vocab = { cliente: 'cliente', clientes: 'clientes', empresa: 'empresa', atendimento: 'atendimento' };
+export function vocabFor(type?: string | null): Vocab { return (type && VOCABS[type]) || DEFAULT_VOCAB; }

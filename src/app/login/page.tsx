@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, Loader2, Mail, Lock, Eye, EyeOff, CheckCircle2, Timer } from 'lucide-react';
 import { startPilot, pilotUsedHere } from '@/lib/pilot';
+import { BUSINESS_TYPES } from '@/lib/business';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { getAttribution } from '@/lib/attribution';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
@@ -107,11 +108,12 @@ export default function LoginPage() {
     }
   };
 
-  const handlePilot = async () => {
+  const [pilotPicking, setPilotPicking] = useState(false);
+  const handlePilot = async (businessType: string) => {
     if (!auth || isPilotLoading) return;
     setIsPilotLoading(true);
     try {
-      await startPilot(auth);
+      await startPilot(auth, businessType);
       router.push('/dash'); // a tela de login também redireciona sozinha quando a conta anônima entra
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Piloto indisponível', description: e?.message || 'Tente novamente.' });
@@ -271,13 +273,28 @@ export default function LoginPage() {
           </p>
 
           {!pilotUsed && (
-            <p className="text-center">
-              <button type="button" onClick={handlePilot} disabled={isPilotLoading || isLoading || isGoogleLoading}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground/70 hover:text-primary transition-colors disabled:opacity-50">
-                {isPilotLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Timer className="h-3 w-3" />}
-                Fazer um piloto de 5 minutos
-              </button>
-            </p>
+            <div className="text-center space-y-3">
+              {!pilotPicking ? (
+                <button type="button" onClick={() => setPilotPicking(true)} disabled={isPilotLoading || isLoading || isGoogleLoading}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground/70 hover:text-primary transition-colors disabled:opacity-50">
+                  <Timer className="h-3 w-3" />
+                  Iniciar demo de 5 minutos
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-muted-foreground">Qual é o seu tipo de negócio? A demo vai usar a sua realidade.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {BUSINESS_TYPES.map((b) => (
+                      <button key={b.value} type="button" onClick={() => handlePilot(b.value)} disabled={isPilotLoading}
+                        className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2.5 text-left text-xs font-bold hover:border-primary hover:text-primary transition-colors disabled:opacity-50">
+                        {isPilotLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" /> : <span className="text-base shrink-0">{b.emoji}</span>}
+                        <span className="leading-tight">{b.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </main>
