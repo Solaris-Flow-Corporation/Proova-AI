@@ -135,7 +135,7 @@ export default function SettingsPage() {
   const maxBiz = maxBusinessesFor(userData?.membershipStatus);
   const [newBizOpen, setNewBizOpen] = useState(false);
   const [newBizName, setNewBizName] = useState('');
-  const [newBizType, setNewBizType] = useState('clinica_estetica');
+  const [newBizType, setNewBizType] = useState('clinica');
   const [isCreatingBiz, setIsCreatingBiz] = useState(false);
   const tour = usePageTour(userDocRef, userData, 'settingsTourDone');
   const tourSteps: TourStep[] = useMemo(() => [
@@ -741,7 +741,7 @@ export default function SettingsPage() {
                           <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Setor de atuação</Label>
                           <Select value={newBizType} onValueChange={setNewBizType}>
                             <SelectTrigger className="h-12 rounded-xl bg-background font-bold text-sm"><SelectValue /></SelectTrigger>
-                            <SelectContent>{BUSINESS_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
+                            <SelectContent>{BUSINESS_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.emoji} {t.label}</SelectItem>)}</SelectContent>
                           </Select>
                         </div>
                         <div className="flex gap-2">
@@ -813,13 +813,7 @@ export default function SettingsPage() {
                                    <SelectValue placeholder="Selecione..." />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-xl border-primary/10">
-                                   <SelectItem value="agencia" className="font-medium text-xs">🚀 Agência Digital</SelectItem>
-                                   <SelectItem value="clinica_estetica" className="font-medium text-xs">✨ Clínica de Estética</SelectItem>
-                                   <SelectItem value="harmonizacao" className="font-medium text-xs">💎 Harmonização Facial</SelectItem>
-                                   <SelectItem value="biomedico" className="font-medium text-xs">🧬 Biomédico(a) Esteta</SelectItem>
-                                   <SelectItem value="esteticista" className="font-medium text-xs">🧴 Esteticista</SelectItem>
-                                   <SelectItem value="dentista" className="font-medium text-xs">🦷 Dentista (Harmonização)</SelectItem>
-                                   <SelectItem value="dermatologista" className="font-medium text-xs">🏥 Dermatologista</SelectItem>
+                                   {BUSINESS_TYPES.map((t) => <SelectItem key={t.value} value={t.value} className="font-medium text-xs">{t.emoji} {t.label}</SelectItem>)}
                                 </SelectContent>
                              </Select>
                           </div>

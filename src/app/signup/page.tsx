@@ -1,7 +1,7 @@
 'use client';
 
 import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
-import { createBusiness } from '@/lib/business';
+import { createBusiness, BUSINESS_TYPES } from '@/lib/business';
 import { isAccessLocked } from '@/lib/trial';
 import { useState, useEffect } from "react";
 import Image from "next/image";
@@ -349,13 +349,7 @@ export default function SignupPage() {
                       <SelectValue placeholder="Selecione sua categoria..." />
                     </SelectTrigger>
                     <SelectContent className="max-h-80 rounded-2xl">
-                      <SelectItem value="agencia">Agência de Marketing / Publicidade</SelectItem>
-                      <SelectItem value="clinica_estetica">Clínica de Estética</SelectItem>
-                      <SelectItem value="harmonizacao">Harmonização Facial</SelectItem>
-                      <SelectItem value="biomedico">Biomédico(a) Esteta</SelectItem>
-                      <SelectItem value="esteticista">Esteticista</SelectItem>
-                      <SelectItem value="dentista">Dentista (Harmonização)</SelectItem>
-                      <SelectItem value="dermatologista">Dermatologista</SelectItem>
+                      {BUSINESS_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.emoji} {t.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
