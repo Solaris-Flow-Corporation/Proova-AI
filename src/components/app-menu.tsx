@@ -112,7 +112,7 @@ export function AppSideMenu({
   const inboxBadge = (pendingCount || 0) + (Number((business as any)?.inboxNewCount) || 0);
   // Avisos no celular (planos pagos): renova o token em silêncio a cada sessão e oferece ativar/testar aqui,
   // para o usuário não depender de ter visitado uma página específica.
-  const isPaid = ['gold', 'enterprise', 'trial'].includes(me?.membershipStatus);
+  const isPaid = ['gold', 'enterprise', 'trial', 'pilot'].includes(me?.membershipStatus);
   const [pushPerm, setPushPerm] = useState<'' | 'granted' | 'default' | 'denied' | 'unsupported'>('');
   const [pushBusy, setPushBusy] = useState(false);
   const [pushOff, setPushOffState] = useState(false);

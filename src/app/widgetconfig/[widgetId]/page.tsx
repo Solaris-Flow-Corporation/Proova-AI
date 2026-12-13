@@ -116,7 +116,7 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
   const [isEmbedDialogOpen, setIsEmbedDialogOpen] = useState(false);
   const [baseUrl, setBaseUrl] = useState('');
 
-  const isEnterprise = userData?.membershipStatus === 'enterprise';
+  const isEnterprise = userData?.membershipStatus === 'enterprise' || userData?.membershipStatus === 'pilot';
   const isGoldPlan = isEnterprise || userData?.membershipStatus === 'gold' || userData?.membershipStatus === 'trial';
   const SELECTION_LIMIT = isEnterprise ? Infinity : (isGoldPlan ? 50 : 5);
 

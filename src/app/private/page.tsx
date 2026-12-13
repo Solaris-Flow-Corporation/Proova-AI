@@ -195,7 +195,7 @@ export default function PrivateInboxPage() {
     if (status === 'expired') return 'EXPIRADO';
     return 'SEM PLANO';
   }, [userData]);
-  const isPaid = ['gold', 'enterprise', 'trial'].includes(userData?.membershipStatus);
+  const isPaid = ['gold', 'enterprise', 'trial', 'pilot'].includes(userData?.membershipStatus);
 
   const testimonialsPendingQuery = useMemo(() => {
     if (!db || !user || !bizId) return null;

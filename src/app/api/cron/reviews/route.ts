@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const MIN_GAP_MS = 12 * 60 * 60 * 1000; // não repete quem acabou de atualizar (ex.: "Atualizar agora")
   // Quem está há mais tempo sem atualizar vai primeiro (se o tempo acabar, o resto fica para o dia seguinte).
   const queue = snap.docs
-    .filter((d) => !!d.data().googlePlaceId && d.data().ownerLocked !== true)
+    .filter((d) => !!d.data().googlePlaceId && d.data().ownerLocked !== true && d.data().isDemo !== true)
     .filter((d) => {
       const last = d.data().lastReviewSyncAt?.toMillis?.() ?? 0;
       if (Date.now() - last < MIN_GAP_MS) { skipped++; return false; }

@@ -127,7 +127,7 @@ export default function MetricsPage() {
 
   const isPremiumUser = useMemo(() => {
     const status = userData?.membershipStatus;
-    return status === 'gold' || status === 'enterprise' || status === 'trial';
+    return status === 'gold' || status === 'enterprise' || status === 'trial' || status === 'pilot';
   }, [userData]);
 
   const testimonialsQuery = useMemo(() => {

@@ -31,6 +31,7 @@ export async function POST(req: Request) {
   if (!owned) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const user = owned.data;
   if (!isEligiblePlan(user.ownerPlan)) return NextResponse.json({ error: 'plan' }, { status: 403 });
+  if (user.isDemo === true) return NextResponse.json({ ok: true, demo: true });
   if (!user.googlePlaceId) return NextResponse.json({ error: 'no_place' }, { status: 400 });
 
   const last = user.lastReviewSyncAt?.toMillis?.() ?? 0;

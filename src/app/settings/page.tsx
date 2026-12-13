@@ -282,7 +282,7 @@ export default function SettingsPage() {
 
   const isPremiumUser = useMemo(() => {
     const status = userData?.membershipStatus;
-    return status === 'gold' || status === 'enterprise' || status === 'trial';
+    return status === 'gold' || status === 'enterprise' || status === 'trial' || status === 'pilot';
   }, [userData]);
 
   const isMapsLinkValid = useMemo(() => {
@@ -682,7 +682,7 @@ export default function SettingsPage() {
                 </Card>
               )}
 
-              {(userData?.membershipStatus === 'gold' || userData?.membershipStatus === 'enterprise') && (
+              {(userData?.membershipStatus === 'gold' || userData?.membershipStatus === 'enterprise' || userData?.membershipStatus === 'pilot') && (
                 <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                    <CardHeader className="p-6 md:p-8 pb-4">
                       <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Shield className="w-5 h-5 text-primary" /> Garantia de 7 dias</CardTitle>

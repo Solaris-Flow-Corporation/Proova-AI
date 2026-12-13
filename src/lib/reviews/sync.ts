@@ -45,7 +45,7 @@ export async function ingestDataset(businessId: string, datasetId: string): Prom
   const bizSnap = await db.doc(`businesses/${businessId}`).get();
   if (!bizSnap.exists) throw new Error('Empresa não encontrada.');
   const biz = bizSnap.data()!;
-  if (!isEligiblePlan(biz.ownerPlan) || biz.ownerLocked === true) return { saved: 0, skipped: 0 };
+  if (!isEligiblePlan(biz.ownerPlan) || biz.ownerLocked === true || biz.isDemo === true) return { saved: 0, skipped: 0 };
   // A cota de IA e o plano ficam na conta da pessoa dona.
   const uid: string = biz.ownerUid;
   const ownerSnap = await db.doc(`users/${uid}`).get();

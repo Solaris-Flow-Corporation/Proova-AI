@@ -211,7 +211,7 @@ export default function DashPage() {
   useEffect(() => {
     try { setTourForced(new URLSearchParams(window.location.search).get('tour') === '1'); } catch {}
   }, []);
-  const showTour = !tourClosed && !activeHash && !isAccessLocked(userData as any) && (tourForced || (userData as any)?.onboardingDone === false);
+  const showTour = !tourClosed && !activeHash && !isAccessLocked(userData as any) && !(userData as any)?.isDemo && (tourForced || (userData as any)?.onboardingDone === false);
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Bem-vindo ao Proova AI! 👋', text: 'Em menos de 1 minuto você vai conhecer o painel e saber por onde começar. Dá pra pular quando quiser.' },
     { target: 'menu', title: 'Menu de navegação', text: 'Aqui ficam a localização, o Google Maps, o link de coleta, o Link in Bio, o cartaz de balcão, a identidade da marca e as configurações da conta.' },
@@ -282,7 +282,7 @@ export default function DashPage() {
 
   const isPremiumUser = useMemo(() => {
     const status = userData?.membershipStatus;
-    return status === 'gold' || status === 'enterprise' || status === 'trial';
+    return status === 'gold' || status === 'enterprise' || status === 'trial' || status === 'pilot';
   }, [userData]);
 
   const isAgency = useMemo(() => userData?.businessType === 'agencia', [userData]);
@@ -441,7 +441,7 @@ export default function DashPage() {
   const isSetupComplete = completedStepsCount === setupSteps.length;
   // Aviso discreto: só localização e Google Maps (a "coleta ativa" não é pendência de configuração).
   const pendingSetup = useMemo(() => {
-    if (userDataLoading || !userData) return null;
+    if (userDataLoading || !userData || userData.isDemo) return null;
     const missing = setupSteps.filter((st) => st.id !== 'collect' && !st.completed);
     if (missing.length === 0) return null;
     return { labels: missing.map((m) => m.label).join(' e '), action: missing[0].action };
@@ -784,7 +784,7 @@ export default function DashPage() {
                     </div>
                     <LinkShareBox url={collectionLink} label="Link de coleta" shareMessage="Conta pra gente como foi seu atendimento, leva menos de 1 minuto:" onCopy={copyToClipboard} onShare={markLinkShared} />
                     <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Dica: envie pelo WhatsApp logo após a consulta, quando a experiência ainda está fresca.</p>
-                    {['gold', 'enterprise', 'trial'].includes(userData?.membershipStatus) && (
+                    {['gold', 'enterprise', 'trial', 'pilot'].includes(userData?.membershipStatus) && (
                       <div className="flex items-center gap-3 rounded-2xl border bg-muted/20 px-4 py-3">
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-black">Lembrete diário no celular</p>

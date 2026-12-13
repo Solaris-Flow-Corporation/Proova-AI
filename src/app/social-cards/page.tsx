@@ -169,7 +169,7 @@ export default function SocialCardsPage() {
 
   const isPremiumUser = useMemo(() => {
     const status = userData?.membershipStatus;
-    return status === 'gold' || status === 'enterprise' || status === 'trial';
+    return status === 'gold' || status === 'enterprise' || status === 'trial' || status === 'pilot';
   }, [userData]);
 
   // Nunca lemos a coleção inteira (cada documento lido é cobrado): 1ª página de 15 em tempo real
