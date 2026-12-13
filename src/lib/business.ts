@@ -10,14 +10,12 @@
  */
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 
-export const BUSINESS_TYPES: { value: string; label: string }[] = [
-  { value: 'agencia', label: 'Agência de Marketing / Publicidade' },
-  { value: 'clinica_estetica', label: 'Clínica de Estética' },
-  { value: 'harmonizacao', label: 'Harmonização Facial' },
-  { value: 'biomedico', label: 'Biomédico(a) Esteta' },
-  { value: 'esteticista', label: 'Esteticista' },
-  { value: 'dentista', label: 'Dentista (Harmonização)' },
-  { value: 'dermatologista', label: 'Dermatologista' },
+/** Categorias simples: cada uma vale para o ramo inteiro (Clínica = qualquer clínica; Hotel e pousada = hospedagem). */
+export const BUSINESS_TYPES: { value: string; label: string; emoji: string }[] = [
+  { value: 'clinica', label: 'Clínica (qualquer especialidade)', emoji: '🏥' },
+  { value: 'hotel', label: 'Hotel e pousada', emoji: '🏨' },
+  { value: 'restaurante', label: 'Restaurante', emoji: '🍽️' },
+  { value: 'salao', label: 'Salão e barbearia', emoji: '💇' },
 ];
 
 export type Business = {

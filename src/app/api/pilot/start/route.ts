@@ -64,7 +64,7 @@ export async function POST(req: Request) {
     batch.create(ref, userDoc);
     batch.create(db.doc(`slugs/${pilotSlug}`), { userId: uid, businessId: bizRef.id, type: 'account', createdAt: FieldValue.serverTimestamp() });
     batch.create(bizRef, {
-      ownerUid: uid, companyName: 'Minha Empresa', companySlug: pilotSlug, businessType: 'clinica_estetica',
+      ownerUid: uid, companyName: 'Minha Empresa', companySlug: pilotSlug, businessType: 'clinica',
       onboardingDone: false, isSetupProcessDone: false, googleConnected: false,
       testimonialsCount: 0, collectionViewCount: 0, ppVisitCount: 0, googleRedirectCount: 0, whatsappClickCount: 0, inboxNewCount: 0,
       ...planFieldsFor(userDoc as any),
