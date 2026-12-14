@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { PILOT_MS } from '@/lib/trial';
+import { seedDemoData, demoTypeOrDefault, demoCompanyName, DEMO_COUNTERS, DEMO_PLACE_ID, DEMO_MAPS_URL } from '@/lib/demo-seed';
 
 /** Máximo de pilotos novos por IP por dia (cada piloto é uma conta anônima nova). */
 const MAX_PER_IP_PER_DAY = 5;
@@ -20,6 +21,9 @@ export async function POST(req: Request) {
   try { decoded = await adminAuth().verifyIdToken(idToken); } catch { return NextResponse.json({ error: 'unauthorized' }, { status: 401 }); }
   if (decoded?.firebase?.sign_in_provider !== 'anonymous') return NextResponse.json({ error: 'not_anonymous' }, { status: 403 });
   const uid: string = decoded.uid;
+  let bodyType: unknown = null;
+  try { bodyType = (await req.json())?.businessType; } catch {}
+  const businessType = demoTypeOrDefault(bodyType);
 
   try {
     const db = adminDb();
@@ -64,12 +68,14 @@ export async function POST(req: Request) {
     batch.create(ref, userDoc);
     batch.create(db.doc(`slugs/${pilotSlug}`), { userId: uid, businessId: bizRef.id, type: 'account', createdAt: FieldValue.serverTimestamp() });
     batch.create(bizRef, {
-      ownerUid: uid, companyName: 'Minha Empresa', companySlug: pilotSlug, businessType: 'clinica',
-      onboardingDone: false, isSetupProcessDone: false, googleConnected: false,
-      testimonialsCount: 0, collectionViewCount: 0, ppVisitCount: 0, googleRedirectCount: 0, whatsappClickCount: 0, inboxNewCount: 0,
+      ownerUid: uid, companyName: demoCompanyName(businessType), companySlug: pilotSlug, businessType,
+      isDemo: true, onboardingDone: true, isSetupProcessDone: true, googleConnected: true,
+      googlePlaceId: DEMO_PLACE_ID, googleMapsUrl: DEMO_MAPS_URL, contactWhatsapp: '5585999990000',
+      ...DEMO_COUNTERS,
       ...planFieldsFor(userDoc as any),
       createdAt: FieldValue.serverTimestamp(),
     });
+    seedDemoData(db, batch, bizRef.id, businessType);
     await batch.commit();
     return NextResponse.json({ ok: true, endsAt, now: Date.now() });
   } catch (e) {

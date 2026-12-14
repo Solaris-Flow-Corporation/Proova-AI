@@ -8,7 +8,8 @@
 export type PPPlan = 'free' | 'premium' | 'pro';
 
 export function ppPlanOf(membershipStatus?: string | null): PPPlan {
-  if (membershipStatus === 'enterprise') return 'pro';
+  // Piloto (demo de 5 min) sempre tem os benefícios do plano pago mais alto.
+  if (membershipStatus === 'enterprise' || membershipStatus === 'pilot') return 'pro';
   if (membershipStatus === 'gold' || membershipStatus === 'trial') return 'premium';
   return 'free';
 }

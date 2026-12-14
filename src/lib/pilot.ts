@@ -8,7 +8,7 @@ export function pilotUsedHere(): boolean {
 }
 
 /** Cria a conta anônima e começa o piloto de 5 minutos no servidor. Lança Error com mensagem amigável. */
-export async function startPilot(auth: Auth): Promise<void> {
+export async function startPilot(auth: Auth, businessType = 'clinica'): Promise<void> {
   let cred;
   try {
     cred = await signInAnonymously(auth);
@@ -19,7 +19,7 @@ export async function startPilot(auth: Auth): Promise<void> {
     throw new Error('Não foi possível iniciar o piloto agora. Tente novamente.');
   }
   const token = await cred.user.getIdToken();
-  const r = await fetch('/api/pilot/start', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  const r = await fetch('/api/pilot/start', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ businessType }) });
   if (!r.ok) {
     await auth.signOut().catch(() => {});
     throw new Error(r.status === 429 ? 'Muitos pilotos iniciados a partir desta rede hoje. Crie sua conta para continuar.' : 'Não foi possível iniciar o piloto agora. Tente novamente.');
@@ -51,7 +51,7 @@ export async function upgradePilotWithGoogle(auth: Auth): Promise<{ existing: bo
   if (!existing) {
     // O token antigo ainda diz "anônimo": renova para o servidor ver o Google vinculado.
     const token = await auth.currentUser!.getIdToken(true);
-    const r = await fetch('/api/pilot/convert', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    const r = await fetch('/api/pilot/convert', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ businessType }) });
     if (!r.ok) throw new Error('Não foi possível concluir a conta. Tente novamente.');
   }
   return { existing };

@@ -1,5 +1,6 @@
 'use client';
 
+import { vocabFor, capFirst } from '@/lib/business';
 import { sanitizeHtml } from '@/lib/safe-html';
 import { AppSideMenu } from '@/components/app-menu';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -911,6 +912,7 @@ export default function PPEditorPage() {
   // Empresa ativa: a página pública é dela. userData = perfil da pessoa (plano) + empresa.
   const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
   const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
+  const vocab = vocabFor((userData as any)?.businessType);
   useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
   const tour = usePageTour(userDocRef, userData, 'editorTourDone');
   const swipe = useSwipeClose(() => setIsSheetOpen(false));
@@ -922,11 +924,11 @@ export default function PPEditorPage() {
         ? { target: 'e-panel', title: 'Painel de edição', text: 'Cores, seleção de depoimentos, textos, blocos (Sobre, Horários, Perguntas, Mapa), layout e contato. Use as abas no topo do painel.' }
         : { target: 'e-panel-btn', title: 'Menu de edição', text: 'Toque aqui para abrir cores, depoimentos, textos, blocos, layout e contato. As abas ficam no topo do menu. Para fechar, é só arrastar o menu para a esquerda (deslizar).' },
       ...(desktop ? [] : [{ title: 'Fechar deslizando 👈', text: 'No celular, para fechar o menu de edição basta arrastar/deslizar o painel para a esquerda. Você também pode tocar no X.' }]),
-      { target: 'e-preview', title: 'Pré-visualização ao vivo', text: 'É assim que seus clientes verão a página no celular. Ela muda conforme você edita.' },
+      { target: 'e-preview', title: 'Pré-visualização ao vivo', text: `É assim que seus ${vocab.clientes} verão a página no celular. Ela muda conforme você edita.` },
       { target: 'e-view', title: 'Visualizar', text: 'Abre a página pública real, do jeito que está salva.' },
       { target: 'e-save', title: 'Salvar', text: 'As mudanças só vão para o ar quando você salvar. Alguns recursos dependem do seu plano e aparecem com cadeado.' },
     ] as TourStep[];
-  }, []);
+  }, [vocab]);
 
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const ppRef = useMemo(() => {
@@ -939,7 +941,7 @@ export default function PPEditorPage() {
     return userData?.businessType === 'agencia';
   }, [userData]);
 
-  const isEnterprise = userData?.membershipStatus === 'enterprise';
+  const isEnterprise = userData?.membershipStatus === 'enterprise' || userData?.membershipStatus === 'pilot';
   const isGoldPlan = isEnterprise || userData?.membershipStatus === 'gold' || userData?.membershipStatus === 'trial';
   const caps = useMemo(() => ppCaps(ppPlanOf(userData?.membershipStatus)), [userData?.membershipStatus]);
   const SELECTION_LIMIT = caps.selectionLimit;

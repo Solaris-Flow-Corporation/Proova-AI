@@ -116,6 +116,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { useUser, useFirestore, useDoc, useAuth, useCollection } from '@/firebase';
 import { useActiveBusiness } from '@/hooks/use-business';
 import { changeCompanySlug } from '@/lib/slug-client';
+import { vocabFor } from '@/lib/business';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { REVIEW_RETENTION_DAYS, REVIEW_RETENTION_MS } from '@/lib/reviews/types';
 import { saveGooglePlace } from '@/lib/google-place-client';
@@ -211,7 +212,8 @@ export default function DashPage() {
   useEffect(() => {
     try { setTourForced(new URLSearchParams(window.location.search).get('tour') === '1'); } catch {}
   }, []);
-  const showTour = !tourClosed && !activeHash && !isAccessLocked(userData as any) && (tourForced || (userData as any)?.onboardingDone === false);
+  const vocab = vocabFor((userData as any)?.businessType);
+  const showTour = !tourClosed && !activeHash && !isAccessLocked(userData as any) && !(userData as any)?.isDemo && (tourForced || (userData as any)?.onboardingDone === false);
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Bem-vindo ao Proova AI! 👋', text: 'Em menos de 1 minuto você vai conhecer o painel e saber por onde começar. Dá pra pular quando quiser.' },
     { target: 'menu', title: 'Menu de navegação', text: 'Aqui ficam a localização, o Google Maps, o link de coleta, o Link in Bio, o cartaz de balcão, a identidade da marca e as configurações da conta.' },
@@ -219,17 +221,17 @@ export default function DashPage() {
     { target: 'metrics', title: 'Seus números', text: 'Acompanhe os elogios coletados e a sua nota. Use o filtro de período para ver a evolução.' },
     { target: 'reviews', title: 'Avaliações & IA', text: 'Os depoimentos e avaliações chegam aqui. Gere uma resposta com IA, copie e responda em segundos.' },
     { target: 'reviews', title: `Avaliações do Google: ${REVIEW_RETENTION_DAYS} dias ⏳`, text: `As avaliações do Google ficam visíveis aqui por ${REVIEW_RETENTION_DAYS} dias e depois são apagadas automaticamente. Responda dentro desse prazo. Elas aparecem só para você e não vão para a página pública nem para os cards. Já os depoimentos coletados pelo seu link não expiram.` },
-    { title: 'Tudo pronto! 🚀', text: 'Depois de configurar, compartilhe seu link de coleta com os clientes e veja a prova social crescer. Para rever este tour, abra o painel com ?tour=1 no endereço.' },
-  ], []);
+    { title: 'Tudo pronto! 🚀', text: `Depois de configurar, compartilhe seu link de coleta com os ${vocab.clientes} e veja a prova social crescer. Para rever este tour, abra o painel com ?tour=1 no endereço.` },
+  ], [vocab]);
   // Mini-tour da tela de localização: só na primeira vez (cidade ainda não definida).
   const [locationTourClosed, setLocationTourClosed] = useState(false);
   const showLocationTour = !locationTourClosed && (activeHash === 'localizacao' || activeHash === 'google-maps')
     && !!userData && !(userData as any).city && !(userData as any).locationTourDone;
   const locationTourSteps: TourStep[] = useMemo(() => [
     { target: 'loc-fields', title: '1. Cidade e UF', text: 'Informe a cidade e o estado do seu negócio. Isso melhora a busca da sua empresa no Google.' },
-    { target: 'loc-search', title: '2. Encontre sua empresa', text: 'Pesquise o nome da clínica e toque no resultado correto. É esse vínculo que permite coletar e redirecionar avaliações para o seu perfil do Google.' },
+    { target: 'loc-search', title: '2. Encontre sua empresa', text: `Pesquise o nome da ${vocab.empresa} e toque no resultado correto. É esse vínculo que permite coletar e redirecionar avaliações para o seu perfil do Google.` },
     { target: 'loc-save', title: '3. Salve a localização', text: 'Com tudo conferido, salve. Você pode editar essas informações quando quiser.' },
-  ], []);
+  ], [vocab]);
   const finishLocationTour = () => {
     setLocationTourClosed(true);
     if (user && db) updateDoc(doc(db, 'users', user.uid), { locationTourDone: true }).catch(() => {});
@@ -282,7 +284,7 @@ export default function DashPage() {
 
   const isPremiumUser = useMemo(() => {
     const status = userData?.membershipStatus;
-    return status === 'gold' || status === 'enterprise' || status === 'trial';
+    return status === 'gold' || status === 'enterprise' || status === 'trial' || status === 'pilot';
   }, [userData]);
 
   const isAgency = useMemo(() => userData?.businessType === 'agencia', [userData]);
@@ -441,7 +443,7 @@ export default function DashPage() {
   const isSetupComplete = completedStepsCount === setupSteps.length;
   // Aviso discreto: só localização e Google Maps (a "coleta ativa" não é pendência de configuração).
   const pendingSetup = useMemo(() => {
-    if (userDataLoading || !userData) return null;
+    if (userDataLoading || !userData || userData.isDemo) return null;
     const missing = setupSteps.filter((st) => st.id !== 'collect' && !st.completed);
     if (missing.length === 0) return null;
     return { labels: missing.map((m) => m.label).join(' e '), action: missing[0].action };
@@ -565,7 +567,7 @@ export default function DashPage() {
     try {
       await updateDoc(doc(db, 'businesses', businessId!), { contactWhatsapp: n });
       setWaInput('');
-      shadcnToast({ title: "WhatsApp salvo!", description: "Clientes insatisfeitos já poderão falar com a clínica por ele." });
+      shadcnToast({ title: "WhatsApp salvo!", description: `Clientes insatisfeitos já poderão falar com a ${vocab.empresa} por ele.` });
     } catch (err: any) {
       shadcnToast({ variant: "destructive", title: "Erro ao salvar", description: err?.message });
     } finally {
@@ -780,11 +782,11 @@ export default function DashPage() {
                   <div className="max-w-md mx-auto space-y-8">
                     <div className="flex flex-col items-center gap-4 text-center">
                        <div className="p-5 rounded-3xl bg-primary/10 text-primary"><Link2 className="w-10 h-10" /></div>
-                       <p className="text-sm font-medium text-muted-foreground">Envie este link aos seus clientes após o atendimento para capturar elogios instantâneos.</p>
+                       <p className="text-sm font-medium text-muted-foreground">Envie este link aos seus {vocab.clientes} após a {vocab.atendimento} para capturar elogios instantâneos.</p>
                     </div>
                     <LinkShareBox url={collectionLink} label="Link de coleta" shareMessage="Conta pra gente como foi seu atendimento, leva menos de 1 minuto:" onCopy={copyToClipboard} onShare={markLinkShared} />
                     <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Dica: envie pelo WhatsApp logo após a consulta, quando a experiência ainda está fresca.</p>
-                    {['gold', 'enterprise', 'trial'].includes(userData?.membershipStatus) && (
+                    {['gold', 'enterprise', 'trial', 'pilot'].includes(userData?.membershipStatus) && (
                       <div className="flex items-center gap-3 rounded-2xl border bg-muted/20 px-4 py-3">
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-black">Lembrete diário no celular</p>
@@ -830,7 +832,7 @@ export default function DashPage() {
                         <ImageIcon className="w-4 h-4" /> Baixar imagem (PNG)
                       </Button>
                       <LinkShareBox url={collectionLink} label="Link de coleta" shareMessage="Conta pra gente como foi seu atendimento:" onCopy={copyToClipboard} onShare={markLinkShared} />
-                      <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Imprima e deixe no balcão ou na recepção. O cliente aponta a câmera do celular e avalia em segundos.</p>
+                      <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Imprima e deixe no balcão ou na recepção. O {vocab.cliente} aponta a câmera do celular e avalia em segundos.</p>
                     </div>
                   </div>
                 )}
@@ -852,7 +854,7 @@ export default function DashPage() {
                      <div data-tour="loc-search" className="pt-8 border-t space-y-6">
                         <Label className="text-[10px] font-black uppercase opacity-60">Vincular Empresa no Google (G-Boost)</Label>
                         <div className="relative">
-                           <Input placeholder="Pesquise o nome da clínica..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSearchPlaces()} className="h-14 pl-12 rounded-2xl bg-muted/20 border-transparent" />
+                           <Input placeholder={`Pesquise o nome da ${vocab.empresa}...`} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSearchPlaces()} className="h-14 pl-12 rounded-2xl bg-muted/20 border-transparent" />
                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/40" />
                            <Button size="sm" variant="ghost" onClick={handleSearchPlaces} disabled={isSearchingPlaces} className="absolute right-2 top-2 h-10 rounded-xl text-primary">
                              {isSearchingPlaces ? <Loader2 className="animate-spin" /> : <Navigation className="w-5 h-5" />}
@@ -927,7 +929,7 @@ export default function DashPage() {
                 <div className="flex items-start gap-3 min-w-0">
                   <MessageCircle className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
                   <p className="text-xs font-bold leading-relaxed">
-                    Cadastre o <span className="text-green-600">WhatsApp da clínica</span>: clientes insatisfeitos poderão falar direto com você, em vez de ir para a avaliação pública.
+                    Cadastre o <span className="text-green-600">WhatsApp da {vocab.empresa}</span>: {vocab.clientes} insatisfeitos poderão falar direto com você, em vez de ir para a avaliação pública.
                   </p>
                 </div>
                 <div className="flex gap-2 w-full lg:w-auto shrink-0">
@@ -1196,7 +1198,7 @@ export default function DashPage() {
                                 <div className="p-1.5 rounded-lg bg-primary text-white">
                                    <Sparkles className="w-3 h-3" />
                                 </div>
-                                <span className="text-[9px] font-black uppercase tracking-widest text-primary">{t.hasContact ? 'Mensagem para o cliente (IA)' : 'Resposta Gerada pela IA'}</span>
+                                <span className="text-[9px] font-black uppercase tracking-widest text-primary">{t.hasContact ? 'Mensagem para o {vocab.cliente} (IA)' : 'Resposta Gerada pela IA'}</span>
                              </div>
                            <div className="flex gap-2 shrink-0">
                                  <button 

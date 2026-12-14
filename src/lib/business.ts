@@ -71,3 +71,29 @@ export async function createBusiness(idToken: string, input: BusinessInput): Pro
     return { error: 'server_error' };
   }
 }
+
+/** Vocabulário por categoria, para o painel falar a língua do negócio (cliente, paciente, hóspede...). */
+export type Vocab = {
+  cliente: string; clientes: string; empresa: string; atendimento: string;
+  /** "a clínica" / "o restaurante" */ aEmpresa: string;
+  /** "da clínica" / "do restaurante" */ daEmpresa: string;
+  /** "na clínica" / "no restaurante" */ naEmpresa: string;
+  /** "sua clínica" / "seu restaurante" */ suaEmpresa: string;
+  /** "nossa clínica" / "nosso restaurante" */ nossaEmpresa: string;
+};
+function mk(cliente: string, clientes: string, empresa: string, atendimento: string, fem: boolean): Vocab {
+  return {
+    cliente, clientes, empresa, atendimento,
+    aEmpresa: `${fem ? 'a' : 'o'} ${empresa}`, daEmpresa: `${fem ? 'da' : 'do'} ${empresa}`, naEmpresa: `${fem ? 'na' : 'no'} ${empresa}`,
+    suaEmpresa: `${fem ? 'sua' : 'seu'} ${empresa}`, nossaEmpresa: `${fem ? 'nossa' : 'nosso'} ${empresa}`,
+  };
+}
+const VOCABS: Record<string, Vocab> = {
+  clinica: mk('paciente', 'pacientes', 'clínica', 'consulta', true),
+  hotel: mk('hóspede', 'hóspedes', 'hospedagem', 'estadia', true),
+  restaurante: mk('cliente', 'clientes', 'restaurante', 'visita', false),
+  salao: mk('cliente', 'clientes', 'salão', 'atendimento', false),
+};
+const DEFAULT_VOCAB: Vocab = mk('cliente', 'clientes', 'empresa', 'atendimento', true);
+export function vocabFor(type?: string | null): Vocab { return (type && VOCABS[type]) || DEFAULT_VOCAB; }
+export function capFirst(s: string): string { return s.charAt(0).toUpperCase() + s.slice(1); }

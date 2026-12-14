@@ -1,5 +1,6 @@
 'use client';
 
+import { vocabFor } from '@/lib/business';
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'firebase/auth';
@@ -95,6 +96,7 @@ export function AppSideMenu({
   const { business, businessId, businesses, switchBusiness } = useActiveBusiness();
   const companyName = business?.companyName ?? companyNameProp;
   const companySlug = business?.companySlug ?? companySlugProp;
+  const vocab = vocabFor((business as any)?.businessType);
 
   // Logo da clínica: lê a página pública só depois que o menu é aberto pela primeira vez (1 leitura).
   const [everOpened, setEverOpened] = useState(false);
@@ -112,7 +114,7 @@ export function AppSideMenu({
   const inboxBadge = (pendingCount || 0) + (Number((business as any)?.inboxNewCount) || 0);
   // Avisos no celular (planos pagos): renova o token em silêncio a cada sessão e oferece ativar/testar aqui,
   // para o usuário não depender de ter visitado uma página específica.
-  const isPaid = ['gold', 'enterprise', 'trial'].includes(me?.membershipStatus);
+  const isPaid = ['gold', 'enterprise', 'trial', 'pilot'].includes(me?.membershipStatus);
   const [pushPerm, setPushPerm] = useState<'' | 'granted' | 'default' | 'denied' | 'unsupported'>('');
   const [pushBusy, setPushBusy] = useState(false);
   const [pushOff, setPushOffState] = useState(false);
@@ -184,7 +186,7 @@ export function AppSideMenu({
       trackEvent('link_copied');
       // Mesma ativação do painel: a 1ª vez que o link de coleta é copiado/enviado fica gravada.
       if (bizRef && business && !(business as any).firstLinkSharedAt) updateDoc(bizRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
-      toast({ title: 'Link de coleta copiado!', description: 'Pronto para enviar ao cliente por WhatsApp.' });
+      toast({ title: 'Link de coleta copiado!', description: `Pronto para enviar ao ${vocab.cliente} por WhatsApp.` });
     } catch {
       toast({ variant: 'destructive', title: 'Não foi possível copiar' });
     }
@@ -287,7 +289,7 @@ export function AppSideMenu({
                   className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-surface hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
                   <ExternalLink className="w-3.5 h-3.5 text-primary" /> Ver página
                 </a>
-                <button type="button" onClick={copyCollectionUrl} title="Copia o link para o cliente avaliar"
+                <button type="button" onClick={copyCollectionUrl} title={`Copia o link para o ${vocab.cliente} avaliar`}
                   className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-surface hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
                   <Copy className="w-3.5 h-3.5 text-primary" /> Link de coleta
                 </button>

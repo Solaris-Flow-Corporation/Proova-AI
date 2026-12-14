@@ -1,5 +1,6 @@
 'use client';
 
+import { vocabFor, capFirst } from '@/lib/business';
 import { PageOffline } from '@/components/page-offline';
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
@@ -49,6 +50,8 @@ export default function CollectionClient({ slug }: { slug: string }) {
   const [ownerLocked, setOwnerLocked] = useState(false);
   const [googleMapsUrl, setGoogleMapsUrl] = useState<string | null>(null);
   const [companyNameDisplay, setCompanyNameDisplay] = useState('');
+  const [bizType, setBizType] = useState<string | null>(null);
+  const vocab = vocabFor(bizType);
   const [contactWhatsapp, setContactWhatsapp] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; collection: string } | null>(null);
   const [followContact, setFollowContact] = useState('');
@@ -88,6 +91,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
           setTargetUserId(snap1.docs[0].id);
           setOwnerUid(data.ownerUid || null);
           setCompanyNameDisplay(data.companyName);
+          setBizType(data.businessType || null);
           setGoogleMapsUrl(data.googleMapsUrl || null);
           setContactWhatsapp(data.contactWhatsapp || null);
           setMembershipStatus(data.ownerPlan || 'free');
@@ -257,17 +261,17 @@ export default function CollectionClient({ slug }: { slug: string }) {
             </div>
             {rating > 0 && rating <= 3 && (contactWhatsapp || created) && (
               <div className="pt-8 border-t space-y-4 text-left animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <p className="text-[10px] font-black uppercase tracking-widest text-primary text-center">Quer resolver isso direto com a clínica?</p>
+                <p className="text-[10px] font-black uppercase tracking-widest text-primary text-center">Quer resolver isso direto com {vocab.aEmpresa}?</p>
                 {contactWhatsapp && (
                   <Button
                     onClick={() => window.open(whatsappLink(contactWhatsapp, `Olá! Acabei de enviar uma avaliação sobre ${companyNameDisplay} e gostaria de conversar.`), '_blank', 'noopener')}
                     className="w-full h-14 rounded-2xl gap-3 text-sm font-bold bg-[#25D366] hover:bg-[#1fb857] text-white"
                   >
-                    <MessageCircle className="w-5 h-5" /> Falar com a clínica no WhatsApp
+                    <MessageCircle className="w-5 h-5" /> Falar com {vocab.aEmpresa} no WhatsApp
                   </Button>
                 )}
                 {created && (followState === 'sent' ? (
-                  <p className="text-center text-xs font-bold text-green-600">Contato enviado. A clínica vai retornar assim que possível.</p>
+                  <p className="text-center text-xs font-bold text-green-600">Contato enviado. {capFirst(vocab.aEmpresa)} vai retornar assim que possível.</p>
                 ) : (
                   <div className="space-y-3">
                     <div className="space-y-2">
@@ -289,12 +293,12 @@ export default function CollectionClient({ slug }: { slug: string }) {
                       </div>
                     </div>
                     <Button onClick={() => handleSendContact()} disabled={!followContact.trim() || followState === 'sending'} className="w-full h-14 rounded-2xl gap-2 text-sm font-bold">
-                      {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : <><Send className="w-4 h-4" /> Enviar contato para a clínica</>}
+                      {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : <><Send className="w-4 h-4" /> Enviar contato para {vocab.aEmpresa}</>}
                     </Button>
                     <button type="button" onClick={() => { setContactMode(contactMode === 'whatsapp' ? 'email' : 'whatsapp'); setFollowContact(''); }} className="mx-auto block text-[11px] font-bold text-muted-foreground underline underline-offset-4">
                       {contactMode === 'whatsapp' ? 'Prefiro enviar e-mail' : 'Prefiro informar WhatsApp'}
                     </button>
-                    <p className="text-[10px] text-muted-foreground font-medium text-center leading-snug">Usamos seu contato só para a clínica retornar sobre este atendimento.</p>
+                    <p className="text-[10px] text-muted-foreground font-medium text-center leading-snug">Usamos seu contato só para {vocab.aEmpresa} retornar sobre este atendimento.</p>
                   </div>
                 ))}
               </div>
@@ -474,7 +478,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
                 <label className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 cursor-pointer">
                   <input type="checkbox" checked={publishConsent} onChange={(e) => setPublishConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" />
                   <span className="text-[11px] font-medium leading-snug">
-                    Autorizo {companyNameDisplay} a publicar meu depoimento e meu nome em seu site, redes sociais e materiais de divulgação. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Meu nome e e-mail ficam só com a clínica, para retorno. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
+                    Autorizo {companyNameDisplay} a publicar meu depoimento e meu nome em seu site, redes sociais e materiais de divulgação. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Meu nome e e-mail ficam só com {vocab.aEmpresa}, para retorno. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
                   </span>
                 </label>
 
