@@ -7,7 +7,7 @@ import { PILOT_MS } from '@/lib/trial';
 import { seedDemoData, demoTypeOrDefault, demoCompanyName, DEMO_COUNTERS, DEMO_PLACE_ID, DEMO_MAPS_URL } from '@/lib/demo-seed';
 
 /** Máximo de pilotos novos por IP por dia (cada piloto é uma conta anônima nova). */
-const MAX_PER_IP_PER_DAY = 5;
+const MAX_PER_IP_PER_DAY = 15;
 
 /**
  * Começa o piloto de 5 minutos de uma conta ANÔNIMA recém-criada no navegador.
