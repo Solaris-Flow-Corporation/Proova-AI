@@ -51,7 +51,7 @@ export async function upgradePilotWithGoogle(auth: Auth): Promise<{ existing: bo
   if (!existing) {
     // O token antigo ainda diz "anônimo": renova para o servidor ver o Google vinculado.
     const token = await auth.currentUser!.getIdToken(true);
-    const r = await fetch('/api/pilot/convert', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ businessType }) });
+    const r = await fetch('/api/pilot/convert', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error('Não foi possível concluir a conta. Tente novamente.');
   }
   return { existing };
