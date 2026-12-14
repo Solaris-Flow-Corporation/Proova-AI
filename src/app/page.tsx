@@ -201,7 +201,7 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
               "inline-flex items-center text-primary px-4 py-1.5 text-[9px] font-black uppercase tracking-[0.2em] transition-all duration-1000 bg-primary/5 rounded-full border border-primary/10 mb-6",
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
             )}>
-              Reputação online para clínicas e profissionais da saúde
+              Reputação online para clínicas, hotéis, restaurantes e salões
             </div>
 
             <h1 className={cn(
@@ -373,7 +373,7 @@ const AgitationSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVi
           isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
         )}>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight leading-tight">
-            Uma avaliação ruim pode custar pacientes. <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-1">O Proova te dá o controle.</span>
+            Uma avaliação ruim pode custar clientes. <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-1">O Proova te dá o controle.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-muted-foreground dark:text-zinc-400 text-sm md:text-base font-medium">Hoje, quem fica insatisfeito vai direto para o Google e você só descobre depois. Com o Proova, você ouve o cliente primeiro, resolve a tempo e ainda ganha prova social com quem gostou.</p>
         </header>
@@ -471,8 +471,8 @@ PillarsSection.displayName = "PillarsSection";
 const VersatilitySection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisible }, ref) => {
   const items = [
     { icon: Bot, title: 'IA Pilot', desc: 'Respostas inteligentes geradas para cada avaliação, economizando o tempo da sua equipe.' },
-    { icon: LayoutGrid, title: 'Bio Link Studio', desc: 'Personalize cores, layouts e seções para que sua página de depoimentos reflita a identidade da sua clínica.' },
-    { icon: Star, title: 'Página Pública de Autoridade', desc: 'Um link único e profissional que reúne seus melhores depoimentos e facilita o contato de novos pacientes.' },
+    { icon: LayoutGrid, title: 'Bio Link Studio', desc: 'Personalize cores, layouts e seções para que sua página de depoimentos reflita a identidade do seu negócio.' },
+    { icon: Star, title: 'Página Pública de Autoridade', desc: 'Um link único e profissional que reúne seus melhores depoimentos e facilita o contato de novos clientes.' },
   ];
   return (
     <section id="setores" ref={ref} className="w-full py-20 md:py-24 bg-muted/20 border-b">
@@ -482,7 +482,7 @@ const VersatilitySection = forwardRef<HTMLElement, { isVisible: boolean }>(({ is
             Sua <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">Página de Autoridade</span> para o Link da Bio.
           </h2>
           <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
-            Centralize seus melhores depoimentos e facilite o contato de novos pacientes através de um link único e profissional.
+            Centralize seus melhores depoimentos e facilite o contato de novos clientes através de um link único e profissional.
           </p>
         </header>
         <div className="grid gap-4 md:grid-cols-3">
@@ -507,7 +507,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
       name: "Proova AI Premium",
       price: "R$ 59,90",
       period: "/mês",
-      description: "Para clínicas e profissionais que querem responder todas as avaliações com agilidade.",
+      description: "Para negócios locais que querem responder todas as avaliações com agilidade.",
       highlight: true,
       benefits: [
         "Respostas prontas via IA para cada avaliação",
