@@ -2,7 +2,7 @@
 
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { generateReply } from '@/ai/reply';
-import { reserveAiReplies, releaseAiReplies, QUOTA_MESSAGE, monthKey } from '@/lib/ai-quota';
+import { reserveAiReplies, releaseAiReplies, QUOTA_MESSAGE, monthKey, DEMO_AI_LIMIT } from '@/lib/ai-quota';
 import { isTransientError } from '@/ai/resilience';
 import { AI_MONTHLY_LIMIT, ppPlanOf, PLAN_LABEL } from '@/lib/pp-plans';
 import { ownedBusiness, ownedBusinesses } from '@/lib/owner-business';
@@ -70,7 +70,7 @@ export async function getAiUsageAction(idToken: string): Promise<{ used: number;
   const db = adminDb();
   const [userSnap, usageSnap] = await Promise.all([db.doc(`users/${uid}`).get(), db.doc(`users/${uid}/usage/${monthKey()}`).get()]);
   const plan = ppPlanOf(userSnap.data()?.membershipStatus);
-  const limit = AI_MONTHLY_LIMIT[plan];
+  const limit = userSnap.data()?.membershipStatus === 'pilot' ? DEMO_AI_LIMIT : AI_MONTHLY_LIMIT[plan];
   const used = Math.max(0, Number(usageSnap.data()?.aiReplies) || 0);
   // Vira no dia 1º às 00:00 de Fortaleza (UTC-3), o mesmo fuso do mês de referência da cota.
   const now = new Date(Date.now() - 3 * 60 * 60 * 1000);

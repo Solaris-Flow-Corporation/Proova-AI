@@ -473,9 +473,31 @@ const SETS: Record<string, DemoSet> = {
  }
 };
 
+
+type DemoPP = { color: string; hero: string; sub: string; about: string; address: string; faq: [string, string][] };
+const PPS: Record<string, DemoPP> = {
+  clinica: { color: '#3b82f6', hero: 'O que nossos pacientes dizem', sub: 'Cuidado de verdade, relatado por quem já passou por aqui.',
+    about: 'Somos uma clínica focada em atendimento humano, pontual e sem pressa. Nossa equipe explica cada etapa do tratamento para você decidir com segurança.',
+    address: 'Av. Exemplo, 1000 - Centro',
+    faq: [['Como agendo uma consulta?', 'Pelo WhatsApp ou direto na recepção, em horário comercial.'], ['Vocês atendem por convênio?', 'Sim, trabalhamos com os principais convênios. Consulte a recepção.'], ['Posso remarcar minha consulta?', 'Claro! Avise com 24 horas de antecedência.']] },
+  hotel: { color: '#0ea5e9', hero: 'O que nossos hóspedes dizem', sub: 'Estadias que viram boas lembranças.',
+    about: 'Uma pousada acolhedora, com café da manhã caprichado e atendimento que faz você se sentir em casa. Ideal para casais, famílias e viagens de descanso.',
+    address: 'Rua das Flores, 200 - Centro',
+    faq: [['Qual o horário de check-in e check-out?', 'Check-in a partir das 14h e check-out até as 12h.'], ['O café da manhã está incluso?', 'Sim, servimos café da manhã completo todos os dias.'], ['Aceitam pets?', 'Aceitamos pets de pequeno porte mediante consulta prévia.']] },
+  restaurante: { color: '#ef4444', hero: 'O que nossos clientes dizem', sub: 'Comida feita com carinho, servida com atenção.',
+    about: 'Um restaurante de cozinha caseira, ingredientes frescos e ambiente aconchegante. Cada prato é preparado na hora, do jeito que você gosta.',
+    address: 'Rua do Sabor, 45 - Centro',
+    faq: [['Preciso reservar mesa?', 'Recomendamos reservar nos fins de semana pelo WhatsApp.'], ['Têm opções vegetarianas?', 'Sim, temos pratos vegetarianos no cardápio.'], ['Fazem entrega?', 'Sim, entregamos na região central.']] },
+  salao: { color: '#a855f7', hero: 'O que nossos clientes dizem', sub: 'Cabelo, barba e autoestima em boas mãos.',
+    about: 'Um salão com profissionais experientes, produtos de qualidade e atendimento no horário marcado. Aqui você sai com o visual que pediu.',
+    address: 'Rua da Beleza, 88 - Centro',
+    faq: [['Como agendo meu horário?', 'Pelo WhatsApp ou pelo Instagram, com a equipe de atendimento.'], ['Atendem sem hora marcada?', 'Sim, conforme a disponibilidade da agenda do dia.'], ['Quais formas de pagamento?', 'Pix, dinheiro e cartões de crédito e débito.']] },
+};
+
 export function demoTypeOrDefault(t: unknown): string {
   return BUSINESS_TYPES.some((b) => b.value === t) ? (t as string) : 'clinica';
 }
+export function demoSet(type: string) { return SETS[demoTypeOrDefault(type)]; }
 export function demoCompanyName(type: string): string { return (SETS[type] ?? SETS.clinica).company; }
 export const DEMO_PLACE_ID = 'demo-place';
 export const DEMO_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Proova+AI+Demo';
@@ -496,8 +518,25 @@ export function seedDemoData(db: FirebaseFirestore.Firestore, batch: FirebaseFir
   const DAY = 86400000;
   const biz = db.doc(`businesses/${bizId}`);
 
+  const pp = PPS[demoTypeOrDefault(type)];
+  batch.set(biz.collection('pp').doc('main'), {
+    themeColor: pp.color, layout: 'grid',
+    heroTitle: pp.hero, heroSubtitle: pp.sub,
+    selectedTestimonialIds: set.praises.map((_, i) => `demo-t-${i + 1}`),
+    whatsappEnabled: true, showLogo: true,
+    studio: {
+      about: { enabled: true, title: 'Sobre nós', text: pp.about },
+      hours: { enabled: true, days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ closed: d === 6, from: '08:00', to: d === 5 ? '12:00' : '18:00' })), note: '' },
+      faq: { enabled: true, items: pp.faq.map(([q, a], i) => ({ id: `f${i}`, q, a })) },
+      socials: { enabled: true, instagram: '@proova.ai', facebook: '', tiktok: '', youtube: '', linkedin: '' },
+      map: { enabled: true, address: pp.address, showAddress: true },
+      showRating: true,
+      order: ['testimonials', 'about', 'hours', 'faq', 'socials', 'map'],
+    },
+  });
+
   set.praises.forEach(([text, rating, withReply], i) => {
-    batch.set(biz.collection('testimonials').doc(), {
+    batch.set(biz.collection('testimonials').doc(`demo-t-${i + 1}`), {
       userName: NAMES[i % NAMES.length], userEmail: null, rating, text, videoUrl: null, photoUrl: null,
       status: 'approved', hasContact: false, consent: true, demo: true,
       ...(withReply ? { aiReply: REPLY } : {}),
@@ -506,7 +545,7 @@ export function seedDemoData(db: FirebaseFirestore.Firestore, batch: FirebaseFir
   });
 
   set.critics.forEach(([text, rating, categories, aiReplyDraft], i) => {
-    batch.set(biz.collection('private_feedbacks').doc(), {
+    batch.set(biz.collection('private_feedbacks').doc(`demo-f-${i + 1}`), {
       userName: CRITIC_NAMES[i], userEmail: null, rating, text, categories, status: 'new', hasContact: false, aiReplyDraft, demo: true,
       createdAt: Timestamp.fromMillis(now - (i + 1) * DAY),
     });

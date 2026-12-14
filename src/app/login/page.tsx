@@ -7,7 +7,7 @@ import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, Loader2, Mail, Lock, Eye, EyeOff, CheckCircle2, Timer } from 'lucide-react';
-import { startPilot, pilotUsedHere } from '@/lib/pilot';
+import { startPilot } from '@/lib/pilot';
 import { BUSINESS_TYPES } from '@/lib/business';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { getAttribution } from '@/lib/attribution';
@@ -40,8 +40,6 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isPilotLoading, setIsPilotLoading] = useState(false);
-  const [pilotUsed, setPilotUsed] = useState(false);
-  useEffect(() => { setPilotUsed(pilotUsedHere()); }, []);
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -272,7 +270,7 @@ export default function LoginPage() {
             <Link href="/signup" className="text-primary font-bold hover:underline">Criar conta</Link>
           </p>
 
-          {!pilotUsed && (
+          {(
             <div className="text-center space-y-3">
               {!pilotPicking ? (
                 <button type="button" onClick={() => setPilotPicking(true)} disabled={isPilotLoading || isLoading || isGoogleLoading}
