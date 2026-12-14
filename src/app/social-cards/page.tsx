@@ -1,5 +1,6 @@
 'use client';
 
+import { vocabFor, capFirst } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -134,6 +135,7 @@ export default function SocialCardsPage() {
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const { userData: person, business, businessId, hasNoBusiness } = useActiveBusiness();
   const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
+  const vocab = vocabFor((userData as any)?.businessType);
   useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
   const tour = usePageTour(userDocRef, userData, 'cardsTourDone');
 
@@ -162,10 +164,10 @@ export default function SocialCardsPage() {
 
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Social Card Studio ✨', text: 'Aqui você transforma depoimentos aprovados em artes prontas para Instagram, Stories e outras redes. Vamos ver como funciona.' },
-    { target: 'cards-search', title: 'Encontre o depoimento', text: 'Pesquise pelo nome do cliente ou por um trecho do relato.' },
+    { target: 'cards-search', title: 'Encontre o depoimento', text: `Pesquise pelo nome do ${vocab.cliente} ou por um trecho do relato.` },
     { target: 'cards-grid', title: 'Escolha e toque em "Criar Card"', text: 'Ao tocar, abre o estúdio: escolha formato, template, como o nome aparece e ajuste o texto. Depois baixe a arte em alta qualidade ou compartilhe direto do celular. Depoimentos em vídeo geram uma capa com botão de play.' },
-    { title: 'Sua marca no card', text: 'O card leva o nome e o logo da sua clínica (definidos no editor da página pública) e a nota real do cliente. Templates VIP são dos planos Premium e PRO.' },
-  ] as TourStep[], []);
+    { title: 'Sua marca no card', text: `O card leva o nome e o logo da ${vocab.suaEmpresa} (definidos no editor da página pública) e a nota real do ${vocab.cliente}. Templates VIP são dos planos Premium e PRO.` },
+  ] as TourStep[], [vocab]);
 
   const isPremiumUser = useMemo(() => {
     const status = userData?.membershipStatus;
@@ -436,7 +438,7 @@ export default function SocialCardsPage() {
           <div className="relative group" data-tour="cards-search">
             <Search className="absolute left-4 top-4 h-5 w-5 text-muted-foreground/30 group-focus-within:text-primary transition-colors" />
             <Input 
-              placeholder="Pesquisar por nome do cliente ou trecho do relato..." 
+              placeholder={`Pesquisar por nome do ${vocab.cliente} ou trecho do relato...`} 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="h-14 pl-12 rounded-2xl bg-surface border-primary/10 focus:ring-primary/20 font-bold text-sm shadow-sm"

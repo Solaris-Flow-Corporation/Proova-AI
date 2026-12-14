@@ -1,5 +1,6 @@
 'use client';
 
+import { vocabFor, capFirst } from '@/lib/business';
 import { categoriesOf, categoryLabel } from '@/lib/critic-categories';
 import { markFirstApproved } from '@/lib/activation';
 import { AppSideMenu } from '@/components/app-menu';
@@ -93,7 +94,7 @@ function TeamPanel({ f, db, uid, people }: { f: any; db: any; uid: string; peopl
             onChange={(e) => setAssignee(e.target.value)} onBlur={() => assignee.trim() !== (f.assignee || '') && save({ assignee: assignee.trim() || null })}
             className="h-10 rounded-xl bg-surface text-xs font-bold" />
           <datalist id={`team-${f.id}`}>{people.map((p) => <option key={p} value={p} />)}</datalist>
-          <Textarea value={note} maxLength={600} rows={2} placeholder="Nota interna (o cliente não vê)"
+          <Textarea value={note} maxLength={600} rows={2} placeholder="Nota interna (só a equipe vê)"
             onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (f.internalNote || '') && save({ internalNote: note.trim() || null, internalNoteAt: serverTimestamp() })}
             className="rounded-xl bg-surface text-xs font-medium" />
         </div>
@@ -178,6 +179,7 @@ export default function PrivateInboxPage() {
     return { ...(active.userData || {}), ...business } as any;
   }, [business, isMember, active.userData]);
   const userDataLoading = !paramReady || active.loading || (isMember && memberBiz.loading);
+  const vocab = vocabFor(userData?.businessType);
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const bizRef = useMemo(() => (db && bizId ? doc(db, 'businesses', bizId) : null), [db, bizId]);
   useEffect(() => { if (active.hasNoBusiness && !bizParam && paramReady) router.replace('/settings?aba=empresa'); }, [active.hasNoBusiness, bizParam, paramReady, router]);
@@ -353,7 +355,7 @@ export default function PrivateInboxPage() {
     try {
       const nowResolved = !isResolved(f);
       await updateDoc(doc(db, 'businesses', bizId, 'private_feedbacks', f.id), nowResolved ? { status: 'resolved', resolvedAt: serverTimestamp() } : { status: 'new', resolvedAt: null });
-      toast({ title: nowResolved ? 'Marcado como resolvido' : 'Reaberto', description: nowResolved ? 'Boa! Esse cliente foi atendido.' : 'O feedback voltou para as novas.' });
+      toast({ title: nowResolved ? 'Marcado como resolvido' : 'Reaberto', description: nowResolved ? `Boa! Esse ${vocab.cliente} foi atendido.` : 'O feedback voltou para as novas.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao atualizar' });
     } finally {
@@ -363,7 +365,7 @@ export default function PrivateInboxPage() {
 
   const handlePromoteToPublic = async (feedback: any) => {
     if (!db || !user || isProcessing) return;
-    const warn = feedback.consent?.publish ? '' : '\n\nAtenção: este feedback é antigo e não tem registro de autorização de publicação do cliente.';
+    const warn = feedback.consent?.publish ? '' : `\n\nAtenção: este feedback é antigo e não tem registro de autorização de publicação do ${vocab.cliente}.`;
     if (!window.confirm(`Publicar este feedback de ${feedback.rating} estrela(s) na sua página pública? Ele ficará visível para qualquer pessoa.${warn}`)) return;
     setIsProcessing(feedback.id);
     try {
@@ -428,7 +430,7 @@ export default function PrivateInboxPage() {
     }
   };
 
-  const company = userData?.companyName || 'nossa clínica';
+  const company = userData?.companyName || `${vocab.nossaEmpresa}`;
   const defaultMessage = (name: string) =>
     `Olá, ${String(name || '').split(' ')[0] || 'tudo bem'}! Aqui é da ${company}. Vimos o seu feedback e queremos entender melhor o que aconteceu para resolver. Pode nos contar mais?`;
 
@@ -438,16 +440,16 @@ export default function PrivateInboxPage() {
       { title: 'Seu Inbox 🛡️', text: 'Aqui chegam os feedbacks de 1 a 3 estrelas. Eles ficam só com você, não aparecem na sua página pública, e você é avisado na hora (e lembrado se algum ficar parado).' },
       { target: 'i-info', title: 'O que chega aqui', text: 'Críticas vão para a aba "Críticas". Avaliações de 4 e 5 estrelas só com nota (sem comentário) esperam sua aprovação na "Curadoria".' },
       { target: 'i-stats', title: 'Seus números', text: 'Críticas dos últimos 30 dias, quantas foram resolvidas, o tempo médio para resolver e quantas estão abertas há mais de 24 horas.' },
-      { target: 'i-reasons', title: 'Motivos mais citados', text: 'A IA identifica o motivo de cada crítica (espera, atendimento, preço…) e mostra o que mais incomoda seus clientes.' },
+      { target: 'i-reasons', title: 'Motivos mais citados', text: `A IA identifica o motivo de cada crítica (espera, atendimento, preço…) e mostra o que mais incomoda seus ${vocab.clientes}.` },
       { target: 'i-team', title: 'Equipe', text: 'Convide até 5 pessoas pelo e-mail Google para ajudar a responder. Elas veem só o Inbox, nada de planos ou configurações.' },
-      { target: 'i-tabs', title: 'Duas filas', text: 'Críticas: clientes que precisam de atenção. Curadoria: avaliações aguardando você aprovar antes de aparecerem no mural.', onEnter: () => setTab('critics') },
+      { target: 'i-tabs', title: 'Duas filas', text: `Críticas: ${vocab.clientes} que precisam de atenção. Curadoria: avaliações aguardando você aprovar antes de aparecerem no mural.`, onEnter: () => setTab('critics') },
       { target: 'i-curation', title: 'Curadoria', text: 'Avaliações de 4 e 5 estrelas que vieram só com a nota ficam aqui. Você aprova antes de elas aparecerem no mural público.' },
-      { target: 'i-filters', title: 'Novas, resolvidas e urgentes', text: 'Veja o que ainda precisa de resposta. "Mais urgentes" coloca no topo notas baixas, clientes com contato e críticas paradas há mais tempo.' },
+      { target: 'i-filters', title: 'Novas, resolvidas e urgentes', text: `Veja o que ainda precisa de resposta. "Mais urgentes" coloca no topo notas baixas, ${vocab.clientes} com contato e críticas paradas há mais tempo.` },
       { target: 'i-search', title: 'Busque, filtre e exporte', text: 'Procure por nome, texto ou motivo, filtre por nota ou responsável e baixe tudo em CSV para o Excel.' },
       { target: 'i-card', title: 'Cada crítica', text: 'O selo mostra há quanto tempo está aberta. Em "Equipe" você define o responsável e deixa uma nota interna. Responda em 1 toque pelo WhatsApp ou e-mail, copie a sugestão da IA e marque como resolvido.' },
       { target: 'i-help', title: 'Pronto! 🎉', text: 'Para rever este tour quando quiser, toque no ? ao lado do título do Inbox.' },
     ],
-    [],
+    [vocab],
   );
 
   if (authLoading || !paramReady || userDataLoading || (user && !userData)) return <InboxSkeleton />;
@@ -510,7 +512,7 @@ export default function PrivateInboxPage() {
           </div>
           <ul className="text-xs md:text-sm text-muted-foreground font-medium space-y-1.5 leading-snug">
             <li>• Notas de <b className="text-foreground">1 a 3 estrelas</b> ficam só aqui, não aparecem na sua página pública.</li>
-            <li>• Se o cliente deixou contato, responda em 1 toque pelo WhatsApp ou e-mail.</li>
+            <li>• Se o {vocab.cliente} deixou contato, responda em 1 toque pelo WhatsApp ou e-mail.</li>
             <li>• Avaliações só com nota (sem comentário) esperam sua aprovação na <b className="text-foreground">Curadoria</b>.</li>
           </ul>
           {!isPaid && <p className="text-[11px] text-muted-foreground">Alertas no e-mail e no celular quando chega um feedback crítico estão nos planos <Link href="/pricing" className="underline text-primary font-bold">Premium e PRO</Link>.</p>}
@@ -651,7 +653,7 @@ export default function PrivateInboxPage() {
                     {f.text?.trim() ? (
                       <div className="p-4 rounded-2xl bg-muted/30 border border-muted"><p className="text-sm leading-relaxed font-medium italic break-words">"{f.text}"</p></div>
                     ) : (
-                      <p className="text-xs text-muted-foreground italic">O cliente deu a nota, mas não escreveu comentário.</p>
+                      <p className="text-xs text-muted-foreground italic">O {vocab.cliente} deu a nota, mas não escreveu comentário.</p>
                     )}
 
                     {(f.videoUrl || f.photoUrl) && (
@@ -669,7 +671,7 @@ export default function PrivateInboxPage() {
                         <button type="button" onClick={() => copyText(c.phone ? `+${c.phone}` : c.email || '', 'Contato copiado!')} className="text-muted-foreground hover:text-foreground p-1.5" aria-label="Copiar contato"><Copy className="w-3.5 h-3.5" /></button>
                       </div>
                     ) : (
-                      <p className="text-[11px] text-muted-foreground">O cliente não deixou contato. Se ele pedir retorno depois do envio, você será avisado.</p>
+                      <p className="text-[11px] text-muted-foreground">O {vocab.cliente} não deixou contato. Se ele pedir retorno depois do envio, você será avisado.</p>
                     )}
 
                     {/* Sugestão da IA (sob demanda) */}

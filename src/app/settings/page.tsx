@@ -1,5 +1,6 @@
 'use client';
 
+import { vocabFor, capFirst } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -125,6 +126,7 @@ export default function SettingsPage() {
   const { business, businessId, businesses, switchBusiness, loading: bizLoading } = useActiveBusiness();
   // Dados da empresa ativa (nome, link, Google, contadores). O perfil/plano continuam em userData.
   const biz: any = business || {};
+  const vocab = vocabFor(biz.businessType);
   const [settingsTab, setSettingsTab] = useState('perfil');
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -139,13 +141,13 @@ export default function SettingsPage() {
   const [isCreatingBiz, setIsCreatingBiz] = useState(false);
   const tour = usePageTour(userDocRef, userData, 'settingsTourDone');
   const tourSteps: TourStep[] = useMemo(() => [
-    { title: 'Conheça as Configurações ⚙️', text: 'Aqui você ajusta seus dados, a identidade da clínica e a conexão com o Google. Vamos passar pelas 3 áreas em 1 minuto.' },
+    { title: 'Conheça as Configurações ⚙️', text: `Aqui você ajusta seus dados, a identidade ${vocab.daEmpresa} e a conexão com o Google. Vamos passar pelas 3 áreas em 1 minuto.` },
     { target: 's-tabs', title: 'Três áreas', text: 'Perfil (seus dados e plano), Empresa (identidade e links) e Google (conexão com o Maps). Troque de área tocando nas abas.', onEnter: () => setSettingsTab('perfil') },
     { target: 's-plan', title: 'Seu plano', text: 'Veja o plano ativo e faça upgrade quando quiser. Se pagou com outro e-mail ou precisa da garantia de 7 dias, as opções aparecem logo abaixo.', onEnter: () => setSettingsTab('perfil') },
     { target: 's-business', title: 'Identidade comercial', text: 'Nome da empresa, link da página pública, setor, cidade e UF. Atenção: ao mudar o link (slug), os links e QR Codes já divulgados podem deixar de funcionar.', onEnter: () => setSettingsTab('negocio') },
-    { target: 's-google', title: 'Conexão com o Google', text: 'Vincule o perfil da clínica no Google Maps. É isso que leva os pacientes satisfeitos a avaliar você no Google e alimenta a busca automática de avaliações.', onEnter: () => setSettingsTab('google') },
+    { target: 's-google', title: 'Conexão com o Google', text: `Vincule o perfil ${vocab.daEmpresa} no Google Maps. É isso que leva os ${vocab.clientes} satisfeitos a avaliar você no Google e alimenta a busca automática de avaliações.`, onEnter: () => setSettingsTab('google') },
     { target: 's-save', title: 'Salve suas alterações', text: 'Depois de editar, use este botão para guardar. Você pode rever este tour quando quiser em "Como funciona".' },
-  ], []);
+  ], [vocab]);
 
   // Estados dos Campos
   const [name, setName] = useState('');
@@ -833,9 +835,9 @@ export default function SettingsPage() {
                           </div>
 
                           <div className="space-y-3">
-                             <Label className="text-[10px] font-black uppercase ml-1 opacity-60">WhatsApp de contato da clínica</Label>
+                             <Label className="text-[10px] font-black uppercase ml-1 opacity-60">WhatsApp de contato {vocab.daEmpresa}</Label>
                              <Input value={contactWhatsapp} inputMode="tel" placeholder="(85) 99999-9999" onChange={(e) => setContactWhatsapp(maskBrPhone(e.target.value))} className="h-12 rounded-xl bg-muted/20 border-transparent font-bold" />
-                             <p className="text-[10px] text-muted-foreground font-medium ml-1">Clientes insatisfeitos usam este número para falar direto com você. Também é citado na resposta sugerida pela IA.</p>
+                             <p className="text-[10px] text-muted-foreground font-medium ml-1">{capFirst(vocab.clientes)} insatisfeitos usam este número para falar direto com você. Também é citado na resposta sugerida pela IA.</p>
                           </div>
                           
                           <Alert variant="destructive" className="bg-destructive/5 border-destructive/20 rounded-2xl animate-in fade-in zoom-in duration-500 w-full overflow-hidden">
