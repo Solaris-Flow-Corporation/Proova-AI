@@ -14,11 +14,14 @@ export function monthKey(now = new Date()): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+export const DEMO_AI_LIMIT = 10;
+
 export type QuotaResult = { ok: boolean; used: number; limit: number; remaining: number };
 
 /** Reserva `n` respostas da cota. Se não couber, não reserva nada e devolve ok:false. */
 export async function reserveAiReplies(uid: string, membershipStatus: string | undefined | null, n = 1): Promise<QuotaResult> {
-  const limit = AI_MONTHLY_LIMIT[ppPlanOf(membershipStatus)];
+  // Demo (piloto): tem os benefícios do PRO, mas com um teto curto por demo para o custo de IA ficar sob controle.
+  const limit = membershipStatus === 'pilot' ? DEMO_AI_LIMIT : AI_MONTHLY_LIMIT[ppPlanOf(membershipStatus)];
   const ref = adminDb().doc(`users/${uid}/usage/${monthKey()}`);
   return adminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref);

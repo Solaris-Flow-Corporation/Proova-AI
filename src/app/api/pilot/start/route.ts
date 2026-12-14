@@ -1,10 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
+import { enrichDemoWithAI } from '@/lib/demo-ai';
 import { planFieldsFor } from '@/lib/business-plan-sync';
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { PILOT_MS } from '@/lib/trial';
 import { seedDemoData, demoTypeOrDefault, demoCompanyName, DEMO_COUNTERS, DEMO_PLACE_ID, DEMO_MAPS_URL } from '@/lib/demo-seed';
+
+export const maxDuration = 60;
 
 /** Máximo de pilotos novos por IP por dia (cada piloto é uma conta anônima nova). */
 const MAX_PER_IP_PER_DAY = 15;
@@ -77,6 +80,8 @@ export async function POST(req: Request) {
     });
     seedDemoData(db, batch, bizRef.id, businessType);
     await batch.commit();
+    // A IA reescreve as respostas fictícias em segundo plano (a demo já abre com texto pronto).
+    after(() => enrichDemoWithAI(bizRef.id, businessType, demoCompanyName(businessType), '5585999990000').catch((e) => console.error('[pilot:ai]', (e as Error).message)));
     return NextResponse.json({ ok: true, endsAt, now: Date.now() });
   } catch (e) {
     console.error('[pilot:start]', (e as Error).message);

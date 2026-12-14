@@ -1,5 +1,6 @@
 'use client';
 
+import { Wrench } from 'lucide-react';
 import { vocabFor, capFirst } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -390,6 +391,20 @@ export default function SocialCardsPage() {
 
   if (authLoading || (user && (testimonialsLoading || !userData))) {
     return <PageSkeleton />;
+  }
+
+  // Em manutenção para o público; só administradores acessam por enquanto.
+  if (userData?.isAdmin !== true) {
+    return (
+      <div className="min-h-screen bg-muted/20 flex items-center justify-center p-6 font-body text-foreground">
+        <div className="max-w-md w-full text-center space-y-5 rounded-[2rem] bg-surface p-10 shadow-xl">
+          <div className="mx-auto w-16 h-16 rounded-3xl bg-primary/10 text-primary flex items-center justify-center"><Wrench className="w-8 h-8" /></div>
+          <h1 className="text-2xl font-black font-headline tracking-tight">Social Cards em manutenção</h1>
+          <p className="text-sm text-muted-foreground font-medium leading-relaxed">Estamos fazendo melhorias nesta área para deixar os cards ainda melhores. Em breve ela volta ao ar. Seus depoimentos continuam seguros e funcionando normalmente.</p>
+          <Button onClick={() => router.push('/dash')} className="h-12 px-8 rounded-2xl font-black text-[11px] uppercase tracking-widest">Voltar ao painel</Button>
+        </div>
+      </div>
+    );
   }
 
   return (

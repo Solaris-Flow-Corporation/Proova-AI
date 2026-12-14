@@ -62,6 +62,7 @@ import { cn } from "@/lib/utils";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Aurora, Reveal, ScrollProgress, TiltCard } from "@/components/landing-fx";
 import { FactsStrip, HeroNotifications, RatingSimulator } from "@/components/landing-demo";
+import { DemoStart } from "@/components/demo-start";
 
 // --- SUB-COMPONENTS ---
 
@@ -231,6 +232,10 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
             <Button type="button" variant="outline" onClick={() => scrollToSection('como-funciona')} className="w-full sm:w-auto h-14 px-8 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-2">
               <Play className="w-4 h-4 fill-current" /> Ver como funciona
             </Button>
+          </div>
+
+          <div className="pt-1">
+            <DemoStart className="w-full sm:w-auto h-12 px-6 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-2" label="Testar a demo de 5 minutos" />
           </div>
 
           <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-[11px] md:text-xs font-bold text-muted-foreground">
