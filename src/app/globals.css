@@ -111,7 +111,8 @@
 }
 
 /* ── Menu inferior arredondado (BottomNav) ── */
-body.has-bottom-nav { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+/* Espaço no fim da página (120px) para o texto não ficar atrás do menu. Usa um bloco no fim do corpo, pois o body tem altura fixa (h-full) e padding não aumentaria a rolagem. */
+body.has-bottom-nav::after { content: ''; display: block; height: calc(120px + env(safe-area-inset-bottom)); }
 .pbn-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 105; display: flex; justify-content: center; padding: 0 10px calc(8px + env(safe-area-inset-bottom)); pointer-events: none; }
 .pbn-bar { pointer-events: auto; position: relative; box-sizing: border-box; width: 100%; max-width: 440px; height: 60px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 30px; box-shadow: 0 16px 36px rgba(20, 24, 40, .18); }
 .pbn-slider { position: absolute; top: 0; height: 100%; display: flex; justify-content: center; pointer-events: none; z-index: 10; transition: left .48s cubic-bezier(.22, 1.5, .4, 1), opacity .2s; }
