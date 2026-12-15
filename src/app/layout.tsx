@@ -1,6 +1,6 @@
 
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -13,7 +13,9 @@ import { BottomNav } from '@/components/bottom-nav';
 import { LastSessionWriter } from '@/components/last-session-writer';
 import { SITE_URL } from '@/lib/site';
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+// Títulos: Fraunces (serifada). Corpo do texto: Inter.
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Proova AI — Automação de Avaliações no Google Meu Negócio com IA",
@@ -90,7 +92,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning className="h-full">
+    <html lang="pt-BR" suppressHydrationWarning className={`h-full ${inter.variable} ${fraunces.variable}`}>
       <body className={`${inter.className} antialiased h-full bg-background`}>
         <ThemeProvider
           attribute="class"
