@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Gem, Inbox, LayoutGrid, Settings } from 'lucide-react';
+import { Globe, Inbox, LayoutGrid, Link2 } from 'lucide-react';
 import { useActiveBusiness } from '@/hooks/use-business';
 
 /**
@@ -10,14 +10,14 @@ import { useActiveBusiness } from '@/hooks/use-business';
  * Aparece só nas telas do painel e só para quem está logado.
  */
 const TABS = [
-  { label: 'Início', href: '/dash', icon: LayoutGrid },
-  { label: 'Inbox', href: '/private', icon: Inbox },
-  { label: 'Métricas', href: '/metrics', icon: BarChart3 },
-  { label: 'Planos', href: '/pricing', icon: Gem },
-  { label: 'Ajustes', href: '/settings', icon: Settings },
+  { label: 'Visão geral', href: '/dash', hash: '', icon: LayoutGrid },
+  { label: 'Inbox', href: '/private', hash: '', icon: Inbox },
+  { label: 'Coleta', href: '/dash', hash: 'link-coleta', icon: Link2 },
+  { label: 'Página pública', href: '/dash', hash: 'bio', icon: Globe },
 ] as const;
+const W = 100 / TABS.length;
 
-/** Telas onde o menu aparece (as 5 do menu + telas irmãs do painel). */
+/** Telas onde o menu aparece (as do menu + telas irmãs do painel). */
 const SHOW_ON = ['/dash', '/private', '/metrics', '/pricing', '/settings', '/social-cards', '/widgets', '/support', '/ppeditor'];
 
 export function BottomNav() {
@@ -25,7 +25,33 @@ export function BottomNav() {
   const router = useRouter();
   const { user, business } = useActiveBusiness();
   const visible = !!user && SHOW_ON.some((p) => pathname === p || pathname.startsWith(p + '/'));
-  const active = TABS.findIndex((t) => pathname === t.href || pathname.startsWith(t.href + '/'));
+  // O painel (/dash) troca de tela pelo #hash: acompanha para marcar o item certo.
+  const [hash, setHash] = useState('');
+  useEffect(() => {
+    const read = () => setHash(window.location.hash.replace('#', ''));
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, [pathname]);
+  const active = TABS.findIndex((t) => {
+    if (t.href === '/dash') {
+      if (pathname !== '/dash') return false;
+      const known = TABS.some((x) => x.hash && x.hash === hash);
+      return t.hash ? t.hash === hash : !known;
+    }
+    return pathname === t.href || pathname.startsWith(t.href + '/');
+  });
+  const go = (i: number) => {
+    const t = TABS[i];
+    if (i === active) return;
+    if (t.href === '/dash' && pathname === '/dash') {
+      // Já no painel: troca a tela pelo hash (o painel escuta 'hashchange').
+      if (t.hash) window.location.hash = t.hash;
+      else { window.history.replaceState(null, '', '/dash'); window.dispatchEvent(new HashChangeEvent('hashchange')); }
+      return;
+    }
+    router.push(t.hash ? `${t.href}#${t.hash}` : t.href);
+  };
   const inboxBadge = Number((business as any)?.inboxNewCount) || 0;
 
   // Reserva espaço no fim da página para o menu não cobrir o conteúdo.
@@ -40,7 +66,7 @@ export function BottomNav() {
   return (
     <div className="pbn-wrap" role="navigation" aria-label="Menu principal">
       <nav className="pbn-bar">
-        <div className="pbn-slider" style={{ left: `${Math.max(active, 0) * 20}%`, opacity: active >= 0 ? 1 : 0 }}>
+        <div className="pbn-slider" style={{ left: `${Math.max(active, 0) * W}%`, width: `${W}%`, opacity: active >= 0 ? 1 : 0 }}>
           <svg className="pbn-notch" viewBox="0 0 92 34" preserveAspectRatio="none" aria-hidden="true">
             <path className="pbn-notch-fill" d="M 0 0 C 22 0, 24 34, 46 34 C 68 34, 70 0, 92 0 Z" />
             <path d="M 0 0 C 22 0, 24 34, 46 34 C 68 34, 70 0, 92 0" fill="none" stroke="rgba(0,0,0,.06)" strokeWidth="1.2" />
@@ -52,8 +78,8 @@ export function BottomNav() {
             const Icon = t.icon;
             const showBadge = t.href === '/private' && inboxBadge > 0 && active !== i;
             return (
-              <button key={t.href} type="button" aria-label={t.label} aria-current={active === i ? 'page' : undefined}
-                onClick={() => { if (active !== i) router.push(t.href); }}
+              <button key={t.label} type="button" aria-label={t.label} aria-current={active === i ? 'page' : undefined}
+                onClick={() => go(i)}
                 className={`pbn-tab${active === i ? ' is-active' : ''}`}>
                 <span className="pbn-icon relative">
                   <Icon size={24} />

@@ -114,7 +114,7 @@
 body.has-bottom-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .pbn-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 105; display: flex; justify-content: center; padding: 0 16px calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
 .pbn-bar { pointer-events: auto; position: relative; box-sizing: border-box; width: 100%; max-width: 480px; height: 72px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 36px; box-shadow: 0 16px 36px rgba(20, 24, 40, .18); }
-.pbn-slider { position: absolute; top: 0; width: 20%; height: 100%; display: flex; justify-content: center; pointer-events: none; z-index: 10; transition: left .48s cubic-bezier(.22, 1.5, .4, 1), opacity .2s; }
+.pbn-slider { position: absolute; top: 0; width: 25%; height: 100%; display: flex; justify-content: center; pointer-events: none; z-index: 10; transition: left .48s cubic-bezier(.22, 1.5, .4, 1), opacity .2s; }
 .pbn-notch { position: absolute; top: -1px; left: 50%; width: 92px; height: 34px; transform: translateX(-50%); }
 .pbn-notch-fill { fill: hsl(var(--background)); }
 .pbn-bubble { position: absolute; top: -20px; left: 50%; width: 52px; height: 52px; transform: translateX(-50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: hsl(var(--primary-foreground)); background: linear-gradient(135deg, hsl(24 96% 62%) 0%, hsl(var(--primary)) 55%, hsl(18 90% 42%) 100%); box-shadow: 0 10px 22px hsl(var(--primary) / .45), 0 3px 8px rgba(0, 0, 0, .25), inset 0 1px 2px rgba(255, 255, 255, .35); }

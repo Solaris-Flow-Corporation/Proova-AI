@@ -196,19 +196,15 @@ export function AppSideMenu({
   const displayName = companyName || user?.displayName || 'Minha conta';
 
   const groups: { title: string; items: Item[] }[] = [
-    { title: 'Início', items: [{ label: 'Visão Geral', icon: LayoutGrid, home: true }] },
     {
       title: 'Coletar & Divulgar',
       items: [
-        { label: 'Link de Coleta', icon: Link2, hash: 'link-coleta' },
         { label: 'QR de Balcão', icon: QrCode, hash: 'qr' },
-        { label: 'Página Pública', icon: Globe, hash: 'bio' },
       ],
     },
     {
       title: 'Gestão',
       items: [
-        { label: 'Moderação Inbox', icon: Inbox, href: '/private', badge: inboxBadge },
         { label: 'Social Cards', icon: ImageIcon, href: '/social-cards' },
         { label: 'Métricas & ROI', icon: BarChart3, href: '/metrics' },
       ],
