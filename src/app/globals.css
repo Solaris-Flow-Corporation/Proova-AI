@@ -133,3 +133,10 @@ body.has-bottom-nav { padding-bottom: calc(80px + env(safe-area-inset-bottom)); 
 
 /* Títulos em Fraunces; o corpo segue em Inter (definido no layout). */
 @layer base { h1, h2, h3 { font-family: var(--font-fraunces), Georgia, serif; } }
+
+/* Títulos: só a primeira letra maiúscula (como foi escrito), peso 600, sem caixa alta nem espaçamento forçado. */
+h1, h2, h3, .font-headline {
+  text-transform: none !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
+}
