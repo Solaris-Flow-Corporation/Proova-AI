@@ -32,7 +32,7 @@ export function PilotBar() {
 
   return (
     <div role="status" aria-live="off"
-      className={cn('fixed bottom-4 left-1/2 -translate-x-1/2 z-[130] flex items-center gap-2 rounded-full border px-4 py-2 shadow-xl backdrop-blur-md text-[11px] font-black uppercase tracking-widest',
+      className={cn('fixed bottom-[104px] left-1/2 -translate-x-1/2 z-[130] flex items-center gap-2 rounded-full border px-4 py-2 shadow-xl backdrop-blur-md text-[11px] font-black uppercase tracking-widest',
         urgent ? 'bg-destructive text-white border-destructive' : 'bg-foreground text-background border-foreground/10')}>
       <Timer className="w-4 h-4" />
       <span>Piloto</span>
