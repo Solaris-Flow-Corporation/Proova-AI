@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Globe, Inbox, LayoutGrid, Link2 } from 'lucide-react';
+import { Globe, Headphones, Inbox, LayoutGrid, Link2 } from 'lucide-react';
 import { useActiveBusiness } from '@/hooks/use-business';
 
 /**
@@ -10,10 +10,11 @@ import { useActiveBusiness } from '@/hooks/use-business';
  * Aparece só nas telas do painel e só para quem está logado.
  */
 const TABS = [
-  { label: 'Visão geral', href: '/dash', hash: '', icon: LayoutGrid },
   { label: 'Inbox', href: '/private', hash: '', icon: Inbox },
   { label: 'Coleta', href: '/dash', hash: 'link-coleta', icon: Link2 },
-  { label: 'Página pública', href: '/dash', hash: 'bio', icon: Globe },
+  { label: 'Visão geral', href: '/dash', hash: '', icon: LayoutGrid },
+  { label: 'Pág. pública', href: '/dash', hash: 'bio', icon: Globe },
+  { label: 'Suporte', href: '/support', hash: '', icon: Headphones },
 ] as const;
 const W = 100 / TABS.length;
 
@@ -71,7 +72,7 @@ export function BottomNav() {
             <path className="pbn-notch-fill" d="M 0 0 C 22 0, 24 34, 46 34 C 68 34, 70 0, 92 0 Z" />
             <path d="M 0 0 C 22 0, 24 34, 46 34 C 68 34, 70 0, 92 0" fill="none" stroke="rgba(0,0,0,.06)" strokeWidth="1.2" />
           </svg>
-          <div className="pbn-bubble">{ActiveIcon && <ActiveIcon key={active} className="pbn-bubble-icon" size={24} strokeWidth={2.4} />}</div>
+          <div className="pbn-bubble">{ActiveIcon && <ActiveIcon key={active} className="pbn-bubble-icon" size={20} strokeWidth={2.4} />}</div>
         </div>
         <div className="pbn-row">
           {TABS.map((t, i) => {
@@ -82,7 +83,7 @@ export function BottomNav() {
                 onClick={() => go(i)}
                 className={`pbn-tab${active === i ? ' is-active' : ''}`}>
                 <span className="pbn-icon relative">
-                  <Icon size={24} />
+                  <Icon size={20} />
                   {showBadge && <span className="pbn-badge">{inboxBadge > 9 ? '9+' : inboxBadge}</span>}
                 </span>
                 <span className="pbn-label">{t.label}</span>
