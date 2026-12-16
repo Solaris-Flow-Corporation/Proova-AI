@@ -206,7 +206,7 @@ export default function PricingPage() {
       name: "Proova AI anual",
       price: PLAN_PRICE.yearly,
       period: "/ano",
-      description: "Os mesmos recursos, 2 meses grátis (equivale a R$ 74,92/mês)",
+      description: "Os mesmos recursos, 2 meses grátis (equivale a R$ 75,00/mês)",
       icon: Zap,
       highlight: false,
       cta: ctaFor(status === 'enterprise' || status === 'pro', CHECKOUT.yearly),

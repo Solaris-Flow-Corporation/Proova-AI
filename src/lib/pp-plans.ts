@@ -64,4 +64,4 @@ export function ppCaps(plan: PPPlan): PPCaps {
 export const AI_MONTHLY_LIMIT: Record<PPPlan, number> = { free: 5, premium: 15, pro: 1000 };
 
 /** Preços exibidos (mensal). Mantenha igual ao checkout. */
-export const PLAN_PRICE = { starter: 'R$ 24,90', monthly: 'R$ 89,90', yearly: 'R$ 899,00' } as const;
+export const PLAN_PRICE = { starter: 'R$ 24,99', monthly: 'R$ 89,99', yearly: 'R$ 899,99' } as const;
