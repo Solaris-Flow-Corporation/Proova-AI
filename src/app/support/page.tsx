@@ -384,7 +384,7 @@ export default function SupportPage() {
   const quickChips = [
     { key: '0', label: 'Menu' },
     ...SUPPORT_TOPICS.map((t) => ({ key: t.key, label: t.label })),
-    ...(activeTicket ? [] : [{ key: '6', label: 'Falar com atendente' }]),
+    ...(activeTicket ? [] : [{ key: '6', label: 'Atendente' }]),
   ];
 
   const onTopic = (key: string) => { setIsInfoOpen(false); sendText(key); };
@@ -413,41 +413,10 @@ export default function SupportPage() {
   }
 
   return (
-    <div className="h-[100dvh] flex flex-col font-body text-foreground overflow-hidden bg-muted/30">
-      <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
-        <div className="flex items-center gap-2 flex-1">
-          <button 
-            ref={toggleButtonRef}
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              setIsMenuOpen(!isMenuOpen);
-            }}
-            className="h-10 w-10 rounded-xl hover:bg-primary/5 text-primary border border-primary/10 transition-all flex items-center justify-center focus:outline-none z-[150] relative"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5">
-              <line x1="4" y1="7" x2="20" y2="7" className={cn("origin-center transition-all", isMenuOpen ? "translate-y-[5px] rotate-45" : "")} />
-              <line x1="4" y1="12" x2="20" y2="12" className={cn("origin-center transition-all", isMenuOpen ? "opacity-0" : "")} />
-              <line x1="4" y1="17" x2="20" y2="17" className={cn("origin-center transition-all", isMenuOpen ? "-translate-y-[5px] -rotate-45" : "")} />
-            </svg>
-          </button>
-          <Link href="/dash" className="flex items-center group -ml-2">
-            <div className="relative w-[140px] h-[46px] md:w-[280px] md:h-[93px]">
-              <Image src="/logo-proovaai-whitemode.png" alt="Logo" fill className="object-contain object-left dark:hidden" priority />
-              <Image src="/logo-proovaai-darkmode.png" alt="Logo" fill className="object-contain object-left hidden dark:block" priority />
-            </div>
-          </Link>
-        </div>
+    <div className="h-[calc(100dvh-76px-env(safe-area-inset-bottom))] flex flex-col font-body text-foreground overflow-hidden bg-muted/30">
 
-        <div className="ml-auto flex items-center gap-2 md:gap-4">
-          <ThemeToggle className="flex border-none bg-transparent shadow-none hover:bg-transparent" />
-        </div>
-      </header>
 
-      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
-      <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
-
-      <main className="flex-1 min-h-0 pt-16 md:pt-20">
+      <main className="flex-1 min-h-0">
         <div className="h-full max-w-7xl mx-auto lg:p-6 lg:gap-6 flex">
           <aside data-tour="s-info" className="hidden lg:block w-[340px] shrink-0 overflow-y-auto">{infoPanel}</aside>
 
@@ -458,14 +427,13 @@ export default function SupportPage() {
                 {chatMode === 'bot' ? <Bot className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
               </div>
               <div className="min-w-0 flex-1">
-                <h1 className="text-sm font-black uppercase tracking-tight truncate">{chatMode === 'human' ? 'Atendente Proova AI' : 'Suporte Proova AI'}</h1>
+                <h1 className="text-sm font-black uppercase tracking-tight truncate">{chatMode === 'human' ? 'Atendente' : 'Suporte'}</h1>
                 <div className="flex items-center gap-1.5">
                   <span className={cn('h-1.5 w-1.5 rounded-full', chatMode === 'human' ? 'bg-green-500 animate-pulse' : chatMode === 'waiting' ? 'bg-amber-500 animate-pulse' : 'bg-primary/60')} />
                   <span className="text-[11px] font-medium text-muted-foreground truncate">{statusText}</span>
                 </div>
               </div>
-              <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-xl shrink-0 text-muted-foreground" onClick={tour.start} aria-label="Como funciona"><CircleHelp className="w-4 h-4" /></Button>
-              <Button data-tour="s-info-btn" type="button" variant="outline" size="icon" className="lg:hidden h-9 w-9 rounded-xl shrink-0" onClick={() => setIsInfoOpen(true)} aria-label="Ver ticket e tópicos">
+              <Button data-tour="s-info-btn" type="button" variant="outline" size="icon" className="lg:hidden h-9 w-9 rounded-xl shrink-0 border-none bg-transparent text-muted-foreground" onClick={() => setIsInfoOpen(true)} aria-label="Ver ticket e tópicos">
                 <Info className="w-4 h-4" />
               </Button>
             </div>
@@ -487,24 +455,24 @@ export default function SupportPage() {
                 {localMessages.length === 0 && (
                   <div className="max-w-xl mx-auto py-4 space-y-5 animate-in fade-in duration-500">
                     <div className="text-center space-y-2">
-                      <div className="mx-auto h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center"><Sparkles className="w-7 h-7" /></div>
-                      <h2 className="text-lg font-black tracking-tight">Olá, {firstName}! Como podemos ajudar?</h2>
-                      <p className="text-sm text-muted-foreground font-medium">Escolha um tópico ou escreva sua dúvida. Se precisar, chamamos um atendente.</p>
+                      <div className="mx-auto h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><Sparkles className="w-5 h-5" /></div>
+                      <h2 className="text-base font-black tracking-tight">Olá, {firstName}! Como podemos ajudar?</h2>
+                      <p className="text-xs text-muted-foreground font-medium">Escolha um tópico ou escreva sua dúvida.</p>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2">
                       {SUPPORT_TOPICS.map((t) => (
                         <button key={t.key} type="button" disabled={isSending} onClick={() => sendText(t.key)}
-                          className="flex items-center gap-3 text-left rounded-2xl border bg-muted/20 hover:bg-primary/5 hover:border-primary/30 transition-colors p-3 disabled:opacity-50">
-                          <span className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><t.icon className="w-4 h-4" /></span>
+                          className="flex items-center gap-2 text-left rounded-xl border bg-muted/20 hover:bg-primary/5 hover:border-primary/30 transition-colors p-2.5 disabled:opacity-50">
+                          <span className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0"><t.icon className="w-4 h-4" /></span>
                           <span className="min-w-0">
-                            <span className="block text-sm font-black">{t.label}</span>
-                            <span className="block text-[11px] text-muted-foreground font-medium truncate">{t.hint}</span>
+                            <span className="block text-xs font-black truncate">{t.label}</span>
+                            <span className="hidden sm:block text-[10px] text-muted-foreground font-medium truncate">{t.hint}</span>
                           </span>
                         </button>
                       ))}
                       {!activeTicket && (
                         <button type="button" disabled={isSending} onClick={() => sendText('6')}
-                          className="sm:col-span-2 flex items-center justify-center gap-2 rounded-2xl bg-primary text-white font-black text-sm p-3 hover:bg-primary/90 disabled:opacity-50">
+                          className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-primary text-white font-black text-xs p-2.5 hover:bg-primary/90 disabled:opacity-50">
                           <Headphones className="w-4 h-4" /> Falar com atendente
                         </button>
                       )}
@@ -571,12 +539,12 @@ export default function SupportPage() {
             </div>
 
             {/* Atalhos + campo de envio */}
-            <div className="border-t bg-surface shrink-0 pb-[env(safe-area-inset-bottom)]">
+            <div className="border-t bg-surface shrink-0">
               {!isHumanSupportPresent && (
                 <div data-tour="s-chips" className="flex gap-2 overflow-x-auto px-3 sm:px-6 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {quickChips.map((c) => (
                     <button key={c.key} type="button" disabled={isSending || isEndingChat} onClick={() => sendText(c.key)}
-                      className={cn('shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors disabled:opacity-50',
+                      className={cn('shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors disabled:opacity-50',
                         c.key === '6' ? 'bg-primary text-white border-primary' : 'bg-muted/30 hover:bg-primary/5 hover:border-primary/30')}>
                       {c.label}
                     </button>

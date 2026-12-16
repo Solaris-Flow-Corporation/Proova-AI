@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Headphones, Rocket, Shield, Globe, Smartphone, Gem, Check, Clock, XCircle, MessageCircleQuestion } from 'lucide-react';
+import { Copy, Headphones, Link2, Sparkles, Shield, Globe, Gem, Check, Clock, XCircle, MessageCircleQuestion } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -8,16 +8,16 @@ import { toast } from '@/hooks/use-toast';
 import type { PPPlan } from '@/lib/pp-plans';
 
 export const SUPPORT_TOPICS = [
-  { key: '1', label: 'G-Boost', hint: 'Mais avaliações no Google', icon: Rocket },
-  { key: '2', label: 'Inbox Privado', hint: 'Críticas e contato do cliente', icon: Shield },
-  { key: '3', label: 'Link in Bio', hint: 'Sua página pública', icon: Globe },
-  { key: '4', label: 'Social Cards', hint: 'Artes para Instagram', icon: Smartphone },
-  { key: '5', label: 'Planos', hint: 'O que cada plano libera', icon: Gem },
+  { key: '1', label: 'Coleta', hint: 'Link e QR Code', icon: Link2 },
+  { key: '2', label: 'Críticas', hint: 'Inbox privado', icon: Shield },
+  { key: '3', label: 'Página', hint: 'Sua página pública', icon: Globe },
+  { key: '4', label: 'IA e Google', hint: 'Respostas e avaliações', icon: Sparkles },
+  { key: '5', label: 'Planos', hint: 'O que cada um libera', icon: Gem },
 ] as const;
 
 const PRIORITY: Record<PPPlan, { title: string; detail: string }> = {
   pro: { title: 'Fila prioritária', detail: 'Seu atendimento passa na frente.' },
-  premium: { title: 'Fila de espera', detail: 'Atendido por ordem de chegada.' },
+  premium: { title: 'Fila padrão', detail: 'Atendido por ordem de chegada.' },
   free: { title: 'Atendimento padrão', detail: 'Resposta em até 2 horas, em horário comercial.' },
 };
 

@@ -141,3 +141,5 @@ h1, h2, h3, .font-headline {
   font-weight: 600 !important;
   letter-spacing: normal !important;
 }
+
+body.bn-flush::after { display: none; }
