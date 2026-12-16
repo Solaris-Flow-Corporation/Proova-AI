@@ -402,7 +402,7 @@ const PublicPageSettings = ({
               {[
                 { id: 'geral', label: 'Visual', icon: Palette },
                 { id: 'selecao', label: 'Depoimentos', icon: ListChecks, badge: selectedIds.length },
-                { id: 'conteudo', label: 'Textos', icon: Type, locked: !isGoldPlan },
+                { id: 'conteudo', label: 'Textos', icon: Type, locked: !(isGoldPlan || caps.customSections > 0) },
                 { id: 'blocos', label: 'Blocos', icon: Layout },
                 { id: 'social', label: 'Divulgação', icon: Link2 },
               ].map((tab) => (
@@ -633,12 +633,12 @@ const PublicPageSettings = ({
              </TabsContent>
 
              <TabsContent value="conteudo" className="mt-0 space-y-8 outline-none">
-               {!isGoldPlan ? (
+               {!(isGoldPlan || caps.customSections > 0) ? (
                  <div className="p-8 text-center bg-primary/5 rounded-[2.5rem] border-2 border-dashed border-primary/20 space-y-5">
                    <div className="mx-auto w-14 h-14 bg-primary/10 rounded-[1.5rem] flex items-center justify-center text-primary shadow-inner"><Gem className="w-7 h-7" /></div>
                    <div className="space-y-2">
                      <h4 className="text-sm font-black uppercase tracking-tight">Textos personalizados</h4>
-                     <p className="text-xs text-muted-foreground font-medium leading-relaxed">Assine o plano Proova AI Premium para liberar edição rica de texto, cores personalizadas e seções ilimitadas.</p>
+                     <p className="text-xs text-muted-foreground font-medium leading-relaxed">Assine um plano Proova AI para liberar edição rica de texto, cores personalizadas e seções ilimitadas.</p>
                    </div>
                    <Button onClick={() => router.push('/pricing')} className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-xs bg-primary shadow-lg hover:bg-primary/90">Ver planos</Button>
                  </div>
