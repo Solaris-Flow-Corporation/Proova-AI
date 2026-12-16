@@ -21,7 +21,7 @@ type AccessUser = { membershipStatus?: string; trialEndsAt?: any; pilotEndsAt?: 
 export function lockReason(u: AccessUser, now = Date.now()): 'no_plan' | 'trial_ended' | 'expired' | 'pilot_ended' | null {
   if (!u || u.isAdmin === true) return null;
   const st = u.membershipStatus || 'base';
-  if (st === 'gold' || st === 'enterprise') return null;
+  if (st === 'gold' || st === 'enterprise' || st === 'starter') return null;
   if (st === 'trial') {
     const ms = u.trialEndsAt?.toMillis?.();
     return ms && ms > now ? null : 'trial_ended';

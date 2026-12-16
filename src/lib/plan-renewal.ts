@@ -7,7 +7,7 @@ import { SITE_URL } from '@/lib/site';
 import { escapeHtml } from '@/lib/feedback-alert';
 
 const DAY = 86400000;
-const PLAN_NAME: Record<string, string> = { gold: 'Premium', enterprise: 'PRO' };
+const PLAN_NAME: Record<string, string> = { starter: 'Starter', gold: 'Proova AI (mensal)', enterprise: 'Proova AI (anual)' };
 const FALLBACK_CYCLE_DAYS = 30;
 
 /** Próxima cobrança: a data gravada pelo webhook (planRenewsAt) ou, para quem assinou antes disso, a última cobrança + 30 dias. */
@@ -73,7 +73,7 @@ async function sendPush(uid: string, plan: string, days: number, dateStr: string
 export async function runRenewalNotices(deadlineMs: number) {
   const out = { checked: 0, notified: 0, skipped: 0 };
   const db = adminDb();
-  const snap = await db.collection('users').where('membershipStatus', 'in', ['gold', 'enterprise']).get();
+  const snap = await db.collection('users').where('membershipStatus', 'in', ['starter', 'gold', 'enterprise']).get();
   const now = Date.now();
   for (const d of snap.docs) {
     if (Date.now() > deadlineMs) break;

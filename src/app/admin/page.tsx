@@ -273,7 +273,7 @@ export default function AdminPage() {
                                </div>
                             </TableCell>
                             <TableCell>
-                               <Badge variant="secondary" className="text-[8px] font-black uppercase text-primary">{u.membershipStatus === 'enterprise' ? 'PRO' : u.membershipStatus === 'gold' ? 'PREMIUM' : u.membershipStatus}</Badge>
+                               <Badge variant="secondary" className="text-[8px] font-black uppercase text-primary">{u.membershipStatus === 'enterprise' ? 'ANUAL' : u.membershipStatus === 'gold' ? 'MENSAL' : u.membershipStatus === 'starter' ? 'STARTER' : u.membershipStatus}</Badge>
                             </TableCell>
                             <TableCell>
                                <div className="w-20">
@@ -377,7 +377,7 @@ export default function AdminPage() {
                                 <div className="flex flex-col">
                                   <span className="font-bold text-xs">{r.companyName || '—'}</span>
                                   <span className="text-[10px] text-muted-foreground break-all">{r.email}</span>
-                                  <span className="text-[9px] text-muted-foreground uppercase">{r.plan === 'enterprise' ? 'PRO' : 'PREMIUM'}{r.windowUnknown ? ' • conferir prazo' : ''}</span>
+                                  <span className="text-[9px] text-muted-foreground uppercase">{r.plan === 'enterprise' ? 'ANUAL' : r.plan === 'starter' ? 'STARTER' : 'MENSAL'}{r.windowUnknown ? ' • conferir prazo' : ''}</span>
                                 </div>
                               </TableCell>
                               <TableCell className="text-[10px] max-w-[220px] break-words">{r.reason || '—'}</TableCell>
@@ -452,8 +452,9 @@ export default function AdminPage() {
                      </SelectTrigger>
                      <SelectContent>
                         <SelectItem value="base">Base (legado)</SelectItem>
-                        <SelectItem value="gold">Proova AI Premium</SelectItem>
-                        <SelectItem value="enterprise">Proova AI PRO</SelectItem>
+                        <SelectItem value="starter">Starter</SelectItem>
+                        <SelectItem value="gold">Proova AI mensal</SelectItem>
+                        <SelectItem value="enterprise">Proova AI anual</SelectItem>
                         <SelectItem value="expired">Expirado (teste encerrado)</SelectItem>
                      </SelectContent>
                   </Select>

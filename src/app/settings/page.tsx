@@ -295,8 +295,9 @@ export default function SettingsPage() {
   
   const membershipLabel = useMemo(() => {
     const status = userData?.membershipStatus;
-    if (status === 'enterprise') return 'PRO';
-    if (status === 'gold') return 'PREMIUM';
+    if (status === 'enterprise') return 'ANUAL';
+    if (status === 'gold') return 'MENSAL';
+    if (status === 'starter') return 'STARTER';
     if (status === 'trial') return 'EM TESTE';
     if (status === 'expired') return 'EXPIRADO';
     return 'SEM PLANO';
@@ -430,7 +431,7 @@ export default function SettingsPage() {
     try {
       if (isSlugChanging) {
         if (!isPremiumUser) {
-          throw new Error("A alteração de link personalizado está disponível apenas nos planos Proova AI Premium e PRO.");
+          throw new Error("A alteração de link personalizado está disponível apenas nos planos Proova AI mensal e anual.");
         }
         // Atômica; o link antigo redireciona para o novo e a página pública acompanha.
         if (!businessId) throw new Error('Cadastre sua empresa antes.');
@@ -607,7 +608,7 @@ export default function SettingsPage() {
                           <p className="text-sm font-black uppercase tracking-tight">Status do Plano: <span className="text-primary">{membershipLabel}</span></p>
                           <p className="text-xs text-muted-foreground font-medium">Sua conta possui acesso {userData?.membershipStatus === 'base' ? 'limitado' : 'premium'} aos recursos estratégicos.</p>
                           {(() => {
-                            if (userData?.membershipStatus !== 'gold' && userData?.membershipStatus !== 'enterprise') return null;
+                            if (!['starter', 'gold', 'enterprise'].includes(userData?.membershipStatus)) return null;
                             const exact = userData?.planRenewsAt?.toMillis?.();
                             const last = userData?.planUpdatedAt?.toMillis?.() || userData?.planActivatedAt?.toMillis?.();
                             const ms = exact || (last ? last + 30 * 86400000 : 0);
@@ -655,7 +656,7 @@ export default function SettingsPage() {
                 );
               })()}
 
-              {userData?.membershipStatus !== 'gold' && userData?.membershipStatus !== 'enterprise' && (
+              {!['starter', 'gold', 'enterprise'].includes(userData?.membershipStatus) && (
                 <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                    <CardHeader className="p-6 md:p-8 pb-4">
                       <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Mail className="w-5 h-5 text-primary" /> Pagou com outro e-mail?</CardTitle>
@@ -757,7 +758,7 @@ export default function SettingsPage() {
                       <Button variant="outline" onClick={() => setNewBizOpen(true)} className="h-11 rounded-xl text-[10px] font-black uppercase tracking-widest">+ Nova empresa</Button>
                     ) : (
                       <div className="p-4 rounded-2xl bg-primary/5 text-xs font-medium flex flex-wrap items-center justify-between gap-3">
-                        <span>Você atingiu o limite de {maxBiz} {maxBiz === 1 ? 'empresa' : 'empresas'} do seu plano.{maxBiz < 5 ? ' O plano PRO permite até 5.' : ''}</span>
+                        <span>Você atingiu o limite de {maxBiz} {maxBiz === 1 ? 'empresa' : 'empresas'} do seu plano.{maxBiz < 5 ? ' O plano Proova AI (mensal ou anual) permite até 5.' : ''}</span>
                         {maxBiz < 5 && <Button size="sm" onClick={() => router.push('/pricing')} className="rounded-xl text-[10px] font-black uppercase">Ver planos</Button>}
                       </div>
                     )}
@@ -783,7 +784,7 @@ export default function SettingsPage() {
                           <div className="space-y-3">
                              <div className="flex items-center justify-between ml-1">
                                 <Label className="text-[10px] font-black uppercase opacity-60 flex items-center gap-2">Link da Bio (Slug) <Link2 className="w-3 h-3" /></Label>
-                                {!isPremiumUser && <Badge variant="secondary" className="text-[8px] font-black bg-primary/10 text-primary border-none px-1.5 h-4">PREMIUM</Badge>}
+                                {!isPremiumUser && <Badge variant="secondary" className="text-[8px] font-black bg-primary/10 text-primary border-none px-1.5 h-4">PROOVA AI</Badge>}
                              </div>
                              <div className={cn(
                                "flex items-center gap-1 bg-muted/20 rounded-xl px-3 border border-transparent focus-within:ring-2 focus-within:ring-primary/20 transition-all",

@@ -4,7 +4,7 @@ import { mailFrom } from '@/lib/mail';
 import { SITE_URL } from '@/lib/site';
 import { escapeHtml } from '@/lib/feedback-alert';
 
-const PLAN_NAME: Record<string, string> = { gold: 'Premium', enterprise: 'PRO' };
+const PLAN_NAME: Record<string, string> = { starter: 'Starter', gold: 'Proova AI (mensal)', enterprise: 'Proova AI (anual)' };
 
 /**
  * E-mail de boas-vindas depois do pagamento: confirma o plano e leva a pessoa a finalizar a configuração.

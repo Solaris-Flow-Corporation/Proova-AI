@@ -63,6 +63,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { Aurora, Reveal, ScrollProgress, TiltCard } from "@/components/landing-fx";
 import { FactsStrip, HeroNotifications, RatingSimulator } from "@/components/landing-demo";
 import { DemoStart } from "@/components/demo-start";
+import { PLAN_PRICE } from "@/lib/pp-plans";
 
 // --- SUB-COMPONENTS ---
 
@@ -508,37 +509,49 @@ VersatilitySection.displayName = "VersatilitySection";
 const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisible }, ref) => {
   const plans = [
     {
-      id: 'premium',
-      name: "Proova AI Premium",
-      price: "R$ 59,90",
+      id: 'starter',
+      name: "Starter",
+      price: PLAN_PRICE.starter,
       period: "/mês",
-      description: "Para negócios locais que querem responder todas as avaliações com agilidade.",
-      highlight: true,
+      description: "Para começar e testar o Proova AI no seu negócio.",
+      highlight: false,
       benefits: [
-        "Respostas prontas via IA para cada avaliação",
-        "Busca automática das avaliações do Google",
-        "Página Pública VIP",
-        "G-Boost (estratégia de SEO local)",
-        "Social Cards Studio (post e story)",
-        "Relatórios de performance automáticos",
-        "Inbox privado (Shield)",
+        "Link de coleta e QR Code de balcão",
+        "Página pública com Sobre e Horários",
+        "Inbox privado de críticas (Shield)",
+        "Respostas por IA (até 15 por mês)",
+        "Responder em 1 toque pelo WhatsApp",
       ],
     },
     {
-      id: 'pro',
-      name: "Proova AI PRO",
-      price: "R$ 119,99",
+      id: 'monthly',
+      name: "Proova AI mensal",
+      price: PLAN_PRICE.monthly,
       period: "/mês",
-      description: "Para quem quer o máximo de personalização e acompanhamento.",
+      description: "Todos os recursos, sem fidelidade.",
+      highlight: true,
+      benefits: [
+        "Respostas por IA para cada avaliação",
+        "Busca automática das avaliações do Google",
+        "Página pública completa e sem a marca Proova",
+        "Social Cards Studio (post e story)",
+        "Métricas e relatório semanal",
+        "Coleta de depoimento em vídeo",
+        "Até 5 empresas e suporte prioritário",
+      ],
+    },
+    {
+      id: 'yearly',
+      name: "Proova AI anual",
+      price: PLAN_PRICE.yearly,
+      period: "/ano",
+      description: "Os mesmos recursos do mensal com 2 meses grátis (R$ 74,92/mês).",
       highlight: false,
       benefits: [
-        "Tudo do Proova AI Premium",
-        "Coleta de vídeo reviews 4K",
-        "Suporte VIP dedicado com consultor",
-        "Métricas de ROI avançadas",
-        "Design de página ultra customizado",
-        "Consultoria de reputação mensal",
-        "Domínio próprio (sob consulta)",
+        "Tudo do plano mensal",
+        "Pagamento único por ano",
+        "2 meses grátis",
+        "Preço travado por 12 meses",
       ],
     },
   ];
@@ -550,7 +563,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">Planos e <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">preços</span></h2>
           <p className="text-sm md:text-base text-muted-foreground font-medium">Garantia de 7 dias com reembolso integral e cancelamento quando quiser.</p>
         </header>
-        <div className="grid gap-6 md:grid-cols-2 max-w-4xl mx-auto items-stretch">
+        <div className="grid gap-6 md:grid-cols-3 max-w-6xl mx-auto items-stretch">
           {plans.map((plan, idx) => (
             <Reveal key={plan.id} delay={idx * 120} className="h-full"><TiltCard className="h-full rounded-2xl" max={11}><div style={{ transformStyle: "preserve-3d" }} className={cn("relative flex h-full flex-col rounded-2xl border border-b-[6px] p-6 md:p-8 bg-gradient-to-b from-card to-muted/60 transition-shadow duration-300 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.35),0_34px_60px_-28px_hsl(var(--primary)/0.45),0_14px_26px_-14px_rgb(0_0_0/0.35)] hover:shadow-[inset_0_1px_0_hsl(0_0%_100%/0.4),0_50px_80px_-30px_hsl(var(--primary)/0.6),0_20px_34px_-14px_rgb(0_0_0/0.45)]", plan.highlight ? "border-primary/60 border-b-primary ring-1 ring-primary/30" : "border-b-border")}>
               {plan.highlight && (
@@ -584,13 +597,13 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
 PricingSection.displayName = "PricingSection";
 
 const FAQ_ITEMS = [
-  { q: "Como funcionam os planos e a garantia?", a: "O Proova AI é 100% pago, a partir de R$ 59,90 por mês. Para você contratar sem medo, os planos têm garantia de 7 dias com reembolso integral: se não gostar, devolvemos o valor." },
+  { q: "Como funcionam os planos e a garantia?", a: "O Proova AI é 100% pago, a partir de R$ 24,90 por mês. Para você contratar sem medo, os planos têm garantia de 7 dias com reembolso integral: se não gostar, devolvemos o valor." },
   { q: "Meu cliente precisa baixar algum app ou criar conta?", a: "Não. Ele abre o link no celular, escolhe as estrelas, escreve (ou envia uma foto) e envia. Leva menos de 1 minuto." },
   { q: "As críticas ficam escondidas do público?", a: "Notas de 1 a 3 estrelas dadas pelo seu link de coleta vão para o seu Inbox privado e não aparecem na sua página. O Proova AI não impede ninguém de avaliar no Google: ele te dá a chance de ouvir e resolver antes. A nota média do seu painel inclui todas as avaliações, inclusive as críticas." },
   { q: "O cliente autoriza a publicação do depoimento?", a: "Sim. Antes de enviar, o cliente marca um aceite autorizando a publicação do depoimento e do nome. A autorização fica registrada em cada depoimento e você remove quando ele pedir." },
   { q: "Preciso dar a senha da minha conta do Google?", a: "Não. Você informa sua empresa pelo Google Maps e o Proova AI lê as avaliações públicas da sua ficha." },
   { q: "O Proova AI publica as respostas por mim?", a: "Hoje a IA prepara a resposta e você copia e publica em segundos, com controle total do que vai ao ar. A publicação automática chegará com a integração oficial do Google." },
-  { q: "Como funcionam os alertas de críticas?", a: "Quando chega um feedback crítico, nos planos Premium e PRO você recebe e-mail e push no celular, e o Inbox já mostra o contato do cliente e uma mensagem pronta para o WhatsApp." },
+  { q: "Como funcionam os alertas de críticas?", a: "Quando chega um feedback crítico, nos planos Starter e Proova AI você recebe e-mail; no plano Proova AI também recebe e-mail e push no celular, e o Inbox já mostra o contato do cliente e uma mensagem pronta para o WhatsApp." },
   { q: "A IA responde avaliações antigas?", a: "A primeira busca do Google traz os últimos 30 dias e, depois, só as mais recentes. Nos depoimentos antigos você pode pedir uma sugestão de resposta no painel." },
   { q: "Posso cancelar quando quiser?", a: "Sim, sem multa. O cancelamento pode ser feito pelo e-mail contato@useproovaai.com.br." },
   { q: "E se eu não gostar de um plano pago?", a: "Você tem 7 dias de garantia: peça o reembolso integral direto no painel, em Configurações." },

@@ -35,7 +35,7 @@ export function saveLastSession(u: any) {
     let newSession = false;
     try { newSession = !sessionStorage.getItem(SESSION_FLAG); if (newSession) sessionStorage.setItem(SESSION_FLAG, '1'); } catch { /* ignore */ }
     const st = u.membershipStatus || 'base';
-    const plan = u.isAdmin === true ? 'Admin' : st === 'gold' ? 'Premium' : st === 'enterprise' ? 'PRO' : st === 'trial' ? 'Teste' : 'Sem plano';
+    const plan = u.isAdmin === true ? 'Admin' : st === 'gold' ? 'Mensal' : st === 'enterprise' ? 'Anual' : st === 'starter' ? 'Starter' : st === 'trial' ? 'Teste' : 'Sem plano';
     const entry: LastSession = {
       name: String(u.name || '').trim().split(/\s+/)[0] || '',
       company: String(u.companyName || '').trim(),
