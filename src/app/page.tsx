@@ -516,11 +516,11 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
       description: "Para começar e testar o Proova AI no seu negócio.",
       highlight: false,
       benefits: [
-        "Link de coleta e QR Code de balcão",
-        "Página pública com Sobre e Horários",
+        "Respostas por IA (até 10 por mês)",
         "Inbox privado de críticas (Shield)",
-        "Respostas por IA (até 15 por mês)",
         "Responder em 1 toque pelo WhatsApp",
+        "Link de coleta e QR Code de balcão",
+        "Página pública com botão de WhatsApp, Sobre e Horários",
       ],
     },
     {
@@ -531,12 +531,13 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
       description: "Todos os recursos, sem fidelidade.",
       highlight: true,
       benefits: [
-        "Respostas por IA para cada avaliação",
+        "Respostas por IA (até 1000 por mês) e resposta automática",
         "Busca automática das avaliações do Google",
-        "Página pública completa e sem a marca Proova",
         "Social Cards Studio (post e story)",
         "Métricas e relatório semanal",
+        "Inbox privado com alerta por e-mail e push",
         "Coleta de depoimento em vídeo",
+        "Página pública completa e sem a marca Proova",
         "Até 5 empresas e suporte prioritário",
       ],
     },
@@ -597,6 +598,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
 PricingSection.displayName = "PricingSection";
 
 const FAQ_ITEMS = [
+  { q: "Os preços podem mudar?", a: "Sim. Os valores dos planos podem variar e mudar conforme o crescimento da plataforma e a chegada de novas funções. O preço que você contratou continua valendo enquanto sua assinatura estiver ativa; mudanças valem para novas contratações e, quando houver reajuste para quem já assina, avisamos com antecedência." },
   { q: "Como funcionam os planos e a garantia?", a: "O Proova AI é 100% pago, a partir de R$ 24,99 por mês. Para você contratar sem medo, os planos têm garantia de 7 dias com reembolso integral: se não gostar, devolvemos o valor." },
   { q: "Meu cliente precisa baixar algum app ou criar conta?", a: "Não. Ele abre o link no celular, escolhe as estrelas, escreve (ou envia uma foto) e envia. Leva menos de 1 minuto." },
   { q: "As críticas ficam escondidas do público?", a: "Notas de 1 a 3 estrelas dadas pelo seu link de coleta vão para o seu Inbox privado e não aparecem na sua página. O Proova AI não impede ninguém de avaliar no Google: ele te dá a chance de ouvir e resolver antes. A nota média do seu painel inclui todas as avaliações, inclusive as críticas." },
