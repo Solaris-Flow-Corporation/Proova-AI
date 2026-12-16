@@ -192,16 +192,10 @@ export function AppSideMenu({
     }
   };
   const planStyle = PLAN_STYLE[membershipLabel] || 'bg-muted text-muted-foreground border-border';
-  const canUpgrade = membershipLabel !== 'PRO';
+  const canUpgrade = membershipLabel !== 'MENSAL' && membershipLabel !== 'ANUAL';
   const displayName = companyName || user?.displayName || 'Minha conta';
 
   const groups: { title: string; items: Item[] }[] = [
-    {
-      title: 'Coletar & Divulgar',
-      items: [
-        { label: 'QR de Balcão', icon: QrCode, hash: 'qr' },
-      ],
-    },
     {
       title: 'Gestão',
       items: [

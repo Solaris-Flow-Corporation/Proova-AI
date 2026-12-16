@@ -37,8 +37,10 @@ export function BottomNav() {
   const active = TABS.findIndex((t) => {
     if (t.href === '/dash') {
       if (pathname !== '/dash') return false;
-      const known = TABS.some((x) => x.hash && x.hash === hash);
-      return t.hash ? t.hash === hash : !known;
+      // O QR Code de balcão faz parte da coleta.
+      const h = hash === 'qr' ? 'link-coleta' : hash;
+      const known = TABS.some((x) => x.hash && x.hash === h);
+      return t.hash ? t.hash === h : !known;
     }
     return pathname === t.href || pathname.startsWith(t.href + '/');
   });
