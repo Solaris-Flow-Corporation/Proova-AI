@@ -786,6 +786,9 @@ export default function DashPage() {
                        <p className="text-sm font-medium text-muted-foreground">Envie este link aos seus {vocab.clientes} após a {vocab.atendimento} para capturar elogios instantâneos.</p>
                     </div>
                     <LinkShareBox url={collectionLink} label="Link de coleta" shareMessage="Conta pra gente como foi seu atendimento, leva menos de 1 minuto:" onCopy={copyToClipboard} onShare={markLinkShared} />
+                    <Button variant="outline" className="w-full h-12 rounded-xl font-black uppercase tracking-widest gap-3 border-primary/20 text-primary" onClick={() => { window.location.hash = 'qr'; }}>
+                       <QrCode className="w-5 h-5" /> QR Code de balcão
+                    </Button>
                     <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Dica: envie pelo WhatsApp logo após a consulta, quando a experiência ainda está fresca.</p>
                     {['gold', 'enterprise', 'trial', 'pilot'].includes(userData?.membershipStatus) && (
                       <div className="flex items-center gap-3 rounded-2xl border bg-muted/20 px-4 py-3">
@@ -954,9 +957,9 @@ export default function DashPage() {
                 <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
                 <p className="text-xs md:text-base text-muted-foreground font-medium">Gestão de autoridade e prova social digital</p>
               </div>
-              <div className="w-full sm:w-48">
+              <div className="self-start md:self-auto">
                 <Select value={period} onValueChange={(val: any) => setPeriod(val)}>
-                  <SelectTrigger className="h-11 rounded-xl bg-surface border-primary/20 text-[11px] font-bold uppercase tracking-wider">
+                  <SelectTrigger aria-label="Período" className="h-8 w-auto gap-1.5 rounded-full border-none bg-transparent px-3 text-[10px] font-semibold text-muted-foreground shadow-none hover:bg-muted/40 focus:ring-0">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="end" className="bg-surface">
@@ -971,14 +974,14 @@ export default function DashPage() {
             {/* Topo Compacto: Métricas Lado a Lado */}
             <div className="grid grid-cols-2 gap-3 md:gap-6" data-tour="metrics">
               {/* Card 1: Elogios Coletados */}
-              <Card className="border-none shadow-xl rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-8 transition-all group relative overflow-hidden bg-surface">
+              <Card className="border-none shadow-xl rounded-2xl p-3 md:p-4 transition-all group relative overflow-hidden bg-surface">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
-                <div className="flex items-center justify-between mb-4 relative z-10">
-                  <div className="p-2 rounded-xl bg-primary/10 text-primary"><Star className="w-4 h-4 fill-primary" /></div>
+                <div className="flex items-center justify-between mb-2 relative z-10">
+                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary"><Star className="w-3.5 h-3.5 fill-primary" /></div>
                   <Badge variant="outline" className="hidden min-[400px]:flex text-[7px] md:text-[9px] font-black uppercase border-primary/30 text-primary">{filteredMetrics.label}</Badge>
                 </div>
                 <div className="flex items-baseline gap-2 relative z-10">
-                  <span className="text-3xl md:text-6xl font-black tracking-tighter">{filteredMetrics.count}</span>
+                  <span className="text-2xl md:text-4xl font-black tracking-tighter">{filteredMetrics.count}</span>
                   <div className="space-y-0">
                     <span className="text-[10px] md:text-xs font-black uppercase block">Elogios</span>
                     <p className="text-[7px] md:text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Via Proova</p>
@@ -987,14 +990,14 @@ export default function DashPage() {
               </Card>
 
               {/* Card 2: Respostas IA (Automação Ativa) */}
-              <Card className="border-none shadow-xl rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-8 transition-all group relative overflow-hidden bg-surface border border-primary/10">
+              <Card className="border-none shadow-xl rounded-2xl p-3 md:p-4 transition-all group relative overflow-hidden bg-surface border border-primary/10">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
-                <div className="flex items-center justify-between mb-4 relative z-10">
-                  <div className="p-2 rounded-xl bg-primary/10 text-primary"><Bot className="w-4 h-4" /></div>
+                <div className="flex items-center justify-between mb-2 relative z-10">
+                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary"><Bot className="w-3.5 h-3.5" /></div>
                   <Badge variant="secondary" className="hidden min-[400px]:flex text-[7px] md:text-[9px] font-black uppercase bg-primary text-white border-none">100% IA</Badge>
                 </div>
                 <div className="flex items-baseline gap-2 relative z-10">
-                  <span className="text-3xl md:text-6xl font-black tracking-tighter text-primary">{aiRepliesCount}</span>
+                  <span className="text-2xl md:text-4xl font-black tracking-tighter text-primary">{aiRepliesCount}</span>
                   <div className="space-y-0">
                     <span className="text-[10px] md:text-xs font-black uppercase block">Respostas</span>
                     <p className="text-[7px] md:text-[9px] font-bold text-primary/60 uppercase tracking-widest">Pilotadas via IA</p>
