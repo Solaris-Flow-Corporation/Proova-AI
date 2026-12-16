@@ -143,7 +143,7 @@ export async function submitTestimonialAction(data: {
       const docRef = created;
       // Aviso ao dono primeiro (é o que importa rápido); a IA roda em paralelo e atualiza o documento quando terminar.
       const notify = async () => {
-        if (isShield) await notifyOwnerNewFeedback(ownerUid, data.businessId, { clientName: testimonialData.userName, rating: data.rating, push: isPremium });
+        if (isShield) await notifyOwnerNewFeedback(ownerUid, data.businessId, { clientName: testimonialData.userName, rating: data.rating, push: bizData.ownerPlan === 'pro' });
         if (isPremium && isShield) {
           await sendFeedbackAlert({
             ownerEmail: userData.email,

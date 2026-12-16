@@ -34,7 +34,7 @@ function BlockHeader({ title, hint, checked, onChange, locked }: { title: string
           {title}
           {locked && (
             <Link href="/pricing" className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-black tracking-widest text-primary hover:bg-primary/20">
-              <Lock className="w-2.5 h-2.5" /> Premium
+              <Lock className="w-2.5 h-2.5" /> Proova AI
             </Link>
           )}
         </p>
@@ -92,7 +92,7 @@ export function StudioPanel({ studio, setStudio, googlePlaceId, caps }: Props) {
         <div className="flex items-center justify-between">
           <Label className="text-xs font-black uppercase tracking-widest opacity-60">Ordem da página</Label>
           {!caps.reorder && (
-            <Link href="/pricing" className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-black uppercase tracking-widest text-primary"><Lock className="w-2.5 h-2.5" /> Premium</Link>
+            <Link href="/pricing" className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-black uppercase tracking-widest text-primary"><Lock className="w-2.5 h-2.5" /> Proova AI</Link>
           )}
         </div>
         <div className="space-y-1.5">

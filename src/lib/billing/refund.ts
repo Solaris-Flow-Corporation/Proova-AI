@@ -11,7 +11,7 @@ export type RefundCheck =
  * à mão), o pedido é aceito e marcado para você conferir.
  */
 export function checkRefundEligibility(status: string | undefined, planUpdatedAtMs: number | null, nowMs = Date.now()): RefundCheck {
-  if (status !== 'gold' && status !== 'enterprise') return { ok: false, reason: 'plano_nao_pago' };
+  if (status !== 'gold' && status !== 'enterprise' && status !== 'starter') return { ok: false, reason: 'plano_nao_pago' };
   if (planUpdatedAtMs == null) return { ok: true, windowUnknown: true };
   const days = (nowMs - planUpdatedAtMs) / 86_400_000;
   return days <= REFUND_WINDOW_DAYS ? { ok: true, windowUnknown: false } : { ok: false, reason: 'prazo_expirado' };

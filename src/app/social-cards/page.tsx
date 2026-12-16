@@ -279,8 +279,9 @@ export default function SocialCardsPage() {
 
   const membershipLabel = useMemo(() => {
     const status = userData?.membershipStatus;
-    if (status === 'enterprise') return 'PRO';
-    if (status === 'gold') return 'PREMIUM';
+    if (status === 'enterprise') return 'ANUAL';
+    if (status === 'gold') return 'MENSAL';
+    if (status === 'starter') return 'STARTER';
     if (status === 'trial') return 'EM TESTE';
     if (status === 'expired') return 'EXPIRADO';
     return 'SEM PLANO';

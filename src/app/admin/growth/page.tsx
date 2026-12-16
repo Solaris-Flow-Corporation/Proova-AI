@@ -19,7 +19,7 @@ import { FUNNEL } from '@/lib/analytics-events';
 import { disableTracking } from '@/lib/track';
 
 const PRICE = { free: 0, premium: 59.9, pro: 119.99 } as const;
-const PLAN_LABEL = { free: 'Sem plano', premium: 'Premium', pro: 'PRO' } as const;
+const PLAN_LABEL = { free: 'Sem plano', premium: 'Starter', pro: 'Proova AI' } as const;
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1).replace('.', ',')}%` : '—');
 

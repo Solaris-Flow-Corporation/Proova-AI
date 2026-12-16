@@ -61,7 +61,7 @@ async function emailReminder(to: string, company: string, items: { name: string;
 /** Lembra o dono (push + e-mail) das críticas abertas (por empresa) há mais de 24 h. Roda no cron diário. */
 export async function runStaleCriticReminders(deadlineMs: number) {
   const db = adminDb();
-  const users = await db.collection('businesses').where('ownerPlan', 'in', ['premium', 'pro']).limit(500).get();
+  const users = await db.collection('businesses').where('ownerPlan', '==', 'pro').limit(500).get();
   let notified = 0;
   for (const d of users.docs) {
     if (Date.now() > deadlineMs) break;

@@ -5,7 +5,7 @@ import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 
 export const runtime = 'nodejs';
 
-const PLANS = ['base', 'lead', 'gold', 'enterprise', 'trial', 'expired'];
+const PLANS = ['base', 'lead', 'starter', 'gold', 'enterprise', 'trial', 'expired'];
 
 /** Admin muda o plano de um usuário. Passa pelo servidor para copiar o plano às empresas dele (ownerPlan/ownerLocked). */
 export async function POST(req: Request) {

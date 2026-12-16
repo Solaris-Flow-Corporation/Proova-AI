@@ -175,7 +175,7 @@ export default function PrivateInboxPage() {
   // Dono: perfil (plano) + empresa. Equipe: só a empresa, com o plano do dono espelhado em ownerPlan.
   const userData = useMemo(() => {
     if (!business) return null;
-    if (isMember) return { ...business, membershipStatus: business.ownerPlan === 'pro' ? 'enterprise' : business.ownerPlan === 'premium' ? 'gold' : 'base' } as any;
+    if (isMember) return { ...business, membershipStatus: business.ownerPlan === 'pro' ? 'enterprise' : business.ownerPlan === 'premium' ? 'starter' : 'base' } as any;
     return { ...(active.userData || {}), ...business } as any;
   }, [business, isMember, active.userData]);
   const userDataLoading = !paramReady || active.loading || (isMember && memberBiz.loading);
@@ -191,8 +191,9 @@ export default function PrivateInboxPage() {
 
   const membershipLabel = useMemo(() => {
     const status = userData?.membershipStatus;
-    if (status === 'enterprise') return 'PRO';
-    if (status === 'gold') return 'PREMIUM';
+    if (status === 'enterprise') return 'ANUAL';
+    if (status === 'gold') return 'MENSAL';
+    if (status === 'starter') return 'STARTER';
     if (status === 'trial') return 'EM TESTE';
     if (status === 'expired') return 'EXPIRADO';
     return 'SEM PLANO';
@@ -515,7 +516,7 @@ export default function PrivateInboxPage() {
             <li>• Se o {vocab.cliente} deixou contato, responda em 1 toque pelo WhatsApp ou e-mail.</li>
             <li>• Avaliações só com nota (sem comentário) esperam sua aprovação na <b className="text-foreground">Curadoria</b>.</li>
           </ul>
-          {!isPaid && <p className="text-[11px] text-muted-foreground">Alertas no e-mail e no celular quando chega um feedback crítico estão nos planos <Link href="/pricing" className="underline text-primary font-bold">Premium e PRO</Link>.</p>}
+          {!isPaid && <p className="text-[11px] text-muted-foreground">Alertas no e-mail e no celular quando chega um feedback crítico estão nos planos <Link href="/pricing" className="underline text-primary font-bold">Proova AI mensal e anual</Link>.</p>}
         </Card>
 
         {isMember && (

@@ -31,7 +31,7 @@ import {
   Headphones,
   CheckCircle2,
   Bot
-} from 'lucide-react';
+, Rocket } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useUser, useAuth, useFirestore, useDoc } from '@/firebase';
 import { doc } from 'firebase/firestore';
@@ -55,7 +55,7 @@ import {
 } from "@/components/ui/accordion";
 import { ThemeToggle } from '@/components/theme-toggle';
 import { LoadingScreen } from '@/components/loading-screen';
-import { ppCaps, AI_MONTHLY_LIMIT } from '@/lib/pp-plans';
+import { ppCaps, AI_MONTHLY_LIMIT, PLAN_PRICE } from '@/lib/pp-plans';
 
 const FREE = ppCaps('free');
 const PREMIUM = ppCaps('premium');
@@ -65,6 +65,7 @@ const num = (n: number) => (n === Infinity ? 'Ilimitados' : String(n));
 // Valores de página pública vêm de pp-plans.ts (mesma fonte do editor), então a tabela nunca diverge.
 const COMPARE_ROWS: { label: string; premium: string | boolean; pro: string | boolean }[] = [
   { label: 'Link de coleta e QR Code de balcão', premium: true, pro: true },
+  { label: 'Empresas na conta', premium: String(PREMIUM.maxBusinesses), pro: String(PRO.maxBusinesses) },
   { label: 'Depoimentos na página pública', premium: num(PREMIUM.selectionLimit), pro: num(PRO.selectionLimit) },
   { label: 'Layouts de depoimentos', premium: String(PREMIUM.layouts.length), pro: String(PRO.layouts.length) },
   { label: 'Blocos Sobre e Horários', premium: PREMIUM.blocks.about, pro: PRO.blocks.about },
@@ -74,16 +75,16 @@ const COMPARE_ROWS: { label: string; premium: string | boolean; pro: string | bo
   { label: 'Cor secundária e link personalizado', premium: PREMIUM.secondaryColor, pro: PRO.secondaryColor },
   { label: 'Seções de texto livres', premium: String(PREMIUM.customSections), pro: String(PRO.customSections) },
   { label: 'Ocultar "Powered by Proova AI"', premium: PREMIUM.removeBranding, pro: PRO.removeBranding },
-  { label: 'Busca automática de novas avaliações do Google', premium: true, pro: true },
+  { label: 'Busca automática de novas avaliações do Google', premium: false, pro: true },
   { label: 'Respostas por IA (por mês)', premium: String(AI_MONTHLY_LIMIT.premium), pro: String(AI_MONTHLY_LIMIT.pro) },
   { label: 'Resposta automática assim que o depoimento chega', premium: true, pro: true },
   { label: 'Inbox privado de críticas (Reputation Shield)', premium: true, pro: true },
-  { label: 'Alerta de crítica por e-mail e push no celular', premium: true, pro: true },
+  { label: 'Alerta de crítica por e-mail', premium: true, pro: true },
+  { label: 'Push no celular e lembrete diário para pedir avaliação', premium: false, pro: true },
   { label: 'Responder crítica por WhatsApp/e-mail com mensagem pronta', premium: true, pro: true },
-  { label: 'Lembrete diário no celular para pedir avaliação', premium: true, pro: true },
   { label: 'Nota média real (inclui críticas privadas)', premium: true, pro: true },
-  { label: 'Social Cards VIP (post e story)', premium: true, pro: true },
-  { label: 'Métricas e relatório semanal', premium: true, pro: true },
+  { label: 'Social Cards VIP (post e story)', premium: false, pro: true },
+  { label: 'Métricas e relatório semanal', premium: false, pro: true },
   { label: 'Coleta de depoimento em vídeo', premium: false, pro: true },
 ];
 
@@ -131,8 +132,9 @@ export default function PricingPage() {
   const trialLeft = status === 'trial' ? trialDaysLeft((effectiveUserData as any)?.trialEndsAt) : 0;
 
   const membershipLabel = useMemo(() => {
-    if (status === 'enterprise' || status === 'pro') return 'PRO';
-    if (status === 'gold') return 'PREMIUM';
+    if (status === 'enterprise' || status === 'pro') return 'ANUAL';
+    if (status === 'gold') return 'MENSAL';
+    if (status === 'starter') return 'STARTER';
     if (status === 'trial') return 'MINHA CONTA';
     if (status === 'pilot') return 'PILOTO';
     if (status === 'guest') return 'Visitante';
@@ -143,57 +145,86 @@ export default function PricingPage() {
     return <LoadingScreen />;
   }
 
+  // Os links de checkout vêm das variáveis NEXT_PUBLIC_CHECKOUT_STARTER / _MONTHLY / _YEARLY (produtos criados na Cakto).
+  const CHECKOUT = {
+    starter: process.env.NEXT_PUBLIC_CHECKOUT_STARTER || '',
+    monthly: process.env.NEXT_PUBLIC_CHECKOUT_MONTHLY || '',
+    yearly: process.env.NEXT_PUBLIC_CHECKOUT_YEARLY || '',
+  };
+  const ctaFor = (active: boolean, url: string) => (active ? 'Plano Ativo' : url ? 'Garantir meu acesso' : 'Checkout em configuração');
+
   const plans = [
     {
-      id: 'gold',
-      name: "Proova AI Premium",
-      price: "R$ 59,90",
+      id: 'starter',
+      name: "Starter",
+      price: PLAN_PRICE.starter,
       period: "/mês",
-      description: "Aceleração de Vendas",
+      description: "Para começar e testar",
+      icon: Rocket,
+      highlight: false,
+      cta: ctaFor(status === 'starter', CHECKOUT.starter),
+      disabled: status === 'starter' || !CHECKOUT.starter,
+      checkoutUrl: CHECKOUT.starter,
+      benefits: [
+        "Link de coleta e QR Code de balcão",
+        `Página pública com até ${PREMIUM.selectionLimit} depoimentos, Sobre e Horários`,
+        "Inbox Reputation Shield: críticas ficam privadas, com alerta por e-mail",
+        `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.premium} por mês`,
+        "Responda o cliente em 1 toque pelo WhatsApp ou e-mail",
+        "Quando quiser crescer, é só migrar para o plano completo"
+      ]
+    },
+    {
+      id: 'gold',
+      name: "Proova AI mensal",
+      price: PLAN_PRICE.monthly,
+      period: "/mês",
+      description: "Todos os recursos, sem fidelidade",
       icon: Star,
       highlight: true,
-      cta: status === 'gold' ? "Plano Ativo" : "Garantir meu acesso",
-      disabled: status === 'gold',
-      checkoutUrl: "https://pay.cakto.com.br/8c7bbit_1215637",
+      cta: ctaFor(status === 'gold', CHECKOUT.monthly),
+      disabled: status === 'gold' || !CHECKOUT.monthly,
+      checkoutUrl: CHECKOUT.monthly,
       benefits: [
-        "Página pública completa: 4 layouts, até 50 depoimentos, cores, WhatsApp e site",
-        "Studio da página: Sobre, Horários, Perguntas, Redes sociais e Mapa",
+        "Página pública completa: 4 layouts, depoimentos ilimitados, cores, WhatsApp e site",
+        "Studio da página: Sobre, Horários, Perguntas, Redes sociais e Mapa, com até 20 seções livres",
+        "Remova o \"Powered by Proova AI\" da sua página",
         "Busca automática das novas avaliações do Google",
-        `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.premium} por mês, com resposta automática`,
-        "Aviso por e-mail quando chega avaliação negativa",
-        "G-Boost (mais avaliações no Google Maps)",
+        `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.pro} por mês, com resposta automática`,
+        "Coleta de depoimento em vídeo",
         "Social Cards VIP (Post e Story)",
         "Métricas e relatório semanal por e-mail",
-        "Link personalizado da sua página",
         "Inbox Reputation Shield: críticas de 1 a 3 estrelas ficam privadas, com alerta por e-mail e push no celular",
         "Responda o cliente em 1 toque pelo WhatsApp ou e-mail, com mensagem pronta e sugestão da IA",
-        "Nota média real: as críticas privadas entram nas métricas e no relatório semanal",
-        "Lembrete diário no celular para pedir avaliação (pode desligar quando quiser)",
-        "Autorização de publicação registrada em cada depoimento coletado",
+        "Lembrete diário no celular para pedir avaliação",
+        "Até 5 empresas na mesma conta",
         "Suporte prioritário no chat do app"
       ]
     },
     {
-      id: 'pro',
-      name: "Proova AI PRO",
-      price: "R$ 119,99",
-      period: "/mês",
-      description: "Domínio de Mercado",
+      id: 'enterprise',
+      name: "Proova AI anual",
+      price: PLAN_PRICE.yearly,
+      period: "/ano",
+      description: "Os mesmos recursos, 2 meses grátis (equivale a R$ 75,00/mês)",
       icon: Zap,
       highlight: false,
-      cta: (status === 'pro' || status === 'enterprise') ? "Plano Ativo" : "Garantir meu acesso",
-      disabled: status === 'pro' || status === 'enterprise',
-      checkoutUrl: "https://pay.cakto.com.br/yhtkwz4_1215645",
-      benefits: [
-        "Tudo do Premium, mais:",
-        `Até ${AI_MONTHLY_LIMIT.pro} respostas por IA por mês`,
-        "Depoimentos ilimitados na página pública",
-        "Coleta de depoimento em vídeo",
+      cta: ctaFor(status === 'enterprise' || status === 'pro', CHECKOUT.yearly),
+      disabled: status === 'enterprise' || status === 'pro' || !CHECKOUT.yearly,
+      checkoutUrl: CHECKOUT.yearly,
+      benefits: ["Tudo do plano mensal, pagando uma vez por ano com 2 meses grátis", "Página pública completa: 4 layouts, depoimentos ilimitados, cores, WhatsApp e site",
+        "Studio da página: Sobre, Horários, Perguntas, Redes sociais e Mapa, com até 20 seções livres",
         "Remova o \"Powered by Proova AI\" da sua página",
-        "Até 20 seções de texto livres",
-        "Suporte dedicado com consultor",
-        "Consultoria de reputação mensal",
-        "Domínio próprio (sob consulta)"
+        "Busca automática das novas avaliações do Google",
+        `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.pro} por mês, com resposta automática`,
+        "Coleta de depoimento em vídeo",
+        "Social Cards VIP (Post e Story)",
+        "Métricas e relatório semanal por e-mail",
+        "Inbox Reputation Shield: críticas de 1 a 3 estrelas ficam privadas, com alerta por e-mail e push no celular",
+        "Responda o cliente em 1 toque pelo WhatsApp ou e-mail, com mensagem pronta e sugestão da IA",
+        "Lembrete diário no celular para pedir avaliação",
+        "Até 5 empresas na mesma conta",
+        "Suporte prioritário no chat do app"
       ]
     }
   ];
@@ -249,7 +280,7 @@ export default function PricingPage() {
              A reputação da sua marca é o seu maior ativo. Invista nas ferramentas certas para dominar o seu mercado local.
            </p>
            {(status === 'base' || status === 'lead') && user && (
-             <p className="mx-auto max-w-xl rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">Sua conta foi criada. Escolha Premium ou PRO para começar. Pague com o e-mail desta conta ({(effectiveUserData as any)?.email || 'o e-mail do cadastro'}) para ativar na hora. Garantia de 7 dias com reembolso integral.</p>
+             <p className="mx-auto max-w-xl rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">Sua conta foi criada. Escolha seu plano para começar. Pague com o e-mail desta conta ({(effectiveUserData as any)?.email || 'o e-mail do cadastro'}) para ativar na hora. Garantia de 7 dias com reembolso integral.</p>
            )}
            {status === 'expired' && (
              <p className="mx-auto max-w-xl rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">Seu plano não está ativo: o painel, o link de coleta e a página pública estão fora do ar. Assine Premium ou PRO para reativar tudo na hora; seus dados estão salvos.</p>
@@ -393,8 +424,8 @@ export default function PricingPage() {
                 <thead>
                   <tr className="border-b bg-muted/30 font-black uppercase tracking-widest">
                     <th className="p-3 md:p-4">Recurso</th>
-                    <th className="p-3 md:p-4 text-center text-primary">Premium</th>
-                    <th className="p-3 md:p-4 text-center">PRO</th>
+                    <th className="p-3 md:p-4 text-center">Starter</th>
+                    <th className="p-3 md:p-4 text-center text-primary">Proova AI (mensal e anual)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -425,7 +456,7 @@ export default function PricingPage() {
                { q: "Posso cancelar minha assinatura quando quiser?", a: "Sim. A Proova não possui fidelidade. Você pode cancelar sua assinatura mensal diretamente no painel ou via suporte a qualquer momento, sem taxas ocultas." },
                { q: "O G-Boost realmente melhora meu posicionamento no Google?", a: "Absolutamente. O algoritmo do Google Maps prioriza perfis que recebem avaliações constantes e positivas. Ao automatizar o convite para elogios 5 estrelas, você aumenta sua visibilidade organicamente." },
                { q: "O que acontece se eu cancelar ou trocar de plano?", a: "Nada é apagado. Seus depoimentos, a configuração da página e o Studio ficam salvos. Os recursos que o novo plano não cobre deixam de aparecer na sua página pública e voltam assim que você reativar o plano." },
-               { q: "Como funciona o suporte VIP?", a: "Clientes Premium e PRO possuem fila prioritária em nosso chat de suporte e atendimento especializado por consultores estratégicos de prova social." }
+               { q: "Como funciona o suporte VIP?", a: "Clientes do plano Proova AI (mensal e anual) possuem fila prioritária em nosso chat de suporte e atendimento especializado por consultores estratégicos de prova social." }
              ].map((faq, idx) => (
                <AccordionItem key={idx} value={`item-${idx}`} className="border rounded-[1.5rem] px-5 md:px-6 bg-card shadow-sm overflow-hidden">
                  <AccordionTrigger className="hover:no-underline text-[11px] md:text-sm font-black uppercase tracking-tight text-left py-5 md:py-6">

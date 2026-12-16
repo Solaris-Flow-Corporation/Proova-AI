@@ -37,7 +37,7 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
     // Restrição de Plano
     const isPremium = biz.data.ownerPlan === 'premium' || biz.data.ownerPlan === 'pro';
     if (!isPremium) {
-      return { success: false, error: "Relatórios avançados disponíveis apenas nos planos Proova AI Premium e PRO." };
+      return { success: false, error: "Relatórios avançados disponíveis apenas nos planos Proova AI mensal e anual." };
     }
 
     const now = new Date();
@@ -214,7 +214,7 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
                   <!-- FOOTER -->
                   <tr>
                     <td align="center" style="padding: 48px; background-color: #f8fafc; border-top: 1px solid #e2e8f0;">
-                      <p style="margin: 0; font-size: 10px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em;">Powered by Proova Technology</p>
+                      <p style="margin: 0; font-size: 10px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em;">Powered by Proova AI</p>
                       <p style="margin: 8px 0 0 0; font-size: 11px; color: #cbd5e1; font-weight: 500;">© 2026 WS STUDIOS COMPANY. Todos os direitos reservados.</p>
                       <div style="margin-top: 24px;">
                         <a href="${SITE_URL}/privacy" style="color: #94a3b8; text-decoration: none; font-size: 10px; font-weight: 700;">Privacidade</a>

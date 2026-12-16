@@ -1,6 +1,8 @@
 /**
  * O que cada plano libera na página pública e no editor (uma única fonte da verdade).
- * Internamente: gold = Premium, enterprise = PRO, trial = Premium durante o teste.
+ * Planos: Starter (barato, com limites, status 'starter'), e o plano completo Proova AI em dois ciclos:
+ * mensal (status 'gold') e anual (status 'enterprise'). Os dois têm exatamente os mesmos recursos.
+ * Níveis internos (não renomear: estão espelhados em businesses.ownerPlan e nas regras): 'premium' = Starter, 'pro' = completo.
  * O editor usa isto para bloquear; a página pública usa o plano ATUAL do dono para exibir,
  * então quem faz downgrade deixa de exibir os recursos bloqueados (sem apagar o que configurou).
  */
@@ -9,12 +11,12 @@ export type PPPlan = 'free' | 'premium' | 'pro';
 
 export function ppPlanOf(membershipStatus?: string | null): PPPlan {
   // Piloto (demo de 5 min) sempre tem os benefícios do plano pago mais alto.
-  if (membershipStatus === 'enterprise' || membershipStatus === 'pilot') return 'pro';
-  if (membershipStatus === 'gold' || membershipStatus === 'trial') return 'premium';
+  if (membershipStatus === 'gold' || membershipStatus === 'enterprise' || membershipStatus === 'trial' || membershipStatus === 'pilot') return 'pro';
+  if (membershipStatus === 'starter') return 'premium';
   return 'free';
 }
 
-export const PLAN_LABEL: Record<PPPlan, string> = { free: 'Sem plano ativo', premium: 'Premium', pro: 'PRO' };
+export const PLAN_LABEL: Record<PPPlan, string> = { free: 'Sem plano ativo', premium: 'Starter', pro: 'Proova AI' };
 
 export type PPCaps = {
   plan: PPPlan;
@@ -44,10 +46,11 @@ export function ppCaps(plan: PPPlan): PPCaps {
     };
   }
   if (plan === 'premium') {
+    // Starter: barato, para o teste inicial, com limites.
     return {
-      plan, selectionLimit: 50, layouts: ALL_LAYOUTS, secondaryColor: true, whatsappButton: true, externalSite: true,
-      removeBranding: false, customSlug: true, customSections: 3,
-      blocks: { about: true, hours: true, socials: true, faq: true, map: true }, faqLimit: 5, reorder: true, ratingSummary: true, maxBusinesses: 1,
+      plan, selectionLimit: 10, layouts: ['grid'], secondaryColor: false, whatsappButton: false, externalSite: false,
+      removeBranding: false, customSlug: false, customSections: 0,
+      blocks: { about: true, hours: true, socials: false, faq: false, map: false }, faqLimit: 0, reorder: false, ratingSummary: false, maxBusinesses: 1,
     };
   }
   return {
@@ -58,7 +61,7 @@ export function ppCaps(plan: PPPlan): PPCaps {
 }
 
 /** Respostas geradas por IA por mês (custo de Gemini sob controle): curta sem plano ativo, generosa para quem paga. */
-export const AI_MONTHLY_LIMIT: Record<PPPlan, number> = { free: 20, premium: 300, pro: 1000 };
+export const AI_MONTHLY_LIMIT: Record<PPPlan, number> = { free: 5, premium: 15, pro: 1000 };
 
 /** Preços exibidos (mensal). Mantenha igual ao checkout. */
-export const PLAN_PRICE = { premium: 'R$ 59,90', pro: 'R$ 119,99' } as const;
+export const PLAN_PRICE = { starter: 'R$ 24,99', monthly: 'R$ 89,99', yearly: 'R$ 899,99' } as const;

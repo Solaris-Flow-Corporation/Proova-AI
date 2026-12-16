@@ -3,7 +3,8 @@
  * Quem grava no banco é a rota /api/webhook/cakto.
  */
 
-export type Plan = 'gold' | 'enterprise';
+/** starter = Starter; gold = Proova AI mensal; enterprise = Proova AI anual (mesmos recursos). */
+export type Plan = 'starter' | 'gold' | 'enterprise';
 
 type Json = Record<string, any>;
 
@@ -19,21 +20,23 @@ function purchaseKeys(data: Json): string[] {
 
 /**
  * Descobre qual plano foi comprado.
- * 1) Pelos IDs configurados nas variáveis CAKTO_PREMIUM_IDS / CAKTO_PRO_IDS
+ * 1) Pelos IDs configurados nas variáveis CAKTO_STARTER_IDS / CAKTO_MONTHLY_IDS / CAKTO_YEARLY_IDS
  *    (IDs de produto, de oferta ou o final do link de checkout, ex.: "premium-proova").
  * 2) Se não houver ID configurado, pelo nome do produto/oferta.
  */
 export function resolvePlan(data: Json, env: Record<string, string | undefined> = process.env): Plan | null {
   const keys = purchaseKeys(data);
   const lists: Array<[Plan, string[]]> = [
-    ['enterprise', ids(env.CAKTO_PRO_IDS || env.CAKTO_ENTERPRISE_IDS)],
-    ['gold', ids(env.CAKTO_PREMIUM_IDS || env.CAKTO_GOLD_IDS)],
+    ['starter', ids(env.CAKTO_STARTER_IDS)],
+    ['enterprise', ids(env.CAKTO_YEARLY_IDS || env.CAKTO_PRO_IDS || env.CAKTO_ENTERPRISE_IDS)],
+    ['gold', ids(env.CAKTO_MONTHLY_IDS || env.CAKTO_PREMIUM_IDS || env.CAKTO_GOLD_IDS)],
   ];
   for (const [plan, list] of lists) if (keys.some((k) => list.includes(k))) return plan;
 
   const name = `${data.product?.name || ''} ${data.offer?.name || ''}`.toLowerCase();
-  if (/\benterprise\b|\bpro\b/.test(name)) return 'enterprise';
-  if (/\bpremium\b|\bgold\b/.test(name)) return 'gold';
+  if (/\bstarter\b|\binicial\b/.test(name)) return 'starter';
+  if (/\banual\b|\bannual\b|\byearly\b|\benterprise\b|\bpro\b/.test(name)) return 'enterprise';
+  if (/\bmensal\b|\bmonthly\b|\bpremium\b|\bgold\b/.test(name)) return 'gold';
   return null;
 }
 

@@ -124,7 +124,7 @@ export default function MetricsPage() {
     { target: 'm-gboost', title: 'Performance G-Boost', text: `Mostra quantos depoimentos você coletou, a nota média e quantos ${vocab.clientes} foram encaminhados para avaliar você no Google. Os cliques são acumulados desde o início.` },
     { target: 'm-bio', title: 'Performance Link in Bio', text: 'Acompanha sua página pública: visitas, cliques no WhatsApp e a taxa de visitantes que viraram contato.' },
     { target: 'm-charts', title: 'Gráficos', text: `À esquerda, quantos depoimentos chegaram por dia. À direita, a distribuição das notas: quanto mais 5 estrelas, melhor a percepção da ${vocab.suaEmpresa}.` },
-    { target: 'm-report', title: 'Relatório por e-mail', text: 'Receba o resumo completo de performance na sua caixa de entrada (planos Premium e PRO).' },
+    { target: 'm-report', title: 'Relatório por e-mail', text: 'Receba o resumo completo de performance na sua caixa de entrada (planos Proova AI mensal e anual).' },
   ], [vocab]);
 
   const isPremiumUser = useMemo(() => {
@@ -264,8 +264,9 @@ export default function MetricsPage() {
 
   const membershipLabel = useMemo(() => {
     const status = userData?.membershipStatus;
-    if (status === 'enterprise') return 'PRO';
-    if (status === 'gold') return 'PREMIUM';
+    if (status === 'enterprise') return 'ANUAL';
+    if (status === 'gold') return 'MENSAL';
+    if (status === 'starter') return 'STARTER';
     if (status === 'trial') return 'EM TESTE';
     if (status === 'expired') return 'EXPIRADO';
     return 'SEM PLANO';
