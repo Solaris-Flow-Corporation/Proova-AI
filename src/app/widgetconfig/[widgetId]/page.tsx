@@ -99,9 +99,9 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
   const { data: widgetData, loading: widgetLoading } = useDoc(widgetRef);
 
   const testimonialsQuery = useMemo(() => {
-    if (!db || !user) return null;
-    return query(collection(db, 'businesses', businessId!, 'testimonials'), where('status', '==', 'approved'));
-  }, [db, user]);
+    if (!db || !user || !businessId) return null;
+    return query(collection(db, 'businesses', businessId, 'testimonials'), where('status', '==', 'approved'));
+  }, [db, user, businessId]);
 
   const { data: approvedTestimonials, loading: testimonialsLoading } = useCollection(testimonialsQuery);
 
