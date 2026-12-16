@@ -13,24 +13,24 @@ interface TreeBranch {
 
 export const CONSULTANT_TREE: Record<string, TreeBranch> = {
   '1': {
-    title: 'G-Boost (SEO Google)',
-    keys: ['1', 'gboost', 'google', 'maps', 'seo'],
-    response: "**🚀 G-Boost (Mais avaliações no Google)**\n\n**O que é:** Depois que o cliente avalia no Proova, ele é convidado a publicar também no seu perfil do Google Maps.\n\n**Como funciona:** Aparece um botão 'Avaliar no Google' logo após a avaliação, com um clique até a página certa.\n\n**Vantagem:** Mais avaliações recentes no Google ajudam seu perfil a aparecer melhor nas buscas locais.\n\n*Digite **0** para voltar ao menu principal.*"
+    title: 'Coleta (link e QR Code)',
+    keys: ['1', 'coleta', 'coletar', 'qr', 'qrcode', 'cartaz', 'balcao'],
+    response: "**🔗 Coleta de depoimentos**\n\n**Link de coleta:** envie pelo WhatsApp logo após o atendimento, quando a experiência ainda está fresca. Você encontra o link em **Coleta**, no menu de baixo.\n\n**QR Code de balcão:** na mesma tela, toque em **QR Code de balcão**, imprima o cartaz e deixe no balcão ou na recepção.\n\n**O que acontece depois:** o cliente avalia em menos de 1 minuto. Notas 4 e 5 viram depoimento para a sua página; notas de 1 a 3 vão para o seu **Inbox privado**.\n\n*Digite **0** para voltar ao menu principal.*"
   },
   '2': {
-    title: 'Reputation Shield',
-    keys: ['2', 'shield', 'inbox', 'privado', 'critica'],
-    response: "**🛡️ Reputation Shield (Inbox Privado)**\n\n**O que é:** Um canal direto para o cliente insatisfeito falar com você.\n\n**Como funciona:** Quem dá nota de 1 a 3 pode enviar o feedback para o seu Inbox Privado e deixar um contato. Você é avisado (Premium e PRO) e pode responder rápido, sem impedir que o cliente avalie no Google se quiser.\n\n**Vantagem:** Você resolve o problema cedo e pode recuperar o cliente.\n\n*Digite **0** para voltar ao menu principal.*"
+    title: 'Críticas (Inbox privado)',
+    keys: ['2', 'shield', 'inbox', 'privado', 'critica', 'criticas', 'reclamacao'],
+    response: "**🛡️ Críticas no Inbox privado**\n\n**O que é:** um canal direto para o cliente insatisfeito falar com você, sem expor a crítica.\n\n**Como funciona:** quem dá nota de 1 a 3 envia o feedback para o seu Inbox e pode deixar um contato. Você é avisado por e-mail (e por push no celular no plano completo) e responde em 1 toque pelo WhatsApp ou e-mail, com uma mensagem pronta sugerida pela IA.\n\n**Vantagem:** você resolve cedo e pode recuperar o cliente.\n\n*Digite **0** para voltar ao menu principal.*"
   },
   '3': {
-    title: 'Link in Bio (Página Pública)',
-    keys: ['3', 'link', 'bio', 'pp', 'pagina', 'vitrine'],
-    response: "**🌐 Link in Bio (Sua Vitrine Oficial)**\n\n**O que é:** Uma página sua com os melhores depoimentos, sua nota no Proova e no Google e um caminho direto para o seu WhatsApp.\n\n**Como usar:** Coloque o link na bio do Instagram. No **Studio** (menu **Página Pública**) você escolhe cores, layout e blocos como Sobre, Horários, Perguntas e Mapa.\n\n**Vantagem:** Reúne sua prova social em um só lugar e facilita o contato de novos pacientes.\n\n*Digite **0** para voltar ao menu principal.*"
+    title: 'Página pública',
+    keys: ['3', 'bio', 'pp', 'pagina', 'vitrine', 'publica'],
+    response: "**🌐 Página pública**\n\n**O que é:** uma página sua com os melhores depoimentos, a nota do Proova e um caminho direto para o seu WhatsApp.\n\n**Como usar:** coloque o link na bio do Instagram. Em **Pág. pública**, no menu de baixo, você copia o link e abre o editor para escolher cores, layout e blocos como Sobre, Horários, Perguntas e Mapa (conforme o seu plano).\n\n**Vantagem:** reúne a sua prova social em um só lugar e facilita o contato de novos clientes.\n\n*Digite **0** para voltar ao menu principal.*"
   },
   '4': {
-    title: 'Social Cards',
-    keys: ['4', 'social', 'card', 'instagram', 'story'],
-    response: "**📱 Social Cards (Posts e Stories)**\n\n**O que é:** Gerador de artes para Instagram a partir dos seus depoimentos.\n\n**Como funciona:** Escolha um depoimento e um modelo, e baixe a imagem pronta para postar. Os modelos VIP são do plano Premium e PRO.\n\n*Digite **0** para voltar ao menu principal.*"
+    title: 'IA e Google',
+    keys: ['4', 'ia', 'ai', 'resposta', 'respostas', 'google', 'gboost', 'maps', 'seo', 'avaliacao', 'avaliacoes'],
+    response: "**✨ Respostas por IA e avaliações do Google**\n\n**Respostas por IA:** a IA escreve a resposta para depoimentos, críticas e avaliações do Google, no tom do seu negócio. Você revisa e envia. O limite é mensal e depende do plano; a resposta automática assim que o depoimento chega é do plano completo.\n\n**Avaliações do Google:** no plano completo o Proova busca as novas avaliações do seu perfil e já deixa a resposta pronta no painel.\n\n**G-Boost:** depois que o cliente avalia no Proova, ele é convidado a publicar também no Google Maps, o que ajuda seu perfil nas buscas locais.\n\n*Digite **0** para voltar ao menu principal.*"
   },
   '5': {
     title: 'Planos e Upgrade',
@@ -45,20 +45,20 @@ export const CONSULTANT_TREE: Record<string, TreeBranch> = {
   '7': {
     title: 'Encerrar Chat',
     keys: ['7', 'encerrar', 'fechar', 'limpar', 'sair'],
-    response: "**⚠️ Confirmação de Encerramento**\n\nVocê escolheu encerrar o atendimento. Isso apagará permanentemente o seu histórico de mensagens e tickets ativos.\n\nPara confirmar, use o botão **'Encerrar Sessão'** no topo ou digite **SIM** aqui no chat.\n\n*Qualquer outra mensagem cancelará o encerramento.*"
+    response: "**⚠️ Confirmação de Encerramento**\n\nVocê escolheu encerrar o atendimento. Isso apagará permanentemente o seu histórico de mensagens e tickets ativos.\n\nPara confirmar, digite **SIM** aqui no chat (ou use **Encerrar atendimento** no botão de informações).\n\n*Qualquer outra mensagem cancelará o encerramento.*"
   }
 };
 
-export const getMainMenu = (userName: string) => `Olá, **${userName}**! 👋 **Menu Estratégico Proova** 🚀
-Escolha uma opção para dominar o mercado:
+export const getMainMenu = (userName: string) => `Olá, **${userName}**! 👋 **Como podemos ajudar?**
+Escolha uma opção:
 
-1️⃣ **G-Boost** (SEO Google Maps)
-2️⃣ **Reputation Shield** (Inbox Privado)
-3️⃣ **Link in Bio** (Página Pública)
-4️⃣ **Social Cards** (Instagram)
-5️⃣ **Planos e Upgrade**
-6️⃣ **Falar com Humano**
-7️⃣ **Encerrar Chat**
+1️⃣ **Coleta** (link e QR Code)
+2️⃣ **Críticas** (Inbox privado)
+3️⃣ **Página pública**
+4️⃣ **IA e Google**
+5️⃣ **Planos**
+6️⃣ **Falar com atendente**
+7️⃣ **Encerrar chat**
 
 *Digite o **número** ou o **nome** da opção.*`;
 

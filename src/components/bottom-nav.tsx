@@ -60,8 +60,10 @@ export function BottomNav() {
   // Reserva espaço no fim da página para o menu não cobrir o conteúdo.
   useEffect(() => {
     document.body.classList.toggle('has-bottom-nav', visible);
-    return () => document.body.classList.remove('has-bottom-nav');
-  }, [visible]);
+    // Chat (suporte) ocupa a tela inteira acima do menu: sem o espaço extra no fim da página.
+    document.body.classList.toggle('bn-flush', visible && pathname.startsWith('/support'));
+    return () => { document.body.classList.remove('has-bottom-nav'); document.body.classList.remove('bn-flush'); };
+  }, [visible, pathname]);
 
   if (!visible) return null;
   const ActiveIcon = active >= 0 ? TABS[active].icon : null;
