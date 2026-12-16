@@ -160,7 +160,8 @@ export async function submitTestimonialAction(data: {
       const reply = async () => {
         // Críticas (1 a 3 estrelas) não geram sozinhas: o dono pede no Inbox. 4 e 5 estrelas só geram a mensagem de agradecimento
         // quando o cliente deixou contato (sem contato não há para quem enviar). Respostas públicas ficam para o Google Maps.
-        if (!isPremium || isLowRating || !contactInfo) return;
+        // Resposta automática: só no plano completo (o Starter responde manualmente pelo painel).
+        if (bizData.ownerPlan !== 'pro' || isLowRating || !contactInfo) return;
         let reserved = false;
         try {
           reserved = (await reserveAiReplies(ownerUid, status, 1)).ok;
