@@ -48,8 +48,8 @@ export function ppCaps(plan: PPPlan): PPCaps {
   if (plan === 'premium') {
     // Starter: barato, para o teste inicial, com limites.
     return {
-      plan, selectionLimit: 10, layouts: ['grid'], secondaryColor: false, whatsappButton: false, externalSite: false,
-      removeBranding: false, customSlug: false, customSections: 0,
+      plan, selectionLimit: 10, layouts: ['grid'], secondaryColor: false, whatsappButton: true, externalSite: false,
+      removeBranding: false, customSlug: false, customSections: 2,
       blocks: { about: true, hours: true, socials: false, faq: false, map: false }, faqLimit: 0, reorder: false, ratingSummary: false, maxBusinesses: 1,
     };
   }
@@ -61,7 +61,7 @@ export function ppCaps(plan: PPPlan): PPCaps {
 }
 
 /** Respostas geradas por IA por mês (custo de Gemini sob controle): curta sem plano ativo, generosa para quem paga. */
-export const AI_MONTHLY_LIMIT: Record<PPPlan, number> = { free: 5, premium: 15, pro: 1000 };
+export const AI_MONTHLY_LIMIT: Record<PPPlan, number> = { free: 5, premium: 10, pro: 1000 };
 
 /** Preços exibidos (mensal). Mantenha igual ao checkout. */
 export const PLAN_PRICE = { starter: 'R$ 24,99', monthly: 'R$ 89,99', yearly: 'R$ 899,99' } as const;
