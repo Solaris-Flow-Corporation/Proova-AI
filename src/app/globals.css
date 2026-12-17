@@ -143,3 +143,6 @@ h1, h2, h3, .font-headline {
 }
 
 body.bn-flush::after { display: none; }
+
+/* Avisos (toast) ficam acima do menu inferior e de gavetas/menus (z-200) e sobem para não ficar atrás do menu inferior. */
+body.has-bottom-nav .toast-viewport { bottom: calc(84px + env(safe-area-inset-bottom)); }
