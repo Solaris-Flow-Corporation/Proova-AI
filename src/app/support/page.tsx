@@ -18,6 +18,7 @@ import {
   Sparkles,
   BellRing,
   CircleHelp,
+  MessageCircleQuestion,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -60,6 +61,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { getConsultantResponse, matchConsultantKey } from '@/lib/consultant-rules';
+import { supportAiAction } from '@/ai/flows/support-ai-flow';
 import { ppPlanOf } from '@/lib/pp-plans';
 import { toast } from '@/hooks/use-toast';
 import { PageSkeleton } from '@/components/page-skeleton';
@@ -86,6 +88,7 @@ export default function SupportPage() {
   const [localMessages, setLocalMessages] = useState<any[]>([]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [showJump, setShowJump] = useState(false);
   const [pushState, setPushState] = useState<'hidden' | 'ask' | 'busy'>('hidden');
   const listRef = useRef<HTMLDivElement>(null);
@@ -101,7 +104,7 @@ export default function SupportPage() {
     return [
       { title: 'Suporte Proova AI 🎧', text: 'Aqui você tira dúvidas na hora com o assistente e, se precisar, fala com um atendente de verdade. Veja como funciona.' },
       { target: 's-chips', title: 'Atalhos rápidos', text: 'Toque em um tópico (G-Boost, Inbox, Link in Bio, Social Cards, Planos) ou em "Menu" para a resposta imediata.' },
-      { target: 's-compose', title: 'Escreva sua dúvida', text: 'Digite aqui e envie com Enter (Shift+Enter quebra linha). Para falar com uma pessoa, use "Falar com atendente".' },
+      { title: 'Outro', text: 'Não achou seu assunto? Toque em "Outro" para escrever. A IA responde e, se precisar de uma pessoa, abre um chamado para você.' },
       desktop
         ? { target: 's-info', title: 'Seu atendimento', text: 'Mostra seu plano, o protocolo do ticket (com botão de copiar), o andamento e a opção de encerrar o atendimento.' }
         : { target: 's-info-btn', title: 'Ticket e tópicos', text: 'Toque no "i" para ver o protocolo do ticket, o andamento do atendimento e encerrar a conversa.' },
@@ -229,7 +232,7 @@ export default function SupportPage() {
     }, 3000);
   };
 
-  const handleCreateSupportTicket = async () => {
+  const handleCreateSupportTicket = async (aiReason?: string) => {
     if (!user || !db || !userData || activeTicket) return; // já existe ticket aberto: não duplica
     setIsCreatingTicket(true);
     try {
@@ -241,7 +244,8 @@ export default function SupportPage() {
         status: 'open',
         isSupportInChat: false,
         isUserTyping: false,
-        isSupportTyping: false
+        isSupportTyping: false,
+        ...(aiReason ? { aiReason } : {}),
       });
       const plan = ppPlanOf(userData.membershipStatus);
       const planMessage = plan === 'pro' ? "Você está na **fila prioritária**." : (plan === 'premium' ? "Você está na **fila de espera** para o suporte." : "Aguarde até **2 horas** em horário comercial para obter sua resposta.");
@@ -314,26 +318,44 @@ export default function SupportPage() {
         return;
       }
       setIsAiThinking(true);
-      setTimeout(async () => {
-        try {
-          const key = matchConsultantKey(userMsg);
-          const firstName = userData?.name?.split(' ')[0] || 'Parceiro';
-          const botResponse = key === '6' && activeTicket
+      try {
+        const key = matchConsultantKey(userMsg);
+        const firstName = userData?.name?.split(' ')[0] || 'Parceiro';
+        const isTopic = !fromInput || userMsg.length <= 2;
+        let botResponse = '';
+        let openTicket = false;
+        let reason: string | undefined;
+        if (key === '6' && isTopic) {
+          botResponse = activeTicket
             ? `Você já tem um atendimento aberto (protocolo **${activeTicket.id}**). Escreva sua dúvida aqui que o consultor responde. 🎧\n\n*Digite **0** para voltar ao menu principal.*`
             : getConsultantResponse(userMsg, firstName);
-          await addDoc(collection(db, 'users', user.uid, 'support_messages'), {
-            text: botResponse,
-            sender: 'support',
-            createdAt: serverTimestamp()
-          });
-          if (key === '6') await handleCreateSupportTicket();
-        } catch (e) {
-          console.error(e);
-        } finally {
-          setIsAiThinking(false);
-          setIsSending(false);
+          openTicket = !activeTicket;
+        } else if (isTopic && key) {
+          botResponse = getConsultantResponse(userMsg, firstName);
+        } else {
+          const tk = await auth?.currentUser?.getIdToken();
+          const history = localMessages.slice(-8).map((m: any) => ({ sender: m.sender === 'user' ? 'user' as const : 'support' as const, text: String(m.text || '') }));
+          const r = tk ? await supportAiAction(tk, { message: userMsg, history, userName: firstName, plan: membershipLabel }) : null;
+          if (r && r.ok) {
+            botResponse = r.response;
+            openTicket = r.needsHuman && !activeTicket;
+            reason = r.reason;
+          } else {
+            botResponse = (r && !r.ok ? r.error : 'Não consegui responder agora.') + ' Se preferir, toque em **Atendente** para abrir um chamado.';
+          }
         }
-      }, 800);
+        await addDoc(collection(db, 'users', user.uid, 'support_messages'), {
+          text: botResponse,
+          sender: 'support',
+          createdAt: serverTimestamp()
+        });
+        if (openTicket) await handleCreateSupportTicket(reason);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setIsAiThinking(false);
+        setIsSending(false);
+      }
     } catch (err) {
       console.error(err);
       setIsSending(false);
@@ -381,13 +403,28 @@ export default function SupportPage() {
   const chatMode: 'human' | 'waiting' | 'bot' = isHumanSupportPresent ? 'human' : activeTicket ? 'waiting' : 'bot';
   const statusText = chatMode === 'human' ? 'Atendente online no chat' : chatMode === 'waiting' ? 'Aguardando atendente' : 'Assistente automático · resposta imediata';
 
+  const showComposer = composerOpen || !!activeTicket || isHumanSupportPresent || localMessages.some((m: any) => m.sender === 'user' && m.text === 'Outro');
+
   const quickChips = [
     { key: '0', label: 'Menu' },
     ...SUPPORT_TOPICS.map((t) => ({ key: t.key, label: t.label })),
+    ...(showComposer ? [] : [{ key: 'other', label: 'Outro' }]),
     ...(activeTicket ? [] : [{ key: '6', label: 'Atendente' }]),
   ];
 
-  const onTopic = (key: string) => { setIsInfoOpen(false); sendText(key); };
+  const openOther = async () => {
+    setIsInfoOpen(false);
+    setComposerOpen(true);
+    if (!user || !db || showComposer) return;
+    try {
+      await addDoc(collection(db, 'users', user.uid, 'support_messages'), { text: 'Outro', sender: 'user', createdAt: serverTimestamp() });
+      await addDoc(collection(db, 'users', user.uid, 'support_messages'), {
+        text: 'Claro! Escreva sua dúvida aqui embaixo. Eu respondo na hora e, se precisar de uma pessoa da equipe, abro um chamado para você. 💬',
+        sender: 'support', createdAt: serverTimestamp(),
+      });
+    } catch (e) { console.error(e); }
+  };
+  const onTopic = (key: string) => { if (key === 'other') return openOther(); setIsInfoOpen(false); sendText(key); };
   const onEnd = () => { setIsInfoOpen(false); setIsConfirmOpen(true); };
 
   const infoPanel = (
@@ -433,6 +470,7 @@ export default function SupportPage() {
                   <span className="text-[11px] font-medium text-muted-foreground truncate">{statusText}</span>
                 </div>
               </div>
+              <ThemeToggle className="flex shrink-0 border-none bg-transparent shadow-none hover:bg-transparent" />
               <Button data-tour="s-info-btn" type="button" variant="outline" size="icon" className="lg:hidden h-9 w-9 rounded-xl shrink-0 border-none bg-transparent text-muted-foreground" onClick={() => setIsInfoOpen(true)} aria-label="Ver ticket e tópicos">
                 <Info className="w-4 h-4" />
               </Button>
@@ -457,7 +495,7 @@ export default function SupportPage() {
                     <div className="text-center space-y-2">
                       <div className="mx-auto h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><Sparkles className="w-5 h-5" /></div>
                       <h2 className="text-base font-black tracking-tight">Olá, {firstName}! Como podemos ajudar?</h2>
-                      <p className="text-xs text-muted-foreground font-medium">Escolha um tópico ou escreva sua dúvida.</p>
+                      <p className="text-xs text-muted-foreground font-medium">Escolha uma opção abaixo.</p>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       {SUPPORT_TOPICS.map((t) => (
@@ -470,6 +508,14 @@ export default function SupportPage() {
                           </span>
                         </button>
                       ))}
+                      <button type="button" disabled={isSending} onClick={openOther}
+                        className="col-span-2 flex items-center gap-2 text-left rounded-xl border bg-muted/20 hover:bg-primary/5 hover:border-primary/30 transition-colors p-2.5 disabled:opacity-50">
+                        <span className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0"><MessageCircleQuestion className="w-4 h-4" /></span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-black truncate">Outro</span>
+                          <span className="block text-[10px] text-muted-foreground font-medium truncate">Escreva sua dúvida e a IA responde</span>
+                        </span>
+                      </button>
                       {!activeTicket && (
                         <button type="button" disabled={isSending} onClick={() => sendText('6')}
                           className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-primary text-white font-black text-xs p-2.5 hover:bg-primary/90 disabled:opacity-50">
@@ -543,7 +589,7 @@ export default function SupportPage() {
               {!isHumanSupportPresent && (
                 <div data-tour="s-chips" className="flex gap-2 overflow-x-auto px-3 sm:px-6 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {quickChips.map((c) => (
-                    <button key={c.key} type="button" disabled={isSending || isEndingChat} onClick={() => sendText(c.key)}
+                    <button key={c.key} type="button" disabled={isSending || isEndingChat} onClick={() => onTopic(c.key)}
                       className={cn('shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors disabled:opacity-50',
                         c.key === '6' ? 'bg-primary text-white border-primary' : 'bg-muted/30 hover:bg-primary/5 hover:border-primary/30')}>
                       {c.label}
@@ -556,6 +602,7 @@ export default function SupportPage() {
                   <Clock className="w-3 h-3" /> Ticket aberto. Escreva sua dúvida que o atendente responde por aqui.
                 </p>
               )}
+              {showComposer && (
               <form data-tour="s-compose" onSubmit={handleSendMessage} className="flex items-end gap-2 p-3 sm:px-6 sm:pb-4">
                 <Textarea
                   value={message}
@@ -565,7 +612,7 @@ export default function SupportPage() {
                     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(message, true); }
                   }}
                   maxLength={500}
-                  placeholder="Escolha um tópico ou digite sua dúvida..."
+                  placeholder="Escreva sua dúvida..."
                   className="min-h-[44px] max-h-32 resize-none rounded-2xl bg-muted/30 border-transparent text-base sm:text-sm font-medium py-3"
                   disabled={isEndingChat}
                 />
@@ -573,6 +620,8 @@ export default function SupportPage() {
                   {isSending ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
                 </Button>
               </form>
+              )}
+              {!showComposer && <div className="h-3" />}
             </div>
           </section>
         </div>
