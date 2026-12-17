@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, Bot, Check, ExternalLink, Inbox, MessageCircle, ShieldCheck, Star } from 'lucide-react';
+import { Bell, Bot, BadgeCheck, Check, ExternalLink, Gift, Inbox, MessageCircle, ShieldCheck, Star, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CountUp, Reveal, TiltCard } from '@/components/landing-fx';
 
@@ -78,9 +78,9 @@ export function RatingSimulator() {
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Teste na prática</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Toque nas estrelas e veja <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">para onde a avaliação vai.</span>
+            Toque nas estrelas e veja <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">o que acontece com a avaliação.</span>
           </h2>
-          <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">É assim que o seu cliente avalia e é assim que o Proova decide o destino de cada nota.</p>
+          <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">É assim que o seu cliente avalia, e é isto que o Proova faz com cada nota. Em todas, o cliente pode avaliar também no Google.</p>
         </Reveal>
 
         <div className="grid gap-6 md:grid-cols-2 items-stretch">
@@ -128,11 +128,11 @@ export function RatingSimulator() {
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <Inbox className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed"><b>Chega só para você</b>, no Inbox privado. Não aparece na sua página pública.</p>
+                      <p className="text-sm font-medium leading-relaxed"><b>Chega direto a você</b>, no Inbox privado, para resolver com o cliente. Não aparece na sua página pública.</p>
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <MessageCircle className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed">Responda em 1 toque pelo WhatsApp, com mensagem pronta. Resolva antes de virar problema.</p>
+                      <p className="text-sm font-medium leading-relaxed">Responda em 1 toque pelo WhatsApp, com mensagem pronta. E o convite para avaliar no Google continua disponível para ele, de qualquer nota.</p>
                     </div>
                   </>
                 ) : (
@@ -144,11 +144,11 @@ export function RatingSimulator() {
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <ShieldCheck className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed"><b>Vira prova social</b>: sua página pública e cards prontos para o Instagram.</p>
+                      <p className="text-sm font-medium leading-relaxed"><b>Pode virar prova social</b>: você escolhe exibir na sua página pública, com a autorização do cliente.</p>
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <ExternalLink className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed">O cliente é convidado a deixar a avaliação também no Google.</p>
+                      <p className="text-sm font-medium leading-relaxed">O cliente é convidado a deixar a avaliação também no Google, como qualquer outro.</p>
                     </div>
                   </>
                 )}
@@ -156,6 +156,53 @@ export function RatingSimulator() {
             </TiltCard>
           </Reveal>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** Compromisso com avaliações reais: o que o Proova faz (e não faz) frente às regras do Google e da FTC. */
+export function HonestySection() {
+  const cards = [
+    { icon: Users, title: 'Convite para todos', desc: 'Depois de enviar o depoimento, todo cliente, de qualquer nota, vê o convite opcional para avaliar no Google. Não filtramos por nota.' },
+    { icon: Gift, title: 'Sem incentivo por avaliação', desc: 'Não oferecemos prêmio, desconto ou sorteio em troca de avaliar. O Google proíbe avaliações pagas ou incentivadas.' },
+    { icon: BadgeCheck, title: 'Só avaliações reais', desc: 'A IA sugere respostas às avaliações, nunca as escreve em nome do cliente. Depoimento só vai ao ar com a autorização dele.' },
+    { icon: Inbox, title: 'Críticas são ouvidas', desc: 'Notas de 1 a 3 chegam ao seu Inbox para você resolver com o cliente. Isso não impede ninguém de avaliar, e a média do painel inclui todas.' },
+  ];
+  return (
+    <section id="avaliacao-honesta" className="relative w-full py-20 md:py-24 bg-background border-b overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-primary/10 blur-[110px]" />
+      <div className="container relative px-4 mx-auto max-w-5xl">
+        <Reveal className="text-center space-y-3 mb-10 md:mb-14">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Avaliação honesta</p>
+          <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
+            Prova social que <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">se sustenta.</span>
+          </h2>
+          <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
+            O Google proíbe pedir avaliação só de quem está satisfeito e avaliações pagas. A FTC, autoridade de defesa do consumidor dos EUA, proíbe avaliações falsas e compradas. O Proova AI foi feito para trabalhar dentro dessas regras.
+          </p>
+        </Reveal>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {cards.map((c, idx) => (
+            <Reveal key={c.title} delay={idx * 90} className="h-full">
+              <TiltCard className="h-full rounded-2xl">
+                <article className="h-full flex gap-4 rounded-2xl border bg-card p-5 md:p-6 transition-colors hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5">
+                  <div className="shrink-0 h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><c.icon className="w-5 h-5" /></div>
+                  <div className="space-y-1">
+                    <h3 className="font-bold text-base font-headline">{c.title}</h3>
+                    <p className="text-sm text-muted-foreground font-medium leading-relaxed">{c.desc}</p>
+                  </div>
+                </article>
+              </TiltCard>
+            </Reveal>
+          ))}
+        </div>
+        <p className="mt-8 text-center text-[11px] md:text-xs text-muted-foreground font-medium leading-relaxed">
+          As regras mudam e cada empresa é responsável pelo uso. Confira as políticas oficiais:{' '}
+          <a className="underline hover:text-primary" href="https://support.google.com/contributionpolicy/answer/7400114" target="_blank" rel="noopener noreferrer">Google Maps</a>{' '}e{' '}
+          <a className="underline hover:text-primary" href="https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers" target="_blank" rel="noopener noreferrer">FTC (EUA)</a>.
+          Não é aconselhamento jurídico.
+        </p>
       </div>
     </section>
   );
