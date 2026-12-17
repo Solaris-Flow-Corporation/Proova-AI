@@ -415,10 +415,7 @@ export default function SocialCardsPage() {
           <button 
             ref={toggleButtonRef}
             type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              setIsMenuOpen(!isMenuOpen);
-            }}
+            onClick={() => setIsMenuOpen((o) => !o)}
             className="h-10 w-10 rounded-xl hover:bg-primary/5 text-primary border border-primary/10 transition-all flex items-center justify-center focus:outline-none z-[150] relative"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5">

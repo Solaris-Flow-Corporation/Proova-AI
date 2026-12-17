@@ -60,7 +60,7 @@ export function SupportInfoPanel({ plan, planLabel, ticket, isHumanPresent, busy
 
   return (
     <div className="space-y-4">
-      <section className="rounded-3xl border bg-card p-5 space-y-3">
+      <section className="rounded-3xl border bg-card p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Seu atendimento</p>
           <Badge variant="secondary" className="text-[9px] font-black uppercase tracking-widest">{planLabel}</Badge>
@@ -71,7 +71,7 @@ export function SupportInfoPanel({ plan, planLabel, ticket, isHumanPresent, busy
         </div>
       </section>
 
-      <section className="rounded-3xl border bg-card p-5 space-y-4">
+      <section className="rounded-3xl border bg-card p-4 sm:p-5 space-y-3 sm:space-y-4">
         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ticket</p>
         {ticket ? (
           <>
@@ -102,20 +102,22 @@ export function SupportInfoPanel({ plan, planLabel, ticket, isHumanPresent, busy
         <p className="px-2 pt-2 pb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
           <MessageCircleQuestion className="w-3.5 h-3.5" /> Dúvidas comuns
         </p>
-        {[...SUPPORT_TOPICS, OTHER_TOPIC].map(({ key, label, hint, icon: Icon }) => (
-          <button key={key} onClick={() => onTopic(key)} disabled={busy}
-            className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-muted/50 transition-colors disabled:opacity-50">
-            <span className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><Icon className="w-4 h-4" /></span>
-            <span className="min-w-0">
-              <span className="block text-xs font-black">{label}</span>
-              <span className="block text-[10px] font-medium text-muted-foreground truncate">{hint}</span>
-            </span>
-          </button>
-        ))}
+        <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
+          {[...SUPPORT_TOPICS, OTHER_TOPIC].map(({ key, label, hint, icon: Icon }) => (
+            <button key={key} onClick={() => onTopic(key)} disabled={busy}
+              className="w-full min-w-0 flex items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left hover:bg-muted/50 transition-colors disabled:opacity-50">
+              <span className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><Icon className="w-4 h-4" /></span>
+              <span className="min-w-0">
+                <span className="block text-xs font-black truncate">{label}</span>
+                <span className="hidden sm:block lg:block text-[10px] font-medium text-muted-foreground truncate">{hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
       </section>
 
       <button onClick={onEnd}
-        className="w-full flex items-center justify-center gap-2 rounded-2xl border border-destructive/20 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-destructive/70 hover:bg-destructive/5 hover:text-destructive transition-colors">
+        className="w-full flex items-center justify-center gap-2 rounded-2xl border border-destructive/20 px-4 py-3.5 text-[10px] font-black uppercase tracking-widest text-destructive/70 hover:bg-destructive/5 hover:text-destructive transition-colors">
         <XCircle className="w-3.5 h-3.5" /> Encerrar atendimento
       </button>
       <p className="text-center text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/40 pt-1">Powered by Proova AI</p>

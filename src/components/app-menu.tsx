@@ -238,10 +238,10 @@ export function AppSideMenu({
       <SheetContent
         side="left"
         className="w-full max-w-[300px] border-none shadow-2xl bg-surface p-0 flex flex-col h-[100dvh] overflow-hidden z-[110]"
-        onPointerDownOutside={(e) => {
-          if (toggleRef.current?.contains(e.target as Node)) {
-            e.preventDefault();
-          }
+        // O botão de abrir/fechar não conta como "clique fora": quem alterna o menu é o próprio botão (onClick).
+        // Cobre clique e foco (onInteractOutside), senão o menu abre e fecha no mesmo toque.
+        onInteractOutside={(e) => {
+          if (toggleRef.current?.contains(e.target as Node)) e.preventDefault();
         }}
       >
         <SheetHeader className="sr-only">

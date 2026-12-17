@@ -217,7 +217,7 @@ export default function WidgetsPage() {
           <button 
             ref={toggleButtonRef}
             type="button"
-            onPointerDown={(e) => { e.preventDefault(); setIsMenuOpen(!isMenuOpen); }}
+            onClick={() => setIsMenuOpen((o) => !o)}
             className="h-10 w-10 rounded-xl hover:bg-primary/5 text-primary border border-primary/10 transition-all flex items-center justify-center focus:outline-none z-[150] relative"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5">
@@ -239,7 +239,7 @@ export default function WidgetsPage() {
       </header>
 
       <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen} modal={false}>
-        <SheetContent side="left" className="w-full max-w-[300px] border-none shadow-2xl bg-background p-0 flex flex-col h-[100dvh] overflow-hidden z-[110]">
+        <SheetContent side="left" className="w-full max-w-[300px] border-none shadow-2xl bg-background p-0 flex flex-col h-[100dvh] overflow-hidden z-[110]" onInteractOutside={(e) => { if (toggleButtonRef.current?.contains(e.target as Node)) e.preventDefault(); }}>
           <SheetHeader className="sr-only"><SheetTitle>Menu</SheetTitle><SheetDescription>Navegação</SheetDescription></SheetHeader>
           <div className="flex-1 overflow-y-auto flex flex-col pt-20">
             <div className="p-6 border-b bg-muted/10 shrink-0">

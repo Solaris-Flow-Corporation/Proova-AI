@@ -459,7 +459,7 @@ export default function SupportPage() {
 
           <section className="flex-1 min-w-0 flex flex-col bg-surface lg:border lg:rounded-3xl lg:shadow-xl overflow-hidden">
             {/* Cabeçalho do chat */}
-            <div className="flex items-center gap-3 px-4 py-3 border-b shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b shrink-0">
               <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center shrink-0', chatMode === 'human' ? 'bg-primary text-white' : 'bg-primary/10 text-primary')}>
                 {chatMode === 'bot' ? <Bot className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
               </div>
@@ -627,13 +627,14 @@ export default function SupportPage() {
         </div>
       </main>
 
+      {/* z acima do menu inferior (z-105) e espaço para a barra do sistema, para nada ficar cortado */}
       <Sheet open={isInfoOpen} onOpenChange={setIsInfoOpen}>
-        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl">
+        <SheetContent side="bottom" className="z-[130] max-h-[88dvh] overflow-y-auto rounded-t-3xl px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6">
           <SheetHeader className="text-left">
             <SheetTitle className="font-black uppercase tracking-tight text-sm">Seu atendimento</SheetTitle>
             <SheetDescription className="sr-only">Ticket, tópicos e encerramento do atendimento</SheetDescription>
           </SheetHeader>
-          <div className="mt-3">{infoPanel}</div>
+          <div className="mt-3 pb-2">{infoPanel}</div>
         </SheetContent>
       </Sheet>
 
