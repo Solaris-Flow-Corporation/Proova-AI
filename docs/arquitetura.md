@@ -30,7 +30,7 @@ Admin ──► /admin (inclui /admin/growth)
 - **Só o servidor muda o plano.** O webhook da Cakto (`/api/webhook/cakto`) usa o Admin SDK, que ignora as regras do Firestore. As regras impedem o dono de alterar `membershipStatus`, `isAdmin`, datas de plano etc.
 - Data de renovação: `planRenewsAt` (vinda da Cakto; se faltar, estimada em `planUpdatedAt` + 30 dias).
 
-## Reputation Shield e Inbox
+## Inbox privado
 
 - Notas de 1 a 3 estrelas nunca vão para a página pública: caem em `users/{uid}/private_feedbacks` (status `new`) e geram aviso (contador `inboxNewCount`, push e e-mail nos planos pagos, via `src/lib/inbox-alert.ts`).
 - O dono pode responder pelo WhatsApp/e-mail, marcar como resolvido ou promover para público (consentimento verificado).

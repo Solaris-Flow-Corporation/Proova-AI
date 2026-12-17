@@ -18,7 +18,7 @@ const Stars = ({ n, className }: { n: number; className?: string }) => (
 export function HeroNotifications() {
   const items = [
     { icon: Star, tag: 'Nova avaliação', text: 'Mariana deixou 5 estrelas: "Atendimento incrível!"', tone: 'text-primary bg-primary/10' },
-    { icon: ShieldCheck, tag: 'Crítica protegida', text: 'Feedback de 2 estrelas chegou só para você, com alerta no celular.', tone: 'text-amber-600 bg-amber-500/10' },
+    { icon: ShieldCheck, tag: 'Crítica no Inbox', text: 'Feedback de 2 estrelas chegou direto para você resolver, com alerta no celular.', tone: 'text-amber-600 bg-amber-500/10' },
     { icon: Bot, tag: 'IA pronta', text: 'Resposta do Google sugerida. Revise e publique em segundos.', tone: 'text-primary bg-primary/10' },
   ];
   const [i, setI] = useState(0);
