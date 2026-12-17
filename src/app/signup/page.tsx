@@ -26,6 +26,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { canAttempt, formatWait, recordAttempt, SIGNUP_LIMIT } from '@/lib/client-rate-limit';
 import { slugifyCompany, findAvailableVariation } from "@/lib/slug";
 import { maskBrPhone, normalizeBrWhatsapp } from '@/lib/whatsapp';
+import { saveSupportContactAction } from '@/app/actions/support-contact-actions';
 
 type SlugStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'error';
 
@@ -248,14 +249,18 @@ export default function SignupPage() {
         createdAt: serverTimestamp(),
         termsAccepted: true,
         termsAcceptedAt: serverTimestamp(),
-        supportWhatsapp: supportWa,
-        supportWhatsappConsentAt: serverTimestamp(),
         legalConsentVersion: '4.1',
         attribution: getAttribution(),
       };
 
       batch.set(doc(db, "users", newUser.uid), userData);
       await batch.commit();
+
+      // WhatsApp de suporte: vai para a coleção global restrita (só servidor e equipe). Falha não bloqueia o cadastro.
+      try {
+        const sc = await saveSupportContactAction(await newUser.getIdToken(), { whatsapp: supportWa, source: 'signup' });
+        if (!sc.ok) console.error('[support-contact]', sc.error);
+      } catch (e) { console.error('[support-contact]', e); }
 
       // A empresa é criada pelo servidor (reserva o link e respeita o limite do plano).
       const created = await createBusiness(await newUser.getIdToken(), { companyName: company.trim(), companySlug: slug, businessType });

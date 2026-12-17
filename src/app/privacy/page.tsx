@@ -123,7 +123,7 @@ export default function PrivacyPage() {
              <ul className="space-y-3 list-none pl-1">
                 {[
                   "Dados de Registro: Nome, e-mail corporativo e senha criptografada.",
-                  "WhatsApp de Suporte: o número informado no cadastro, usado apenas para a equipe de suporte enviar boas-vindas, orientações, retorno de chamados e avisos sobre a conta, mediante a sua autorização (base legal: consentimento, registrado com data e hora). Você pode revogar a autorização a qualquer momento pelo suporte ou respondendo à conversa; o número não é vendido nem usado para publicidade de terceiros.",
+                  "WhatsApp de Suporte: o número informado no cadastro, usado apenas para a equipe de suporte enviar boas-vindas, orientações, retorno de chamados e avisos sobre a conta, mediante a sua autorização (base legal: consentimento, registrado com data e hora). Você pode revogar a autorização a qualquer momento pelo suporte ou respondendo à conversa; o número fica guardado em uma base restrita à equipe de suporte (não no seu perfil), não é vendido nem usado para publicidade de terceiros.",
                   "Conversas de Suporte: mensagens trocadas no chat de suporte e chamados abertos. As respostas automáticas do assistente de suporte são geradas por inteligência artificial (Google Gemini), que recebe o texto da sua mensagem apenas para responder; o histórico do chat é apagado ao encerrar o atendimento.",
                   "Dados do Perfil Comercial: Nome da empresa, setor de atuação e Place ID do Google Maps.",
                   "Conteúdo Gerado: Depoimentos e imagens enviados por seus clientes finais, junto com o registro da autorização de publicação dada por eles (data e versão do texto aceito).",

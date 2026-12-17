@@ -90,6 +90,11 @@ service cloud.firestore {
     // Sem acesso público: antes a listagem aberta expunha os IPs de quem enviou depoimentos.
     // (Regra Mestra no fim do arquivo: só admin.)
 
+    // WhatsApp de suporte dos usuários: gravado só pelo servidor (saveSupportContactAction); só admin lê (Regra Mestra).
+    match /support_contacts/{uid} {
+      allow read, write: if false;
+    }
+
     // Analytics próprio (funil de aquisição). Escrita só pelo servidor (Admin SDK); leitura só admin.
     match /analytics_daily/{day} {
       allow read: if request.auth != null &&
