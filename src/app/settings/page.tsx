@@ -860,8 +860,8 @@ export default function SettingsPage() {
            <TabsContent value="google" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
               <Card data-tour="s-google" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-4">
-                    <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Globe className="w-5 h-5 text-primary" /> Automação G-Boost</CardTitle>
-                    <CardDescription className="text-xs font-medium">Conecte seu perfil do Google Maps para impulsionar seu SEO Local.</CardDescription>
+                    <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Globe className="w-5 h-5 text-primary" /> Avaliações no Google</CardTitle>
+                    <CardDescription className="text-xs font-medium">Conecte seu perfil do Google Maps para convidar clientes a avaliar e para ler e responder às avaliações.</CardDescription>
                  </CardHeader>
                  <CardContent className="p-6 md:p-8 pt-4 space-y-10">
                     <div className="p-6 rounded-[2rem] bg-muted/5 border-2 border-dashed border-muted-foreground/10 flex flex-col sm:flex-row items-center justify-between gap-6 md:gap-8 relative overflow-hidden group">
@@ -908,7 +908,7 @@ export default function SettingsPage() {
                        </div>
                        <div className="flex-1 space-y-2 text-center sm:text-left relative z-10">
                           <p className="text-base font-black uppercase tracking-tight">Vincular Localização</p>
-                          <p className="text-xs text-muted-foreground leading-relaxed font-medium">O G-Boost redireciona elogios 5 estrelas para o Google. Selecione ou pesquise sua empresa abaixo para ativar.</p>
+                          <p className="text-xs text-muted-foreground leading-relaxed font-medium">Depois de enviar o depoimento, todo cliente (qualquer nota) pode optar por avaliar também no Google, sem filtro por nota. Selecione ou pesquise sua empresa abaixo para ativar o convite.</p>
                        </div>
                     </div>
 
@@ -1023,9 +1023,9 @@ export default function SettingsPage() {
                        <div className="flex items-start gap-6">
                           <div className="p-3 rounded-2xl bg-primary/10 text-primary shrink-0"><ShieldCheck className="w-6 h-6" /></div>
                           <div className="space-y-3">
-                             <h4 className="text-sm font-black uppercase tracking-widest">Protocolo de SEO Local</h4>
+                             <h4 className="text-sm font-black uppercase tracking-widest">Como funciona</h4>
                              <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-                                A Proova automatiza a geração de autoridade. Ao selecionar sua empresa, nós vinculamos seu <b>Place ID</b> oficial, garantindo que cada elogio 5 estrelas tenha o potencial de virar uma estrela real no seu perfil do Google Business. Isso aumenta drasticamente sua relevância nas buscas locais.
+                                Ao selecionar sua empresa, vinculamos o <b>Place ID</b> oficial do seu perfil. Com isso, o link de coleta mostra a todos os clientes, de qualquer nota, o convite opcional para avaliar também no Google, e o Proova passa a ler as avaliações públicas para você responder. Não filtramos por nota e não prometemos posição nas buscas.
                              </p>
                           </div>
                        </div>

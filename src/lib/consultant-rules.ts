@@ -30,7 +30,7 @@ export const CONSULTANT_TREE: Record<string, TreeBranch> = {
   '4': {
     title: 'IA e Google',
     keys: ['4', 'ia', 'ai', 'resposta', 'respostas', 'google', 'gboost', 'maps', 'seo', 'avaliacao', 'avaliacoes'],
-    response: "**✨ Respostas por IA e avaliações do Google**\n\n**Respostas por IA:** a IA escreve a resposta para depoimentos, críticas e avaliações do Google, no tom do seu negócio. Você revisa e envia. O limite é mensal e depende do plano; a resposta automática assim que o depoimento chega é do plano completo.\n\n**Avaliações do Google:** no plano completo o Proova busca as novas avaliações do seu perfil e já deixa a resposta pronta no painel.\n\n**G-Boost:** depois que o cliente avalia no Proova, ele é convidado a publicar também no Google Maps, o que ajuda seu perfil nas buscas locais.\n\n*Digite **0** para voltar ao menu principal.*"
+    response: "**✨ Respostas por IA e avaliações do Google**\n\n**Respostas por IA:** a IA escreve a resposta para depoimentos, críticas e avaliações do Google, no tom do seu negócio. Você revisa e envia. O limite é mensal e depende do plano; a resposta automática assim que o depoimento chega é do plano completo.\n\n**Avaliações do Google:** no plano completo o Proova busca as novas avaliações do seu perfil e já deixa a resposta pronta no painel.\n\n**Convite ao Google:** depois que o cliente envia o depoimento no Proova, ele pode optar por avaliar também no Google Maps. O convite aparece para todos, qualquer nota, e a avaliação é dele, genuína. O Proova não promete posição nas buscas.\n\n*Digite **0** para voltar ao menu principal.*"
   },
   '5': {
     title: 'Planos e Upgrade',

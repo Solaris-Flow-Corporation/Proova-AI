@@ -121,7 +121,7 @@ export default function MetricsPage() {
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Entenda seus resultados 📊', text: 'Esta página mostra o impacto da sua prova social. Em 1 minuto você vai saber o que cada número quer dizer. Toque no ícone ? de qualquer card para rever a explicação.' },
     { target: 'm-period', title: 'Período', text: 'Escolha 7 dias, 30 dias ou todo o período. O filtro vale para depoimentos, nota média e o gráfico de coleta.' },
-    { target: 'm-gboost', title: 'Performance G-Boost', text: `Mostra quantos depoimentos você coletou, a nota média e quantos ${vocab.clientes} foram encaminhados para avaliar você no Google. Os cliques são acumulados desde o início.` },
+    { target: 'm-gboost', title: 'Convites ao Google', text: `Mostra quantos depoimentos você coletou, a nota média e quantos ${vocab.clientes} foram encaminhados para avaliar você no Google. Os cliques são acumulados desde o início.` },
     { target: 'm-bio', title: 'Performance Link in Bio', text: 'Acompanha sua página pública: visitas, cliques no WhatsApp e a taxa de visitantes que viraram contato.' },
     { target: 'm-charts', title: 'Gráficos', text: `À esquerda, quantos depoimentos chegaram por dia. À direita, a distribuição das notas: quanto mais 5 estrelas, melhor a percepção da ${vocab.suaEmpresa}.` },
     { target: 'm-report', title: 'Relatório por e-mail', text: 'Receba o resumo completo de performance na sua caixa de entrada (planos Proova AI mensal e anual).' },
@@ -358,7 +358,7 @@ export default function MetricsPage() {
         <section data-tour="m-gboost" className="space-y-6">
           <div className="flex items-center gap-2">
             <Zap className="w-4 h-4 text-primary" />
-            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Performance G-Boost</h2>
+            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Convites ao Google</h2>
           </div>
           <div className="grid gap-4 md:gap-6 grid-cols-2 lg:grid-cols-4">
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem]">
@@ -390,13 +390,13 @@ export default function MetricsPage() {
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
                 <div className="text-2xl font-black">{userData?.googleRedirectCount || 0}</div>
-                <p className="text-[9px] text-muted-foreground uppercase font-bold">Encaminhados G-Boost</p>
+                <p className="text-[9px] text-muted-foreground uppercase font-bold">Encaminhados ao Google</p>
               </CardContent>
             </Card>
 
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem] bg-primary/5 border border-primary/10">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 px-4 md:px-6">
-                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-primary">Conversão G-Boost Estimada</p><HelpTip text={`Proporção entre os ${vocab.clientes} encaminhados ao Google e os depoimentos coletados (acumulado). Quanto maior, mais ${vocab.clientes} estão indo avaliar você no Google.`} /></div>
+                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-primary">Conversão estimada para o Google</p><HelpTip text={`Proporção entre os ${vocab.clientes} encaminhados ao Google e os depoimentos coletados (acumulado). Quanto maior, mais ${vocab.clientes} estão indo avaliar você no Google.`} /></div>
                 <TrendingUp className="w-4 h-4 text-primary" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">

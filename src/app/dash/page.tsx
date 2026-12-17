@@ -528,7 +528,7 @@ export default function DashPage() {
         placeId: place.place_id,
         ...(city.trim() && state.trim().length === 2 ? { city: city.trim(), state: state.trim() } : {}),
       }, businessId);
-      shadcnToast({ title: "G-Boost Ativado!", description: "Empresa vinculada com sucesso." });
+      shadcnToast({ title: "Google vinculado!", description: "Empresa vinculada com sucesso." });
       setSearchResults([]);
       clearHash();
     } catch (err: any) {
@@ -856,7 +856,7 @@ export default function DashPage() {
                      <Button data-tour="loc-save" className="w-full h-14 rounded-xl font-bold" onClick={handleUpdateLocation}>Atualizar Localização</Button>
                      
                      <div data-tour="loc-search" className="pt-8 border-t space-y-6">
-                        <Label className="text-[10px] font-black uppercase opacity-60">Vincular Empresa no Google (G-Boost)</Label>
+                        <Label className="text-[10px] font-black uppercase opacity-60">Vincular Empresa no Google</Label>
                         <div className="relative">
                            <Input placeholder={`Pesquise o nome da ${vocab.empresa}...`} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSearchPlaces()} className="h-14 pl-12 rounded-2xl bg-muted/20 border-transparent" />
                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/40" />

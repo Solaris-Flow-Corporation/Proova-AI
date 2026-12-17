@@ -102,10 +102,10 @@ export default function ManualPage() {
                  <Rocket className="w-4 h-4" /> Start
               </TabsTrigger>
               <TabsTrigger value="gboost" className="flex-1 min-w-[120px] rounded-xl text-[10px] font-black uppercase tracking-widest gap-2 py-3">
-                 <Zap className="w-4 h-4" /> G-Boost
+                 <Zap className="w-4 h-4" /> Google
               </TabsTrigger>
               <TabsTrigger value="shield" className="flex-1 min-w-[120px] rounded-xl text-[10px] font-black uppercase tracking-widest gap-2 py-3">
-                 <Shield className="w-4 h-4" /> Shield
+                 <Shield className="w-4 h-4" /> Inbox
               </TabsTrigger>
               <TabsTrigger value="cards" className="flex-1 min-w-[120px] rounded-xl text-[10px] font-black uppercase tracking-widest gap-2 py-3">
                  <Share2 className="w-4 h-4" /> Cards
@@ -124,8 +124,8 @@ export default function ManualPage() {
                        <p className="text-muted-foreground leading-relaxed font-medium">A Proova não é apenas um coletor de depoimentos, é uma <b>máquina de autoridade digital</b> projetada para reduzir a fricção de venda do seu negócio.</p>
                        <div className="space-y-4">
                           {[
-                             { icon: CheckCircle2, text: "Aumente seu ranking orgânico no Google Maps." },
-                             { icon: CheckCircle2, text: "Blinde sua marca contra reclamações públicas." },
+                             { icon: CheckCircle2, text: "Facilite que clientes reais avaliem você também no Google." },
+                             { icon: CheckCircle2, text: "Resolva críticas direto com o cliente, no Inbox privado." },
                              { icon: CheckCircle2, text: "Exiba depoimentos verificados onde importa: seu site." },
                           ].map((item, idx) => (
                              <div key={idx} className="flex items-center gap-3">
@@ -149,19 +149,19 @@ export default function ManualPage() {
               <div className="grid gap-6 md:grid-cols-2">
                  <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden p-8 md:p-12 space-y-6">
                     <div className="w-14 h-14 rounded-2xl bg-orange-500/10 text-orange-600 flex items-center justify-center"><Zap className="w-7 h-7" /></div>
-                    <h2 className="text-3xl font-black font-headline uppercase tracking-tight">G-Boost: Aceleração de SEO Local</h2>
-                    <p className="text-muted-foreground leading-relaxed">O G-Boost detecta automaticamente quando você recebe um elogio de <b>5 estrelas</b> e convida o cliente a avaliar também no Google Maps.</p>
+                    <h2 className="text-3xl font-black font-headline uppercase tracking-tight">Convite para avaliar no Google</h2>
+                    <p className="text-muted-foreground leading-relaxed">Depois de enviar o depoimento, <b>todo cliente, de qualquer nota,</b> vê o convite opcional para avaliar também no Google Maps. A avaliação é dele e genuína; o Proova não filtra por nota nem oferece incentivo.</p>
                     <div className="p-6 rounded-2xl bg-muted/30 border border-muted space-y-3">
                        <p className="text-[10px] font-black uppercase text-primary tracking-widest">Como Configurar:</p>
                        <ol className="text-xs font-bold space-y-2 list-decimal ml-4 text-muted-foreground">
                           <li>Acesse a aba <b>Google</b> nas suas Configurações.</li>
                           <li>Pesquise pelo nome da sua empresa no motor de busca oficial.</li>
-                          <li>Clique em <b>Salvar Alterações</b> e o G-Boost será ativado instantaneamente.</li>
+                          <li>Clique em <b>Salvar Alterações</b> e o convite será ativado.</li>
                        </ol>
                     </div>
                  </Card>
                  <div className="relative aspect-square md:aspect-auto rounded-[2rem] overflow-hidden shadow-xl">
-                    <Image src={images.gboost} alt="G-Boost" fill className="object-cover" />
+                    <Image src={images.gboost} alt="Convite ao Google" fill className="object-cover" />
                  </div>
               </div>
            </TabsContent>
@@ -169,15 +169,15 @@ export default function ManualPage() {
            <TabsContent value="shield" className="animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
               <div className="grid gap-6 md:grid-cols-2">
                  <div className="relative aspect-square md:aspect-auto rounded-[2rem] overflow-hidden shadow-xl order-2 md:order-1">
-                    <Image src={images.shield} alt="Reputation Shield" fill className="object-cover" />
+                    <Image src={images.shield} alt="Inbox privado" fill className="object-cover" />
                  </div>
                  <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden p-8 md:p-12 space-y-6 order-1 md:order-2">
                     <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center"><Shield className="w-7 h-7" /></div>
-                    <h2 className="text-3xl font-black font-headline uppercase tracking-tight">Reputation Shield</h2>
-                    <p className="text-muted-foreground leading-relaxed">Sua marca protegida contra feedbacks impulsivos. Avaliações de <b>1 a 3 estrelas</b> são filtradas para o seu Inbox Privado.</p>
+                    <h2 className="text-3xl font-black font-headline uppercase tracking-tight">Inbox privado</h2>
+                    <p className="text-muted-foreground leading-relaxed">Críticas de <b>1 a 3 estrelas</b> enviadas pelo seu link de coleta chegam direto ao seu Inbox privado, para você resolver com o cliente. Isso não impede ninguém de avaliar você no Google.</p>
                     <div className="p-6 rounded-2xl bg-destructive/5 border border-destructive/10 space-y-3">
-                       <p className="text-[10px] font-black uppercase text-destructive tracking-widest">O Diferencial Estratégico:</p>
-                       <p className="text-xs font-medium leading-relaxed">Em vez da crítica ir a público no Google ou Instagram, ela cai em um canal direto com você, permitindo a resolução interna e a recuperação do cliente.</p>
+                       <p className="text-[10px] font-black uppercase text-destructive tracking-widest">Por que isso ajuda:</p>
+                       <p className="text-xs font-medium leading-relaxed">O cliente insatisfeito tem um canal direto com você, o que permite resolver e recuperar a relação. O convite para avaliar no Google continua disponível para ele.</p>
                     </div>
                  </Card>
               </div>

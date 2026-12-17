@@ -509,7 +509,7 @@ export default function PrivateInboxPage() {
         <Card data-tour="i-info" className="rounded-3xl border-none shadow-sm p-5 md:p-6 space-y-3 bg-surface">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><Shield className="w-5 h-5" /></div>
-            <p className="text-sm font-black uppercase tracking-tight">Reputation Shield</p>
+            <p className="text-sm font-black uppercase tracking-tight">Como funciona o Inbox</p>
           </div>
           <ul className="text-xs md:text-sm text-muted-foreground font-medium space-y-1.5 leading-snug">
             <li>• Notas de <b className="text-foreground">1 a 3 estrelas</b> ficam só aqui, não aparecem na sua página pública.</li>
@@ -573,7 +573,7 @@ export default function PrivateInboxPage() {
             </TabsTrigger>)}
           </TabsList>
 
-          {/* ---------------- Críticas (Reputation Shield) ---------------- */}
+          {/* ---------------- Críticas (Inbox privado) ---------------- */}
           <TabsContent value="critics" className="pt-5 space-y-4">
             <div data-tour="i-filters" className="sticky top-[4.25rem] md:top-24 z-30 -mx-4 px-4 py-2 bg-background/95 backdrop-blur flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {([['open', `Novas${openCount ? ` (${openCount})` : ''}`], ['resolved', `Resolvidas${resolvedCount ? ` (${resolvedCount})` : ''}`], ['all', 'Todas']] as const).map(([k, label]) => (

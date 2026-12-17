@@ -67,7 +67,7 @@ const COMPARE_ROWS: { label: string; premium?: string | boolean; pro?: string | 
   { label: 'O que mais agrega valor', header: true },
   { label: 'Respostas por IA (por mês)', premium: String(AI_MONTHLY_LIMIT.premium), pro: String(AI_MONTHLY_LIMIT.pro) },
   { label: 'Resposta automática assim que o depoimento chega', premium: false, pro: true },
-  { label: 'Inbox privado de críticas (Reputation Shield)', premium: true, pro: true },
+  { label: 'Inbox privado de críticas', premium: true, pro: true },
   { label: 'Responder crítica por WhatsApp/e-mail com mensagem pronta', premium: true, pro: true },
   { label: 'Alerta de crítica por e-mail', premium: true, pro: true },
   { label: 'Busca automática de novas avaliações do Google', premium: false, pro: true },
@@ -170,7 +170,7 @@ export default function PricingPage() {
       checkoutUrl: CHECKOUT.starter,
       benefits: [
         `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.premium} por mês`,
-        "Inbox Reputation Shield: críticas ficam privadas, com alerta por e-mail",
+        "Inbox privado: críticas ficam só com você, com alerta por e-mail",
         "Responda o cliente em 1 toque pelo WhatsApp ou e-mail, com mensagem pronta",
         "Link de coleta e QR Code de balcão",
         `Página pública com botão de WhatsApp, Sobre, Horários e ${PREMIUM.customSections} seções de texto livres`,
@@ -194,7 +194,7 @@ export default function PricingPage() {
         "Busca automática das novas avaliações do Google",
         "Social Cards VIP (Post e Story)",
         "Métricas e relatório semanal por e-mail",
-        "Inbox Reputation Shield: críticas de 1 a 3 estrelas ficam privadas, com alerta por e-mail e push no celular",
+        "Inbox privado: críticas de 1 a 3 estrelas ficam só com você, com alerta por e-mail e push no celular",
         "Responda o cliente em 1 toque pelo WhatsApp ou e-mail, com mensagem pronta e sugestão da IA",
         "Coleta de depoimento em vídeo",
         "Lembrete diário no celular para pedir avaliação",
@@ -220,7 +220,7 @@ export default function PricingPage() {
         "Busca automática das novas avaliações do Google",
         "Social Cards VIP (Post e Story)",
         "Métricas e relatório semanal por e-mail",
-        "Inbox Reputation Shield: críticas de 1 a 3 estrelas ficam privadas, com alerta por e-mail e push no celular",
+        "Inbox privado: críticas de 1 a 3 estrelas ficam só com você, com alerta por e-mail e push no celular",
         "Responda o cliente em 1 toque pelo WhatsApp ou e-mail, com mensagem pronta e sugestão da IA",
         "Coleta de depoimento em vídeo",
         "Lembrete diário no celular para pedir avaliação",
@@ -463,7 +463,7 @@ export default function PricingPage() {
              {[
                { q: "Os preços podem mudar?", a: "Sim. Os valores dos planos podem variar e mudar conforme o crescimento da plataforma e a chegada de novas funções. O preço que você contratou continua valendo enquanto sua assinatura estiver ativa; mudanças valem para novas contratações e, quando houver reajuste para quem já assina, avisamos com antecedência." },
                { q: "Posso cancelar minha assinatura quando quiser?", a: "Sim. A Proova não possui fidelidade. Você pode cancelar sua assinatura mensal diretamente no painel ou via suporte a qualquer momento, sem taxas ocultas." },
-               { q: "O G-Boost realmente melhora meu posicionamento no Google?", a: "Absolutamente. O algoritmo do Google Maps prioriza perfis que recebem avaliações constantes e positivas. Ao automatizar o convite para elogios 5 estrelas, você aumenta sua visibilidade organicamente." },
+               { q: "O Proova AI melhora meu posicionamento no Google?", a: "Não prometemos posição no Google. O que o Proova faz é facilitar que seus clientes, de qualquer nota, deixem também uma avaliação genuína no seu perfil, e ajudar você a responder às avaliações. Avaliações constantes e reais ajudam sua reputação, mas o ranking é decidido pelo Google." },
                { q: "O que acontece se eu cancelar ou trocar de plano?", a: "Nada é apagado. Seus depoimentos, a configuração da página e o Studio ficam salvos. Os recursos que o novo plano não cobre deixam de aparecer na sua página pública e voltam assim que você reativar o plano." },
                { q: "Como funciona o suporte VIP?", a: "Clientes do plano Proova AI (mensal e anual) possuem fila prioritária em nosso chat de suporte e atendimento especializado por consultores estratégicos de prova social." }
              ].map((faq, idx) => (

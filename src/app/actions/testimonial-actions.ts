@@ -79,7 +79,7 @@ export async function submitTestimonialAction(data: {
     // A resposta da IA e os motivos da crítica NÃO seguram mais o envio: são gerados depois que o cliente já recebeu o "obrigado"
     // (bloco after() mais abaixo) e gravados no mesmo documento em seguida.
 
-    // Reputation Shield: notas de 1 a 3 estrelas NÃO vão para a página pública; caem no Inbox Privado do dono.
+    // Inbox privado: notas de 1 a 3 estrelas NÃO vão para a página pública; caem no Inbox Privado do dono.
     const isShield = data.destination === 'private' || data.rating <= 3;
     // Avaliação só com nota (sem texto/mídia) não vai direto para a página pública: fica na moderação.
     const hasContent = !!(data.text?.trim() || data.videoUrl || data.photoUrl);

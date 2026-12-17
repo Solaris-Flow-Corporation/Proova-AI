@@ -103,7 +103,7 @@ export default function SupportPage() {
     const desktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
     return [
       { title: 'Suporte Proova AI 🎧', text: 'Aqui você tira dúvidas na hora com o assistente e, se precisar, fala com um atendente de verdade. Veja como funciona.' },
-      { target: 's-chips', title: 'Atalhos rápidos', text: 'Toque em um tópico (G-Boost, Inbox, Link in Bio, Social Cards, Planos) ou em "Menu" para a resposta imediata.' },
+      { target: 's-chips', title: 'Atalhos rápidos', text: 'Toque em um tópico (Coleta, Críticas, Página, IA e Google, Planos) ou em "Menu" para a resposta imediata.' },
       { title: 'Outro', text: 'Não achou seu assunto? Toque em "Outro" para escrever. A IA responde e, se precisar de uma pessoa, abre um chamado para você.' },
       desktop
         ? { target: 's-info', title: 'Seu atendimento', text: 'Mostra seu plano, o protocolo do ticket (com botão de copiar), o andamento e a opção de encerrar o atendimento.' }
