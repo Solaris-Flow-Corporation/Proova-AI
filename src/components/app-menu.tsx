@@ -179,18 +179,6 @@ export function AppSideMenu({
   const [logoFailed, setLogoFailed] = useState(false);
   useEffect(() => { setLogoFailed(false); }, [logoUrl]);
 
-  const collectionUrl = companySlug && typeof window !== 'undefined' ? `${window.location.origin}/c/${companySlug}` : '';
-  const copyCollectionUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(collectionUrl);
-      trackEvent('link_copied');
-      // Mesma ativação do painel: a 1ª vez que o link de coleta é copiado/enviado fica gravada.
-      if (bizRef && business && !(business as any).firstLinkSharedAt) updateDoc(bizRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
-      toast({ title: 'Link de coleta copiado!', description: `Pronto para enviar ao ${vocab.cliente} por WhatsApp.` });
-    } catch {
-      toast({ variant: 'destructive', title: 'Não foi possível copiar' });
-    }
-  };
   const planStyle = PLAN_STYLE[membershipLabel] || 'bg-muted text-muted-foreground border-border';
   const canUpgrade = membershipLabel !== 'MENSAL' && membershipLabel !== 'ANUAL';
   const displayName = companyName || user?.displayName || 'Minha conta';
@@ -272,19 +260,6 @@ export function AppSideMenu({
                 )}
               </div>
             </div>
-
-            {companySlug && (
-              <div className="grid grid-cols-2 gap-2">
-                <a href={`/pp/${companySlug}`} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-surface hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
-                  <ExternalLink className="w-3.5 h-3.5 text-primary" /> Ver página
-                </a>
-                <button type="button" onClick={copyCollectionUrl} title={`Copia o link para o ${vocab.cliente} avaliar`}
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border bg-surface hover:bg-primary/5 text-[10px] font-black uppercase tracking-wider transition-all">
-                  <Copy className="w-3.5 h-3.5 text-primary" /> Link de coleta
-                </button>
-              </div>
-            )}
 
             {isPaid && pushPerm && pushPerm !== 'unsupported' && (
               pushPerm === 'granted' && !pushOff ? (

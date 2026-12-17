@@ -1294,7 +1294,7 @@ export default function PPEditorPage() {
             data-tour="e-view"
             variant="outline"
             className="flex h-10 md:h-12 px-3 md:px-6 rounded-xl font-bold gap-2 border-primary/20 text-primary hover:bg-primary/5 shadow-sm transition-all active:scale-95"
-            onClick={() => window.open(`/pp/${activeSlug}`, '_blank', 'noopener')}
+            onClick={() => router.push(`/pp/${encodeURIComponent(activeSlug)}?voltar=1`)}
           >
             <Eye className="w-4 h-4" />
             <span className="hidden xs:inline">Visualizar</span>
