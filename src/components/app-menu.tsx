@@ -65,7 +65,6 @@ export function AppSideMenu({
   isAdmin = false,
   onHome,
   onHash,
-  flushTop = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -79,8 +78,6 @@ export function AppSideMenu({
   isAdmin?: boolean;
   onHome?: () => void;
   onHash?: (hash: string) => void;
-  /** Páginas sem cabeçalho fixo (ex.: Suporte): não reserva o espaço do topo. */
-  flushTop?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -241,10 +238,10 @@ export function AppSideMenu({
       <SheetContent
         side="left"
         className="w-full max-w-[300px] border-none shadow-2xl bg-surface p-0 flex flex-col h-[100dvh] overflow-hidden z-[110]"
-        onPointerDownOutside={(e) => {
-          if (toggleRef.current?.contains(e.target as Node)) {
-            e.preventDefault();
-          }
+        // O botão de abrir/fechar não conta como "clique fora": quem alterna o menu é o próprio botão (onClick).
+        // Cobre clique e foco (onInteractOutside), senão o menu abre e fecha no mesmo toque.
+        onInteractOutside={(e) => {
+          if (toggleRef.current?.contains(e.target as Node)) e.preventDefault();
         }}
       >
         <SheetHeader className="sr-only">
@@ -252,7 +249,7 @@ export function AppSideMenu({
           <SheetDescription>Acesse as funcionalidades e configurações da sua conta Proova AI.</SheetDescription>
         </SheetHeader>
 
-        <div className={cn("flex-1 overflow-y-auto scrollbar-hide flex flex-col", flushTop ? "pt-4" : "pt-20")}>
+        <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col pt-20">
           <div className="p-5 border-b bg-muted/10 shrink-0 space-y-4">
             <div className="flex items-center gap-3.5">
               <div className="h-14 w-14 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20 shrink-0 shadow-inner overflow-hidden">

@@ -19,7 +19,6 @@ import {
   BellRing,
   CircleHelp,
   MessageCircleQuestion,
-  Menu as MenuIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -461,16 +460,6 @@ export default function SupportPage() {
           <section className="flex-1 min-w-0 flex flex-col bg-surface lg:border lg:rounded-3xl lg:shadow-xl overflow-hidden">
             {/* Cabeçalho do chat */}
             <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b shrink-0">
-              <button
-                ref={toggleButtonRef}
-                type="button"
-                aria-label="Abrir menu"
-                aria-expanded={isMenuOpen}
-                onPointerDown={(e) => { e.preventDefault(); setIsMenuOpen(!isMenuOpen); }}
-                className="h-10 w-10 rounded-xl text-primary border border-primary/10 hover:bg-primary/5 flex items-center justify-center shrink-0 focus:outline-none"
-              >
-                <MenuIcon className="w-5 h-5" />
-              </button>
               <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center shrink-0', chatMode === 'human' ? 'bg-primary text-white' : 'bg-primary/10 text-primary')}>
                 {chatMode === 'bot' ? <Bot className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
               </div>
@@ -637,17 +626,6 @@ export default function SupportPage() {
           </section>
         </div>
       </main>
-
-      <AppSideMenu
-        open={isMenuOpen}
-        onOpenChange={setIsMenuOpen}
-        toggleRef={toggleButtonRef}
-        companyName={userData?.companyName}
-        companySlug={userData?.companySlug}
-        membershipLabel={membershipLabel}
-        isAdmin={userData?.isAdmin === true}
-        flushTop
-      />
 
       {/* z acima do menu inferior (z-105) e espaço para a barra do sistema, para nada ficar cortado */}
       <Sheet open={isInfoOpen} onOpenChange={setIsInfoOpen}>
