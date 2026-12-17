@@ -13,7 +13,8 @@ import {
   Star, 
   CreditCard, 
   ShieldAlert, 
-  FileText 
+  FileText,
+  MessageCircle
 } from 'lucide-react';
 import Image from 'next/image';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -62,7 +63,7 @@ export default function TermsPage() {
               <Scale className="w-3.5 h-3.5" /> Acordo de Serviço
            </div>
            <h1 className="text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase leading-tight">Termos de Uso</h1>
-           <p className="text-muted-foreground font-medium text-sm md:text-lg">Regras e diretrizes para o uso da plataforma Proova AI. Última atualização: 18 de novembro de 2026.</p>
+           <p className="text-muted-foreground font-medium text-sm md:text-lg">Regras e diretrizes para o uso da plataforma Proova AI. Última atualização: 16 de dezembro de 2026.</p>
         </section>
 
         <div className="grid gap-6">
@@ -184,7 +185,25 @@ export default function TermsPage() {
                   <CreditCard className="w-5 h-5" />
                 </div>
                 <CardTitle className="text-lg font-black uppercase tracking-tight">7. Ativação do Plano e E-mail da Compra</CardTitle>
+                {/* 8. WHATSAPP DE SUPORTE */}
+          <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-surface group hover:shadow-md transition-shadow">
+            <CardHeader className="p-6 md:p-8 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary shadow-inner">
+                  <MessageCircle className="w-5 h-5" />
+                </div>
+                <CardTitle className="text-lg font-black uppercase tracking-tight">8. WhatsApp de Suporte e Comunicações</CardTitle>
               </div>
+            </CardHeader>
+            <CardContent className="p-6 md:p-8 pt-0">
+              <p className="text-sm md:text-base leading-relaxed text-muted-foreground font-medium">
+                Ao informar o seu número de WhatsApp no cadastro, o usuário <strong>autoriza o suporte do Proova AI a enviar mensagens para esse número</strong>, como boas-vindas, orientações de uso, retorno de chamados de suporte e avisos sobre a conta e o serviço. O primeiro contato da equipe de suporte ocorre em até 24 horas após o cadastro.
+                <br /><br />
+                O número é usado apenas para o atendimento ao usuário, não é vendido nem compartilhado com terceiros para publicidade, e o usuário pode pedir para parar de receber mensagens a qualquer momento, respondendo à própria conversa ou pelo suporte. Mensagens essenciais sobre a conta e o atendimento em andamento podem continuar sendo enviadas pelos demais canais.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
             </CardHeader>
             <CardContent className="p-6 md:p-8 pt-0">
               <p className="text-sm md:text-base leading-relaxed text-muted-foreground font-medium">

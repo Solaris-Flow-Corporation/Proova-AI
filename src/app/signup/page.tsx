@@ -8,7 +8,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Mail, User, Building2, Lock, Loader2, Eye, EyeOff, CheckCircle2, XCircle, ShieldCheck, Briefcase, ChevronRight, Fingerprint } from "lucide-react";
+import { ArrowLeft, Mail, User, Building2, Lock, Loader2, Eye, EyeOff, CheckCircle2, XCircle, ShieldCheck, Briefcase, ChevronRight, Fingerprint, MessageCircle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { LoadingScreen } from "@/components/loading-screen";
 import { canAttempt, formatWait, recordAttempt, SIGNUP_LIMIT } from '@/lib/client-rate-limit';
 import { slugifyCompany, findAvailableVariation } from "@/lib/slug";
+import { maskBrPhone, normalizeBrWhatsapp } from '@/lib/whatsapp';
 
 type SlugStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'error';
 
@@ -59,6 +60,7 @@ export default function SignupPage() {
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
   const [email, setEmail] = useState("");
+  const [supportWhatsapp, setSupportWhatsapp] = useState("");
   const [password, setPassword] = useState("");
   const [businessType, setBusinessType] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -198,6 +200,11 @@ export default function SignupPage() {
       return;
     }
     if (!email.trim() || !password.trim() || !db) return;
+    const supportWa = normalizeBrWhatsapp(supportWhatsapp);
+    if (!supportWa) {
+      toast({ variant: "destructive", title: "WhatsApp inválido", description: "Informe um WhatsApp com DDD, por exemplo (85) 99999-9999." });
+      return;
+    }
 
     setIsSubmitting(true);
     
@@ -241,7 +248,9 @@ export default function SignupPage() {
         createdAt: serverTimestamp(),
         termsAccepted: true,
         termsAcceptedAt: serverTimestamp(),
-        legalConsentVersion: '4.0',
+        supportWhatsapp: supportWa,
+        supportWhatsappConsentAt: serverTimestamp(),
+        legalConsentVersion: '4.1',
         attribution: getAttribution(),
       };
 
@@ -508,6 +517,24 @@ export default function SignupPage() {
                   </div>
 
                   <div className="space-y-2">
+                    <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">WhatsApp para suporte</label>
+                    <div className="relative group">
+                      <MessageCircle className="absolute left-4 top-3.5 h-4 w-4 text-muted-foreground/40 transition-colors group-focus-within:text-primary" />
+                      <Input
+                        type="tel"
+                        inputMode="tel"
+                        placeholder="(85) 99999-9999"
+                        value={supportWhatsapp}
+                        onChange={(e) => setSupportWhatsapp(maskBrPhone(e.target.value))}
+                        autoComplete="tel"
+                        className="h-11 pl-11 bg-muted/20 border-transparent focus:ring-primary/20 font-bold text-sm rounded-xl"
+                        required
+                      />
+                    </div>
+                    <p className="ml-1 text-[10px] font-medium text-muted-foreground">Em até 24 horas nosso suporte humano entrará em contato dando as boas-vindas.</p>
+                  </div>
+
+                  <div className="space-y-2">
                     <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Senha de Acesso</label>
                     <div className="relative group">
                       <Lock className="absolute left-4 top-3.5 h-4 w-4 text-muted-foreground/40 transition-colors group-focus-within:text-primary" />
@@ -558,7 +585,7 @@ export default function SignupPage() {
                     />
                     <div className="grid gap-1.5 leading-none">
                       <Label htmlFor="terms" className="text-[10px] font-bold leading-relaxed cursor-pointer">
-                        Li e concordo com os <Link href="/terms" className="text-primary hover:underline underline-offset-4">Termos de Uso</Link> e a <Link href="/privacy" className="text-primary hover:underline underline-offset-4">Política de Privacidade</Link>.
+                        Li e concordo com os <Link href="/terms" className="text-primary hover:underline underline-offset-4">Termos de Uso</Link> e a <Link href="/privacy" className="text-primary hover:underline underline-offset-4">Política de Privacidade</Link>, e autorizo o suporte do Proova AI a me enviar mensagens no WhatsApp informado.
                       </Label>
                     </div>
                   </div>
