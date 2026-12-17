@@ -1,6 +1,7 @@
 /**
  * Base de conhecimento do assistente de suporte do Proova AI.
  *
+ * Esta base é COMPLEMENTAR: só descreve fatos do produto. Regras, políticas e leis devem ser pesquisadas em fontes oficiais.
  * Só entra aqui o que é seguro e público: como o produto funciona, planos, preços e limites.
  * NUNCA colocar segredos, chaves, regras internas de antifraude, dados de outros clientes ou
  * detalhes de infraestrutura. Para atualizar o assistente, edite este arquivo.
@@ -20,7 +21,7 @@ vão para um Inbox privado, sem aparecer para ninguém. A IA ajuda a responder d
 # Inbox privado (críticas)
 - Críticas ficam só para a empresa, no "Inbox" (menu inferior, com contador de novas).
 - A empresa pode responder ao cliente e marcar como resolvida. A IA pode sugerir uma mensagem de retorno.
-- Isso evita que o problema vire uma avaliação ruim pública.
+- Serve para a empresa resolver o problema direto com o cliente. O cliente que quiser pode, por conta própria, avaliar também no Google.
 
 # Página pública
 - Vitrine de depoimentos da empresa, ideal para link da bio, WhatsApp e site. Editada em "Pág. pública" no menu inferior.
@@ -28,6 +29,12 @@ vão para um Inbox privado, sem aparecer para ninguém. A IA ajuda a responder d
 - Rodapé "Powered by Proova AI": só o plano completo pode ocultar.
 - Endereço personalizado (slug) e botão de WhatsApp conforme o plano.
 - Widgets: mural de depoimentos que pode ser embutido em um site.
+
+# Avaliações no Google: o que o Proova faz e não faz (fatos do produto)
+- Depois de enviar o depoimento, o link de coleta mostra o convite opcional "Avaliar também no Google" para QUALQUER cliente que enviou, independente da nota. O Proova não esconde esse convite de quem deu nota baixa.
+- Os depoimentos da página pública do Proova são da própria empresa (prova social do site/bio) e NÃO são avaliações do Google. A empresa escolhe quais exibir na página dela.
+- O Proova não publica, não edita e não apaga avaliações no Google. Ele só LÊ avaliações públicas da ficha e sugere respostas, que a empresa copia e publica.
+- Se o usuário perguntar se uma prática é permitida pelo Google ou pela lei (por exemplo, selecionar quem pode avaliar, oferecer incentivo por avaliação, avaliações falsas), isso deve ser respondido com pesquisa em fontes oficiais, não com esta base.
 
 # IA e Google
 - A IA escreve respostas públicas para depoimentos e para avaliações do Google, no tom da empresa. A empresa sempre pode editar antes de publicar.
