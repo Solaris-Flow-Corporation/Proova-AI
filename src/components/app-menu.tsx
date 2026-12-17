@@ -65,6 +65,7 @@ export function AppSideMenu({
   isAdmin = false,
   onHome,
   onHash,
+  flushTop = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -78,6 +79,8 @@ export function AppSideMenu({
   isAdmin?: boolean;
   onHome?: () => void;
   onHash?: (hash: string) => void;
+  /** Páginas sem cabeçalho fixo (ex.: Suporte): não reserva o espaço do topo. */
+  flushTop?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -249,7 +252,7 @@ export function AppSideMenu({
           <SheetDescription>Acesse as funcionalidades e configurações da sua conta Proova AI.</SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col pt-20">
+        <div className={cn("flex-1 overflow-y-auto scrollbar-hide flex flex-col", flushTop ? "pt-4" : "pt-20")}>
           <div className="p-5 border-b bg-muted/10 shrink-0 space-y-4">
             <div className="flex items-center gap-3.5">
               <div className="h-14 w-14 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20 shrink-0 shadow-inner overflow-hidden">
