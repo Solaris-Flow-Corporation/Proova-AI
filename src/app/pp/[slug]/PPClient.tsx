@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/card';
 import { Star, Loader2, Globe, ArrowLeft, CheckCircle2, Clock, Play, ArrowRight, MessageCircle, Bot, Share2, Check, PenLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
@@ -200,6 +201,11 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   const [ownerLocked, setOwnerLocked] = useState(!!initial?.locked);
   const [ownerWhatsapp, setOwnerWhatsapp] = useState(ready ? initial!.ownerWhatsapp : '');
   const [shared, setShared] = useState(false);
+  // Aberta pelo painel (?voltar=1): mostra o botão "Voltar", que retorna à tela anterior. Visitantes não veem.
+  const router = useRouter();
+  const [fromApp, setFromApp] = useState(false);
+  useEffect(() => { setFromApp(new URLSearchParams(window.location.search).get('voltar') === '1'); }, []);
+  const goBack = () => { if (window.history.length > 1) router.back(); else router.push('/ppeditor'); };
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -385,6 +391,11 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
       {!isStandalone && !isPreview && (
         <nav className="h-16 border-b flex items-center px-6 justify-between bg-background/95 backdrop-blur-md sticky top-0 z-[60] shadow-sm">
           <div className="flex items-center gap-2">
+             {fromApp && (
+               <Button variant="ghost" size="sm" onClick={goBack} className="-ml-3 text-xs font-bold gap-1.5" aria-label="Voltar para a tela anterior">
+                 <ArrowLeft className="w-4 h-4" /> Voltar
+               </Button>
+             )}
              {companyName && <span className="text-sm font-black tracking-tight truncate max-w-[55vw]">{companyName}</span>}
           </div>
           <div className="flex items-center gap-2 sm:gap-4">
