@@ -57,7 +57,12 @@ vão para um Inbox privado, sem aparecer para ninguém. A IA ajuda a responder d
 - Está em manutenção e melhorias no momento, ainda indisponível para a maioria dos usuários.
 
 # Suporte
+- O chat de suporte abre com opções; o campo de digitar só aparece ao escolher "Outro". Nele, um assistente de IA responde dúvidas e, quando precisa de uma pessoa, abre um chamado.
 - O atendimento humano é feito por ticket no próprio chat. Resposta em até 2 horas em horário comercial; planos pagos têm fila de prioridade.
+- No cadastro há um campo opcional de WhatsApp para suporte. Quem informa aceita (nos Termos de Uso) receber mensagens do suporte do Proova AI nesse número; a equipe entra em contato em até 24 horas para dar boas-vindas.
+
+# Menu lateral
+- O menu lateral mostra a conta e o plano e permite ativar ou desativar os avisos no celular (planos pagos). O link de coleta e a página pública ficam em "Coleta" e "Pág. pública" no menu inferior.
 
 # O QUE EXIGE UMA PESSOA DA EQUIPE (não resolva sozinho, abra um chamado)
 - Cobrança: pagamento não reconhecido, cobrança duplicada, reembolso, cancelamento, troca de cartão, nota fiscal.
