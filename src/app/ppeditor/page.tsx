@@ -372,8 +372,8 @@ const PublicPageSettings = ({
       </div>
 
       <div className="p-4 border-b bg-muted/10 shrink-0 space-y-1 md:pt-4">
-        <h2 className="text-sm font-black uppercase tracking-widest">Configurações</h2>
-        <p className="text-xs text-muted-foreground font-medium uppercase tracking-tight">Personalize sua página pública</p>
+        <h2 className="text-xs font-black uppercase tracking-widest">Configurações</h2>
+        <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-tight">Personalize sua página pública</p>
       </div>
 
       <PPChecklist
@@ -398,7 +398,7 @@ const PublicPageSettings = ({
             ref={tabsScrollRef}
             className="w-full overflow-x-auto scrollbar-hide flex items-center px-0.5"
           >
-            <TabsList className="flex w-max justify-start rounded-none bg-transparent h-14 shrink-0 gap-0.5">
+            <TabsList className="flex w-max justify-start rounded-none bg-transparent h-12 shrink-0 gap-0.5">
               {[
                 { id: 'geral', label: 'Visual', icon: Palette },
                 { id: 'selecao', label: 'Depoimentos', icon: ListChecks, badge: selectedIds.length },
@@ -423,7 +423,7 @@ const PublicPageSettings = ({
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] sm:text-[11px] font-black uppercase tracking-tight flex items-center gap-0.5 whitespace-nowrap">
+                  <span className="text-[10px] sm:text-[10px] font-black uppercase tracking-tight flex items-center gap-0.5 whitespace-nowrap">
                     {tab.label}
                     {tab.locked && <Lock className="w-2 h-2 opacity-50" />}
                   </span>
@@ -434,11 +434,11 @@ const PublicPageSettings = ({
         </div>
         
         <ScrollArea className="flex-1">
-          <div className="p-5 space-y-8 pb-10">
-             <TabsContent value="geral" className="mt-0 space-y-8 outline-none">
-                <section className="space-y-4">
-                  <Label className="text-xs font-black uppercase tracking-widest opacity-60">Identidade de Marca (Logo/GIF/Vídeo)</Label>
-                  <div className="flex items-center gap-4">
+          <div className="p-4 space-y-5 pb-6">
+             <TabsContent value="geral" className="mt-0 space-y-5 outline-none">
+                <section className="space-y-3">
+                  <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Identidade de Marca (Logo/GIF/Vídeo)</Label>
+                  <div className="flex items-center gap-3">
                     <div className={cn(
                       "w-20 h-20 rounded-3xl border-2 border-dashed border-primary/20 flex items-center justify-center bg-primary/5 overflow-hidden group cursor-pointer relative shadow-inner",
                       isUploading && "opacity-50"
@@ -458,15 +458,15 @@ const PublicPageSettings = ({
                       <input type="file" ref={logoInputRef} className="hidden" accept="image/*,video/*" onChange={(e) => onFileSelect(e, 'logo')} />
                     </div>
                     <div className="flex-1 space-y-1">
-                      <p className="text-xs font-bold uppercase tracking-tight">Mídia de Identidade</p>
-                      <p className="text-xs text-muted-foreground leading-tight font-medium">Aceitamos Imagem, GIF ou Vídeo curto.</p>
-                      {logoUrl && <button onClick={() => setLogoUrl('')} className="text-xs font-black uppercase text-destructive hover:underline pt-1 transition-all">Remover</button>}
+                      <p className="text-[10px] font-bold uppercase tracking-tight">Mídia de Identidade</p>
+                      <p className="text-[11px] text-muted-foreground leading-tight font-medium">Aceitamos Imagem, GIF ou Vídeo curto.</p>
+                      {logoUrl && <button onClick={() => setLogoUrl('')} className="text-[10px] font-black uppercase text-destructive hover:underline pt-1 transition-all">Remover</button>}
                     </div>
                   </div>
                 </section>
 
-                <section className="space-y-4">
-                   <Label className="text-xs font-black uppercase tracking-widest opacity-60">Temas prontos</Label>
+                <section className="space-y-3">
+                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Temas prontos</Label>
                    <div className="grid grid-cols-2 gap-2.5">
                      {THEME_PRESETS.map(t => {
                        const active = themeColor === t.color && (secondaryColor || '') === (caps.secondaryColor ? t.secondary : '');
@@ -490,16 +490,16 @@ const PublicPageSettings = ({
                              <span className="h-6 w-6 rounded-full border-2 border-background shadow" style={{ backgroundColor: t.color }} />
                              <span className="-ml-2 h-6 w-6 rounded-full border-2 border-background shadow" style={{ backgroundColor: t.secondary || t.color, opacity: t.secondary ? 1 : 0.4 }} />
                            </span>
-                           <span className="text-xs font-black uppercase tracking-tight leading-tight">{t.name}</span>
+                           <span className="text-[10px] font-black uppercase tracking-tight leading-tight">{t.name}</span>
                          </button>
                        );
                      })}
                    </div>
-                   <p className="text-xs text-muted-foreground font-medium leading-relaxed">Aplica cores e layout. Seus textos não mudam, e dá para ajustar tudo depois.</p>
+                   <p className="text-[11px] text-muted-foreground font-medium leading-relaxed">Aplica cores e layout. Seus textos não mudam, e dá para ajustar tudo depois.</p>
                 </section>
 
-                <section className="space-y-4">
-                   <Label className="text-xs font-black uppercase tracking-widest opacity-60">Cor Principal (Marca)</Label>
+                <section className="space-y-3">
+                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Cor Principal (Marca)</Label>
                    <div className="flex flex-wrap gap-2.5">
                      {colors.map(c => (
                        <button key={c} type="button" aria-label={`Cor ${c}`} aria-pressed={themeColor === c} onClick={() => setThemeColor(c)} className={cn("w-8 h-8 rounded-full border-2 transition-all hover:scale-110 shadow-sm", themeColor === c ? "border-primary scale-110 ring-4 ring-primary/10" : "border-transparent")} style={{ backgroundColor: c }} />
@@ -511,8 +511,8 @@ const PublicPageSettings = ({
                    </div>
                 </section>
 
-                <section className="space-y-4">
-                   <Label className="text-xs font-black uppercase tracking-widest opacity-60">Layout dos Depoimentos</Label>
+                <section className="space-y-3">
+                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Layout dos Depoimentos</Label>
                    <div className="grid grid-cols-2 gap-3.5">
                      {[
                        { id: 'grid', label: 'Grade', icon: LayoutGridIcon, desc: 'Clássico e sólido' },
@@ -525,7 +525,7 @@ const PublicPageSettings = ({
                          onClick={() => caps.layouts.includes(l.id) && setLayout(l.id as LayoutType)}
                          disabled={!caps.layouts.includes(l.id)}
                          className={cn(
-                           "flex flex-col items-center justify-center p-5 rounded-[1.5rem] border-2 transition-all gap-2 text-center shadow-sm relative",
+                           "flex flex-col items-center justify-center p-4 rounded-[1.5rem] border-2 transition-all gap-2 text-center shadow-sm relative",
                            !caps.layouts.includes(l.id) && "opacity-50 cursor-not-allowed",
                            layout === l.id ? "bg-primary/5 border-primary shadow-inner" : "bg-muted/20 border-transparent hover:border-primary/20"
                          )}
@@ -533,44 +533,44 @@ const PublicPageSettings = ({
                          {!caps.layouts.includes(l.id) && <span className="absolute top-2 right-2"><PlanChip /></span>}
                          <l.icon className={cn("w-6 h-6", layout === l.id ? "text-primary" : "text-muted-foreground")} />
                          <div className="space-y-0.5">
-                            <p className="text-xs font-black uppercase tracking-tight">{l.label}</p>
-                            <p className="text-[11px] opacity-60 font-medium leading-none uppercase">{l.desc}</p>
+                            <p className="text-[10px] font-black uppercase tracking-tight">{l.label}</p>
+                            <p className="text-[10px] opacity-60 font-medium leading-none uppercase">{l.desc}</p>
                          </div>
                        </button>
                      ))}
                    </div>
                 </section>
                 
-                <section className="space-y-4">
-                  <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-muted/20 border border-muted">
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between p-4 rounded-[1.5rem] bg-muted/20 border border-muted">
                     <div className="space-y-1">
-                      <p className="text-xs font-black uppercase tracking-tight flex items-center gap-2">Cor Secundária (Efeitos) {!caps.secondaryColor && <PlanChip />}</p>
-                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-tight">Ativa brilho e bordas na cor secundária</p>
+                      <p className="text-[10px] font-black uppercase tracking-tight flex items-center gap-2">Cor Secundária (Efeitos) {!caps.secondaryColor && <PlanChip />}</p>
+                      <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-tight">Ativa brilho e bordas na cor secundária</p>
                     </div>
                     <div className="relative">
                        <input type="color" aria-label="Cor secundária" disabled={!caps.secondaryColor} value={secondaryColor || '#ffffff'} onChange={(e) => setSecondaryColor(e.target.value)} className="w-8 h-8 rounded-full border-2 border-transparent cursor-pointer shadow-md" />
                     </div>
                   </div>
-                  {secondaryColor && <button onClick={() => setSecondaryColor('')} className="text-xs font-black uppercase text-destructive hover:underline ml-1 transition-all">Desativar Efeitos</button>}
+                  {secondaryColor && <button onClick={() => setSecondaryColor('')} className="text-[10px] font-black uppercase text-destructive hover:underline ml-1 transition-all">Desativar Efeitos</button>}
                 </section>
              </TabsContent>
 
-             <TabsContent value="selecao" className="mt-0 space-y-5 outline-none">
+             <TabsContent value="selecao" className="mt-0 space-y-4 outline-none">
                 <div className="flex items-center justify-between bg-primary/5 p-4 rounded-2xl border border-primary/10">
                   <div className="space-y-0.5">
-                    <Label className="text-xs font-black uppercase tracking-widest text-primary">Seu Acervo</Label>
-                    <p className="text-xs text-muted-foreground font-medium">Toque para exibir na página</p>
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary">Seu Acervo</Label>
+                    <p className="text-[11px] text-muted-foreground font-medium">Toque para exibir na página</p>
                   </div>
-                  <Badge variant="secondary" className="font-black h-6 text-xs bg-primary text-white border-none px-2">
+                  <Badge variant="secondary" className="font-black h-6 text-[11px] bg-primary text-white border-none px-2">
                     {selectedIds.length} / {SELECTION_LIMIT === Infinity ? '∞' : SELECTION_LIMIT}
                   </Badge>
                 </div>
 
                 {(approvedTestimonials?.length ?? 0) > 0 && (
                   <div className="space-y-2">
-                    <Input aria-label="Buscar depoimento" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Buscar por nome ou texto" className="h-10 rounded-xl text-sm" />
+                    <Input aria-label="Buscar depoimento" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Buscar por nome ou texto" className="h-9 rounded-xl text-xs" />
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl text-xs font-bold gap-1.5" onClick={() => {
+                      <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl text-[11px] font-bold gap-1.5" onClick={() => {
                         const ms = (t: any) => t.createdAt?.toMillis?.() ?? 0;
                         const best = [...approvedTestimonials].filter((t: any) => (t.rating || 5) >= 4)
                           .sort((a: any, b: any) => ((b.rating || 5) - (a.rating || 5)) || (ms(b) - ms(a)))
@@ -579,16 +579,16 @@ const PublicPageSettings = ({
                         if (selectedIds.length && !window.confirm('Substituir a seleção atual pelos melhores depoimentos?')) return;
                         setSelection(best);
                       }}><Sparkles className="w-3.5 h-3.5" /> Selecionar os melhores</Button>
-                      <Button type="button" variant="ghost" size="sm" className="h-9 rounded-xl text-xs font-bold" disabled={!selectedIds.length} onClick={() => setSelection([])}>Limpar</Button>
+                      <Button type="button" variant="ghost" size="sm" className="h-9 rounded-xl text-[11px] font-bold" disabled={!selectedIds.length} onClick={() => setSelection([])}>Limpar</Button>
                     </div>
                   </div>
                 )}
 
-                <div className="space-y-3" role="group" aria-label="Depoimentos aprovados">
+                <div className="space-y-2.5" role="group" aria-label="Depoimentos aprovados">
                   {approvedTestimonials?.length === 0 ? (
                     <div className="py-12 text-center text-muted-foreground bg-muted/10 rounded-2xl border-2 border-dashed border-primary/10">
                       <MessageSquare className="w-8 h-8 mx-auto mb-3 opacity-40" />
-                      <p className="text-xs font-black uppercase tracking-widest">Nenhum depoimento aprovado</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest">Nenhum depoimento aprovado</p>
                     </div>
                   ) : [...(approvedTestimonials || [])]
                     .sort((a: any, b: any) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
@@ -617,14 +617,14 @@ const PublicPageSettings = ({
                         </div>
                         <div className="flex-1 min-w-0 space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="font-black text-xs uppercase truncate tracking-tight">{t.userName}</p>
+                            <p className="font-black text-[10px] uppercase truncate tracking-tight">{t.userName}</p>
                             {date && <span className="text-[11px] text-muted-foreground shrink-0">{date}</span>}
                           </div>
                           <div className="flex gap-0.5" role="img" aria-label={`${t.rating || 5} de 5 estrelas`}>
                             {[1, 2, 3, 4, 5].map(n => <Star key={n} className={cn("w-3.5 h-3.5 text-amber-400", n <= (t.rating || 5) ? "fill-current" : "opacity-20")} aria-hidden="true" />)}
                           </div>
-                          {t.text && t.text !== '(Depoimento em Vídeo)' && <p className="text-xs text-muted-foreground leading-relaxed italic line-clamp-3 font-medium">"{t.text}"</p>}
-                          {t.videoUrl && <Badge variant="outline" className="text-[11px] h-5 px-1.5 font-black uppercase border-primary/30 text-primary">Vídeo</Badge>}
+                          {t.text && t.text !== '(Depoimento em Vídeo)' && <p className="text-[11px] text-muted-foreground leading-relaxed italic line-clamp-3 font-medium">"{t.text}"</p>}
+                          {t.videoUrl && <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-black uppercase border-primary/30 text-primary">Vídeo</Badge>}
                         </div>
                       </div>
                     );
@@ -632,40 +632,40 @@ const PublicPageSettings = ({
                 </div>
              </TabsContent>
 
-             <TabsContent value="conteudo" className="mt-0 space-y-8 outline-none">
+             <TabsContent value="conteudo" className="mt-0 space-y-5 outline-none">
                {!(isGoldPlan || caps.customSections > 0) ? (
-                 <div className="p-8 text-center bg-primary/5 rounded-[2.5rem] border-2 border-dashed border-primary/20 space-y-5">
+                 <div className="p-8 text-center bg-primary/5 rounded-[2.5rem] border-2 border-dashed border-primary/20 space-y-4">
                    <div className="mx-auto w-14 h-14 bg-primary/10 rounded-[1.5rem] flex items-center justify-center text-primary shadow-inner"><Gem className="w-7 h-7" /></div>
                    <div className="space-y-2">
-                     <h4 className="text-sm font-black uppercase tracking-tight">Textos personalizados</h4>
-                     <p className="text-xs text-muted-foreground font-medium leading-relaxed">Assine um plano Proova AI para liberar edição rica de texto, cores personalizadas e seções ilimitadas.</p>
+                     <h4 className="text-xs font-black uppercase tracking-tight">Textos personalizados</h4>
+                     <p className="text-[11px] text-muted-foreground font-medium leading-relaxed">Assine um plano Proova AI para liberar edição rica de texto, cores personalizadas e seções ilimitadas.</p>
                    </div>
-                   <Button onClick={() => router.push('/pricing')} className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-xs bg-primary shadow-lg hover:bg-primary/90">Ver planos</Button>
+                   <Button onClick={() => router.push('/pricing')} className="w-full h-10 rounded-xl font-black uppercase tracking-widest text-[10px] bg-primary shadow-lg hover:bg-primary/90">Ver planos</Button>
                  </div>
                ) : (
-                 <div className="space-y-6">
-                    <section className="space-y-3">
-                      <Label className="text-xs font-black uppercase tracking-widest opacity-60">Título de Impacto (Herói)</Label>
+                 <div className="space-y-4">
+                    <section className="space-y-2.5">
+                      <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Título de Impacto (Herói)</Label>
                       <RichTextEditor value={heroTitle} onChange={setHeroTitle} allowColor={isGoldPlan} placeholder="Ex: O que dizem sobre nossa marca" />
                     </section>
-                    <section className="space-y-3">
-                      <Label className="text-xs font-black uppercase tracking-widest opacity-60">Subtítulo de Apoio</Label>
+                    <section className="space-y-2.5">
+                      <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Subtítulo de Apoio</Label>
                       <RichTextEditor value={heroSubtitle} onChange={setHeroSubtitle} allowColor={isGoldPlan} placeholder="Ex: Milhares de clientes satisfeitos pelo Brasil" />
                     </section>
-                    <section className="space-y-3">
-                      <Label className="text-xs font-black uppercase tracking-widest opacity-60">Título da Seção de Depoimentos</Label>
-                      <Input aria-label="Título da seção de depoimentos" value={testimonialsTitle} onChange={(e) => setTestimonialsTitle(e.target.value)} placeholder="Ex: Relatos Reais" className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 text-xs font-bold" />
+                    <section className="space-y-2.5">
+                      <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Título da Seção de Depoimentos</Label>
+                      <Input aria-label="Título da seção de depoimentos" value={testimonialsTitle} onChange={(e) => setTestimonialsTitle(e.target.value)} placeholder="Ex: Relatos Reais" className="h-10 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 text-[11px] font-bold" />
                     </section>
 
-                    <section className="space-y-4 pt-4">
+                    <section className="space-y-3 pt-4">
                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-black uppercase tracking-widest opacity-60">Seções Customizadas</h4>
+                          <h4 className="text-[10px] font-black uppercase tracking-widest opacity-60">Seções Customizadas</h4>
                           <Button 
                             size="sm" 
                             variant="outline" 
                             disabled={customSections.length >= caps.customSections}
                             onClick={() => setCustomSections([...customSections, { id: Date.now().toString(), title: 'Nova Seção', subtitle: '', content: 'Conteúdo da seção...', buttonText: '', buttonUrl: '', variant: 'light' }])}
-                            className="h-8 rounded-lg text-xs font-black uppercase gap-1.5 border-primary/20 text-primary hover:bg-primary/5"
+                            className="h-8 rounded-lg text-[10px] font-black uppercase gap-1.5 border-primary/20 text-primary hover:bg-primary/5"
                           >
                             <Plus className="w-3.5 h-3.5" /> Adicionar
                           </Button>
@@ -674,20 +674,20 @@ const PublicPageSettings = ({
                        <Accordion type="single" collapsible className="space-y-2">
                          {customSections.map((section, index) => (
                            <AccordionItem key={section.id} value={section.id} className="border bg-muted/10 rounded-2xl px-4 overflow-hidden shadow-sm">
-                             <AccordionTrigger className="hover:no-underline text-xs font-black uppercase tracking-tight py-4">
+                             <AccordionTrigger className="hover:no-underline text-[10px] font-black uppercase tracking-tight py-3">
                                Seção {index + 1}: {section.title.replace(/<[^>]*>?/gm, '').substring(0, 15)}...
                              </AccordionTrigger>
-                             <AccordionContent className="space-y-4 pb-6">
+                             <AccordionContent className="space-y-3 pb-6">
                                 <div className="space-y-2">
-                                   <Label className="text-xs font-black uppercase">Título</Label>
+                                   <Label className="text-[10px] font-black uppercase">Título</Label>
                                    <Input aria-label="Título da seção" value={section.title} onChange={(e) => {
                                       const newSections = [...customSections];
                                       newSections[index].title = e.target.value;
                                       setCustomSections(newSections);
-                                   }} className="h-10 rounded-xl" />
+                                   }} className="h-9 rounded-xl" />
                                 </div>
                                 <div className="space-y-2">
-                                   <Label className="text-xs font-black uppercase">Subtítulo</Label>
+                                   <Label className="text-[10px] font-black uppercase">Subtítulo</Label>
                                    <RichTextEditor value={section.subtitle} onChange={(val) => {
                                       const newSections = [...customSections];
                                       newSections[index].subtitle = val;
@@ -695,39 +695,39 @@ const PublicPageSettings = ({
                                    }} allowColor={isGoldPlan} placeholder="Subtítulo opcional" />
                                 </div>
                                 <div className="space-y-2">
-                                   <Label className="text-xs font-black uppercase">Texto</Label>
+                                   <Label className="text-[10px] font-black uppercase">Texto</Label>
                                    <Textarea value={section.content} onChange={(e) => {
                                       const newSections = [...customSections];
                                       newSections[index].content = e.target.value;
                                       setCustomSections(newSections);
-                                   }} className="rounded-xl min-h-[100px] text-xs" />
+                                   }} className="rounded-xl min-h-[100px] text-[11px]" />
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
                                    <div className="space-y-2">
-                                      <Label className="text-xs font-black uppercase">Botão</Label>
+                                      <Label className="text-[10px] font-black uppercase">Botão</Label>
                                       <Input aria-label="Texto do botão da seção" value={section.buttonText} onChange={(e) => {
                                          const newSections = [...customSections];
                                          newSections[index].buttonText = e.target.value;
                                          setCustomSections(newSections);
-                                      }} placeholder="Opcional" className="h-10 rounded-xl text-xs" />
+                                      }} placeholder="Opcional" className="h-9 rounded-xl text-[11px]" />
                                    </div>
                                    <div className="space-y-2">
-                                      <Label className="text-xs font-black uppercase">URL</Label>
+                                      <Label className="text-[10px] font-black uppercase">URL</Label>
                                       <Input aria-label="Endereço do botão da seção" value={section.buttonUrl} onChange={(e) => {
                                          const newSections = [...customSections];
                                          newSections[index].buttonUrl = e.target.value;
                                          setCustomSections(newSections);
-                                      }} placeholder="https://..." className="h-10 rounded-xl text-xs" />
+                                      }} placeholder="https://..." className="h-9 rounded-xl text-[11px]" />
                                    </div>
                                 </div>
                                 <div className="space-y-2">
-                                   <Label className="text-xs font-black uppercase">Estilo</Label>
+                                   <Label className="text-[10px] font-black uppercase">Estilo</Label>
                                    <Select value={section.variant} onValueChange={(val: any) => {
                                       const newSections = [...customSections];
                                       newSections[index].variant = val;
                                       setCustomSections(newSections);
                                    }}>
-                                      <SelectTrigger className="h-10 rounded-xl text-xs font-bold">
+                                      <SelectTrigger className="h-9 rounded-xl text-[11px] font-bold">
                                          <SelectValue />
                                       </SelectTrigger>
                                       <SelectContent className="rounded-xl">
@@ -740,7 +740,7 @@ const PublicPageSettings = ({
                                 <button 
                                   aria-label="Remover seção"
                                   onClick={() => setCustomSections(customSections.filter((_, i) => i !== index))}
-                                  className="w-full h-10 rounded-xl text-destructive hover:bg-destructive/10 text-xs font-black uppercase gap-2 border border-transparent transition-colors mt-2"
+                                  className="w-full h-9 rounded-xl text-destructive hover:bg-destructive/10 text-[10px] font-black uppercase gap-2 border border-transparent transition-colors mt-2"
                                 >
                                   <Trash2 className="w-3.5 h-3.5 mx-auto" />
                                 </button>
@@ -753,26 +753,26 @@ const PublicPageSettings = ({
                )}
              </TabsContent>
 
-             <TabsContent value="blocos" className="mt-0 space-y-8 outline-none">
+             <TabsContent value="blocos" className="mt-0 space-y-5 outline-none">
                <StudioPanel studio={studio} setStudio={setStudio} googlePlaceId={googlePlaceId} caps={caps} />
              </TabsContent>
 
-             <TabsContent value="social" className="mt-0 space-y-8 outline-none">
-                <section className="space-y-4">
+             <TabsContent value="social" className="mt-0 space-y-5 outline-none">
+                <section className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-black uppercase tracking-widest opacity-60">Link da Página</Label>
+                    <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Link da Página</Label>
                     {!isGoldPlan && <Lock className="w-3 h-3 text-muted-foreground opacity-40" />}
                   </div>
                   <div className={cn(
                     "flex items-center gap-1 bg-muted/20 rounded-xl px-4 border border-transparent focus-within:ring-2 focus-within:ring-primary/20 transition-all",
                     !isGoldPlan && "opacity-60 cursor-not-allowed bg-muted/40"
                   )}>
-                    <span className="text-xs font-black opacity-40 uppercase tracking-tighter">/pp/</span>
+                    <span className="text-[10px] font-black opacity-40 uppercase tracking-tighter">/pp/</span>
                     <input 
                       disabled={!isGoldPlan}
                       value={currentSlug} 
                       onChange={(e) => setSlugEdit(normalizeSlugInput(e.target.value))} maxLength={40} aria-label="Link da página" aria-invalid={!!slugError} 
-                      className="h-12 flex-1 bg-transparent border-none focus:ring-0 text-xs font-mono font-bold" 
+                      className="h-10 flex-1 bg-transparent border-none focus:ring-0 text-[11px] font-mono font-bold" 
                     />
                   </div>
                   {slugError && <p className="text-[11px] font-bold text-destructive px-1" role="alert">{slugError}</p>}
@@ -783,51 +783,51 @@ const PublicPageSettings = ({
                   )}
                 </section>
 
-                <section className="space-y-4">
-                   <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-green-500/5 border border-green-500/20 shadow-sm">
+                <section className="space-y-3">
+                   <div className="flex items-center justify-between p-4 rounded-[1.5rem] bg-green-500/5 border border-green-500/20 shadow-sm">
                       <div className="flex items-center gap-3">
                          <div className="p-2.5 rounded-xl bg-green-500/10 text-green-600"><MessageCircle className="w-5 h-5" /></div>
-                         <p className="text-xs font-black uppercase tracking-tight flex items-center gap-2">Botão WhatsApp {!caps.whatsappButton && <PlanChip />}</p>
+                         <p className="text-[10px] font-black uppercase tracking-tight flex items-center gap-2">Botão WhatsApp {!caps.whatsappButton && <PlanChip />}</p>
                       </div>
                       <Switch aria-label="Botão de WhatsApp" checked={whatsappEnabled && caps.whatsappButton} disabled={!caps.whatsappButton} onCheckedChange={setWhatsappEnabled} />
                    </div>
                    {whatsappEnabled && (
-                     <div className="space-y-4 p-5 rounded-[2rem] border-2 border-dashed border-green-500/30 bg-green-500/5 animate-in fade-in slide-in-from-top-3">
+                     <div className="space-y-3 p-4 rounded-[2rem] border-2 border-dashed border-green-500/30 bg-green-500/5 animate-in fade-in slide-in-from-top-3">
                         <div className="space-y-2.5">
-                           <Label className="text-xs font-black uppercase ml-1 opacity-60">Seu WhatsApp (com DDD)</Label>
-                           <Input aria-label="WhatsApp com DDD" placeholder="(85) 99999-9999" inputMode="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(maskBrPhone(e.target.value))} className="h-12 rounded-xl bg-background border-green-500/20 focus:ring-green-500/20 font-bold" />
+                           <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Seu WhatsApp (com DDD)</Label>
+                           <Input aria-label="WhatsApp com DDD" placeholder="(85) 99999-9999" inputMode="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(maskBrPhone(e.target.value))} className="h-10 rounded-xl bg-background border-green-500/20 focus:ring-green-500/20 font-bold" />
                         </div>
                      </div>
                    )}
                 </section>
 
                 <section className="space-y-2">
-                   <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-primary/5 border border-primary/20 shadow-sm">
+                   <div className="flex items-center justify-between p-4 rounded-[1.5rem] bg-primary/5 border border-primary/20 shadow-sm">
                       <div className="flex items-center gap-3">
                          <div className="p-2.5 rounded-xl bg-primary/10 text-primary"><Star className="w-5 h-5" /></div>
                          <div>
-                            <p className="text-xs font-black uppercase tracking-tight">Convite para avaliar</p>
-                            <p className="text-xs font-medium text-muted-foreground mt-0.5">Bloco "Já foi atendido?" no fim da página, com o botão para o cliente deixar a avaliação.</p>
+                            <p className="text-[10px] font-black uppercase tracking-tight">Convite para avaliar</p>
+                            <p className="text-[11px] font-medium text-muted-foreground mt-0.5">Bloco "Já foi atendido?" no fim da página, com o botão para o cliente deixar a avaliação.</p>
                          </div>
                       </div>
                       <Switch aria-label="Convite para avaliar" checked={reviewInviteEnabled} onCheckedChange={setReviewInviteEnabled} />
                    </div>
                 </section>
 
-                <section className="space-y-4">
-                   <Label className="text-xs font-black uppercase tracking-widest opacity-60 flex items-center gap-2">Site Oficial (Botão Rodapé) {!caps.externalSite && <PlanChip />}</Label>
-                   <div className="space-y-4">
-                      <Input aria-label="Texto do botão do site" disabled={!caps.externalSite} value={externalSiteButtonText} onChange={(e) => setExternalSiteButtonText(e.target.value)} placeholder="Texto do botão" className="h-11 rounded-xl" />
-                      <Input aria-label="Endereço do site oficial" disabled={!caps.externalSite} value={externalSiteUrl} onChange={(e) => setExternalSiteUrl(e.target.value)} placeholder="https://www.seusite.com.br" className="h-11 rounded-xl" />
+                <section className="space-y-3">
+                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center gap-2">Site Oficial (Botão Rodapé) {!caps.externalSite && <PlanChip />}</Label>
+                   <div className="space-y-3">
+                      <Input aria-label="Texto do botão do site" disabled={!caps.externalSite} value={externalSiteButtonText} onChange={(e) => setExternalSiteButtonText(e.target.value)} placeholder="Texto do botão" className="h-9 rounded-xl" />
+                      <Input aria-label="Endereço do site oficial" disabled={!caps.externalSite} value={externalSiteUrl} onChange={(e) => setExternalSiteUrl(e.target.value)} placeholder="https://www.seusite.com.br" className="h-9 rounded-xl" />
                    </div>
                 </section>
 
-                <section className="space-y-5">
-                   <Label className="text-xs font-black uppercase tracking-widest opacity-60">Configurações de Rodapé</Label>
-                   <div className="space-y-4">
-                      <Input aria-label="Texto de direitos do rodapé" value={footerText} onChange={(e) => setFooterText(e.target.value)} placeholder="Copyright" className="h-11 rounded-xl" />
-                      <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-muted/10 border border-muted">
-                        <p className="text-xs font-black uppercase tracking-tight flex items-center gap-2">Exibir Powered by Proova AI {!caps.removeBranding && <PlanChip plan="PRO" />}</p>
+                <section className="space-y-4">
+                   <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Configurações de Rodapé</Label>
+                   <div className="space-y-3">
+                      <Input aria-label="Texto de direitos do rodapé" value={footerText} onChange={(e) => setFooterText(e.target.value)} placeholder="Copyright" className="h-9 rounded-xl" />
+                      <div className="flex items-center justify-between p-4 rounded-[1.5rem] bg-muted/10 border border-muted">
+                        <p className="text-[10px] font-black uppercase tracking-tight flex items-center gap-2">Exibir Powered by Proova AI {!caps.removeBranding && <PlanChip plan="PRO" />}</p>
                         <Switch aria-label="Exibir Powered by Proova AI" checked={showLogo || !caps.removeBranding} disabled={!caps.removeBranding} onCheckedChange={setShowLogo} />
                       </div>
                    </div>
@@ -1320,12 +1320,12 @@ export default function PPEditorPage() {
           <PublicPageSettings {...settingsProps} />
         </aside>
 
-        <div className="flex-1 overflow-y-auto bg-muted/10 p-4 sm:p-8 flex flex-col">
-           <div className="max-w-6xl mx-auto space-y-8 flex-1 flex flex-col w-full h-full">
-              <header className="flex flex-col md:flex-row md:items-end justify-between gap-6 shrink-0">
+        <div className="flex-1 overflow-y-auto bg-muted/10 p-3 sm:p-5 flex flex-col">
+           <div className="max-w-6xl mx-auto space-y-5 flex-1 flex flex-col w-full h-full">
+              <header className="flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">
                  <div className="space-y-1">
-                    <h2 className="text-2xl font-black font-headline tracking-tighter uppercase">Editor de Página Pública</h2>
-                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-tight">Visualize suas alterações em tempo real.</p>
+                    <h2 className="text-lg md:text-xl font-black font-headline tracking-tight">Editor de página pública</h2>
+                    <p className="text-[11px] text-muted-foreground font-medium">Visualize suas alterações em tempo real.</p>
                     <button type="button" onClick={tour.start} className="mt-1 text-xs font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5"><CircleHelp className="w-3.5 h-3.5" /> Como funciona</button>
                  </div>
                  <div className="flex items-center gap-4">
