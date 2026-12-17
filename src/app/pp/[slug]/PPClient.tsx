@@ -377,8 +377,8 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
   const whatsappCtaHref = whatsappNumber ? whatsappLink(whatsappNumber.replace(/\D/g, ''), `Olá! Vi as avaliações de ${companyName || 'vocês'} e gostaria de saber mais.`) : '#';
   const WhatsappCta = ({ className }: { className?: string }) => (
     <a href={whatsappCtaHref} target="_blank" rel="noopener noreferrer" onClick={handleWhatsappClick}
-      className={cn("inline-flex items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-4 h-9 text-xs font-bold text-white shadow-sm shadow-[#25D366]/25 hover:brightness-95 active:scale-95 transition-all", className)}>
-      <MessageCircle className="w-4 h-4" /> WhatsApp
+      className={cn("inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-7 h-12 text-sm font-black text-white shadow-lg shadow-[#25D366]/30 hover:scale-105 active:scale-95 transition-all", className)}>
+      <MessageCircle className="w-5 h-5" /> Falar no WhatsApp
     </a>
   );
 
