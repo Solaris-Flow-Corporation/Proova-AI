@@ -51,7 +51,7 @@ export default function PrivacyPage() {
               <ShieldCheck className="w-3.5 h-3.5" /> Segurança de Dados
            </div>
            <h1 className="text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase leading-tight">Política de Privacidade</h1>
-           <p className="text-muted-foreground font-medium text-sm md:text-lg">Entenda como o Proova AI protege sua integridade digital e gerencia suas informações. Última atualização: 18 de novembro de 2026.</p>
+           <p className="text-muted-foreground font-medium text-sm md:text-lg">Entenda como o Proova AI protege sua integridade digital e gerencia suas informações. Última atualização: 16 de dezembro de 2026.</p>
         </section>
 
         <div className="grid gap-12">
@@ -123,6 +123,8 @@ export default function PrivacyPage() {
              <ul className="space-y-3 list-none pl-1">
                 {[
                   "Dados de Registro: Nome, e-mail corporativo e senha criptografada.",
+                  "WhatsApp de Suporte: o número informado no cadastro, usado apenas para a equipe de suporte enviar boas-vindas, orientações, retorno de chamados e avisos sobre a conta, mediante a sua autorização (base legal: consentimento, registrado com data e hora). Você pode revogar a autorização a qualquer momento pelo suporte ou respondendo à conversa; o número não é vendido nem usado para publicidade de terceiros.",
+                  "Conversas de Suporte: mensagens trocadas no chat de suporte e chamados abertos. As respostas automáticas do assistente de suporte são geradas por inteligência artificial (Google Gemini), que recebe o texto da sua mensagem apenas para responder; o histórico do chat é apagado ao encerrar o atendimento.",
                   "Dados do Perfil Comercial: Nome da empresa, setor de atuação e Place ID do Google Maps.",
                   "Conteúdo Gerado: Depoimentos e imagens enviados por seus clientes finais, junto com o registro da autorização de publicação dada por eles (data e versão do texto aceito).",
                   "Avaliações do Google: nome do avaliador, nota, texto e data das avaliações públicas da sua empresa, e as respostas sugeridas pela IA. Ficam guardadas por até 30 dias e depois são apagadas automaticamente.",
@@ -155,7 +157,8 @@ export default function PrivacyPage() {
                   "Google Gemini: geração das respostas sugeridas às avaliações.",
                   "Apify: leitura das avaliações públicas da ficha do Google Maps.",
                   "Cakto: processamento de pagamentos, assinaturas e reembolsos.",
-                  "Resend: envio de e-mails da plataforma (por exemplo, códigos de verificação e alertas)."
+                  "Resend: envio de e-mails da plataforma (por exemplo, códigos de verificação e alertas).",
+                  "WhatsApp (Meta): canal usado pelo suporte para enviar mensagens ao número que você informou, quando autorizado."
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-3 text-sm md:text-base font-medium">
                     <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
