@@ -15,6 +15,8 @@ export const SUPPORT_TOPICS = [
   { key: '5', label: 'Planos', hint: 'O que cada um libera', icon: Gem },
 ] as const;
 
+const OTHER_TOPIC = { key: 'other', label: 'Outro', hint: 'Escreva sua dúvida', icon: MessageCircleQuestion };
+
 const PRIORITY: Record<PPPlan, { title: string; detail: string }> = {
   pro: { title: 'Fila prioritária', detail: 'Seu atendimento passa na frente.' },
   premium: { title: 'Fila padrão', detail: 'Atendido por ordem de chegada.' },
@@ -100,7 +102,7 @@ export function SupportInfoPanel({ plan, planLabel, ticket, isHumanPresent, busy
         <p className="px-2 pt-2 pb-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
           <MessageCircleQuestion className="w-3.5 h-3.5" /> Dúvidas comuns
         </p>
-        {SUPPORT_TOPICS.map(({ key, label, hint, icon: Icon }) => (
+        {[...SUPPORT_TOPICS, OTHER_TOPIC].map(({ key, label, hint, icon: Icon }) => (
           <button key={key} onClick={() => onTopic(key)} disabled={busy}
             className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-muted/50 transition-colors disabled:opacity-50">
             <span className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><Icon className="w-4 h-4" /></span>
