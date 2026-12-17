@@ -61,7 +61,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Aurora, Reveal, ScrollProgress, TiltCard } from "@/components/landing-fx";
-import { FactsStrip, HeroNotifications, RatingSimulator } from "@/components/landing-demo";
+import { FactsStrip, HeroNotifications, HonestySection, RatingSimulator, SegmentsSection } from "@/components/landing-demo";
 import { DemoStart } from "@/components/demo-start";
 import { PLAN_PRICE } from "@/lib/pp-plans";
 
@@ -135,6 +135,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
                     {[
                       { id: 'como-funciona', label: 'Como funciona', icon: Play },
                       { id: 'simulador', label: 'Teste na prática', icon: MousePointerClick },
+                      { id: 'avaliacao-honesta', label: 'Avaliação honesta', icon: ShieldCheck },
                       { id: 'valor-reputacao', label: 'Reputação Local', icon: TrendingUp },
                       { id: 'metodologia', label: 'Gestão via IA', icon: Bot },
                       { id: 'planos', label: 'Planos SaaS', icon: Gem },
@@ -203,18 +204,18 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
               "inline-flex items-center text-primary px-4 py-1.5 text-[9px] font-black uppercase tracking-[0.2em] transition-all duration-1000 bg-primary/5 rounded-full border border-primary/10 mb-6",
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
             )}>
-              Reputação online para clínicas, hotéis, restaurantes e salões
+              Para clínicas, hotéis, restaurantes e salões que vivem de confiança
             </div>
 
             <h1 className={cn(
               "text-3xl font-extrabold tracking-tight sm:text-4xl md:text-6xl font-headline leading-[1.1] transition-all duration-1000",
               isVisible ? "animate-in fade-in slide-in-from-left-20 opacity-100" : "opacity-0"
             )}>
-              Mais avaliações{" "}
+              Seu próximo cliente vai ler o que dizem de você{" "}
               <span className="inline-block relative bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">
-                5 estrelas.
+                antes de ligar.
               </span>
-              <br className="hidden sm:block" /> Críticas resolvidas antes de virarem problema.
+              <br className="hidden sm:block" /> Faça isso trabalhar a seu favor.
             </h1>
           </header>
 
@@ -222,7 +223,7 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
             "max-w-2xl mx-auto text-muted-foreground text-sm md:text-xl font-medium leading-relaxed transition-all duration-1000 delay-300",
             isVisible ? "animate-in fade-in slide-in-from-right-20 opacity-100" : "opacity-0"
           )}>
-            Envie um link para o cliente avaliar em 1 minuto. Elogios viram prova social, críticas chegam só para você com alerta no celular e a IA deixa a resposta do Google pronta.
+            Com um link de 1 minuto, seus clientes contam como foi. Quem amou vira prova social. Quem se decepcionou fala com você antes de ir embora. E cada avaliação do Google ganha uma resposta profissional já pronta. Tudo real, de qualquer nota.
           </p>
 
           <div className={cn(
@@ -240,7 +241,7 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
           </div>
 
           <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-[11px] md:text-xs font-bold text-muted-foreground">
-            {["Cadastro em 1 toque", "Garantia de 7 dias", "Pronto em 1 minuto"].map((t) => (
+            {["Cadastro em 1 toque", "Garantia de 7 dias", "Sem avaliação comprada ou filtrada"].map((t) => (
               <li key={t} className="inline-flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-primary" />{t}</li>
             ))}
           </ul>
@@ -379,29 +380,29 @@ const AgitationSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVi
           isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
         )}>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight leading-tight">
-            Uma avaliação ruim pode custar clientes. <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-1">O Proova te dá o controle.</span>
+            Sua reputação se decide em três momentos. <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-1">O Proova cuida dos três.</span>
           </h2>
-          <p className="max-w-2xl mx-auto text-muted-foreground dark:text-zinc-400 text-sm md:text-base font-medium">Hoje, quem fica insatisfeito vai direto para o Google e você só descobre depois. Com o Proova, você ouve o cliente primeiro, resolve a tempo e ainda ganha prova social com quem gostou.</p>
+          <p className="max-w-2xl mx-auto text-muted-foreground dark:text-zinc-400 text-sm md:text-base font-medium">Ninguém perde clientes de uma vez. Perde um elogio que ficou no balcão, uma decepção que ninguém ouviu, uma crítica que ficou sem resposta. Cada lacuna dessas é uma vitrine que trabalha contra você.</p>
         </header>
 
         <div className="grid gap-6 lg:gap-8 lg:grid-cols-3">
           {[
             {
+              icon: Star,
+              title: "Quando o cliente sai feliz",
+              desc: "Quem gostou raramente avalia sozinho. Um link no WhatsApp, na hora certa, transforma o elogio dito no balcão em depoimento, com a autorização dele, pronto para a sua página pública.",
+              color: "text-primary"
+            },
+            {
               icon: Shield,
-              title: "Críticas só para você",
-              desc: "Notas de 1 a 3 estrelas chegam a um inbox privado, com alerta no celular e resposta em 1 toque pelo WhatsApp. Você resolve antes de virar problema.",
+              title: "Quando alguém se decepciona",
+              desc: "Você é avisado na hora, no celular, com o contato do cliente e uma mensagem pronta para o WhatsApp. Uma conversa a tempo recupera a relação. E ele continua livre para avaliar onde quiser.",
               color: "text-primary"
             },
             {
               icon: Bot,
-              title: "Respostas do Google prontas",
-              desc: "A IA (Gemini) lê cada avaliação do Google da sua ficha e escreve uma resposta profissional e ética. Você revisa, copia e publica em segundos.",
-              color: "text-primary"
-            },
-            {
-              icon: Star,
-              title: "Elogios viram prova social",
-              desc: "Depoimentos aprovados ganham página pública, cards prontos para Instagram e convite para o cliente avaliar também no Google.",
+              title: "Quando a avaliação chega ao Google",
+              desc: "Crítica sem resposta parece descaso. A IA lê as avaliações da sua ficha e deixa uma resposta profissional pronta. Você revisa, copia e publica em segundos, não em horas.",
               color: "text-primary"
             }
           ].map((item, idx) => (
@@ -434,7 +435,7 @@ const PillarsSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
           isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
         )}>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Comece em 3 passos <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">e deixe o Proova trabalhar.</span>
+            Pronto para usar em 3 passos <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">sem instalar nada.</span>
           </h2>
         </header>
         
@@ -443,9 +444,9 @@ const PillarsSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
             <div aria-hidden className="absolute left-[21px] md:left-[26px] top-6 bottom-6 w-px bg-border" />
             <div aria-hidden className={cn("absolute left-[21px] md:left-[26px] top-6 bottom-6 w-px origin-top bg-gradient-to-b from-primary to-primary/0 transition-transform duration-[1800ms] ease-out", isVisible ? "scale-y-100" : "scale-y-0")} />
             {[
-              { number: '01', title: 'Crie sua conta e envie o link de coleta', desc: 'Em 1 minuto você tem um link e um QR Code de balcão. Envie pelo WhatsApp logo após o atendimento, quando a experiência está fresca.' },
-              { number: '02', title: 'Receba elogios e críticas, cada um no lugar certo', desc: 'Elogios vão para sua página pública e para os cards do Instagram. Críticas chegam ao Inbox privado com alerta, para você responder em 1 toque.' },
-              { number: '03', title: 'Conecte sua ficha do Google e responda com IA', desc: 'Informe sua empresa pelo Google Maps (sem senha) e receba as avaliações com resposta sugerida pela IA, no tom da sua clínica.' }
+              { number: '01', title: 'Entre com o Google e pegue seu link', desc: 'Em 1 minuto você tem um link e um QR Code de balcão. Mande pelo WhatsApp logo depois do atendimento, quando a experiência ainda está fresca. O cliente avalia sem baixar app e sem criar conta.' },
+              { number: '02', title: 'Ouça cada cliente e resolva o que precisar', desc: 'Elogios podem ir para sua página pública. Críticas chegam ao Inbox privado com alerta, para você responder em 1 toque. O convite para avaliar no Google aparece para todo cliente, de qualquer nota.' },
+              { number: '03', title: 'Responda ao Google com a IA fazendo o rascunho', desc: 'Informe sua empresa pelo Google Maps (sem senha) e receba as avaliações com resposta sugerida pela IA, no tom da sua empresa.' }
             ].map((step, idx) => (
               <div key={idx} className={cn(
                 "flex items-start gap-8 md:gap-16 relative transition-all duration-1000", 
@@ -478,17 +479,17 @@ const VersatilitySection = forwardRef<HTMLElement, { isVisible: boolean }>(({ is
   const items = [
     { icon: Bot, title: 'IA Pilot', desc: 'Respostas inteligentes geradas para cada avaliação, economizando o tempo da sua equipe.' },
     { icon: LayoutGrid, title: 'Bio Link Studio', desc: 'Personalize cores, layouts e seções para que sua página de depoimentos reflita a identidade do seu negócio.' },
-    { icon: Star, title: 'Página Pública de Autoridade', desc: 'Um link único e profissional que reúne seus melhores depoimentos e facilita o contato de novos clientes.' },
+    { icon: Star, title: 'Página Pública de Autoridade', desc: 'Um link único e profissional com os depoimentos que você escolher exibir, sempre autorizados pelos clientes.' },
   ];
   return (
     <section id="setores" ref={ref} className="w-full py-20 md:py-24 bg-muted/20 border-b">
       <div className="container px-4 mx-auto max-w-5xl">
         <header className={cn("text-center space-y-3 mb-12 transition-all duration-700", isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6")}>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline leading-tight tracking-tight">
-            Sua <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">Página de Autoridade</span> para o Link da Bio.
+            Um link para mandar a quem ainda está em dúvida: <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">sua página de confiança.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
-            Centralize seus melhores depoimentos e facilite o contato de novos clientes através de um link único e profissional.
+            Coloque na bio do Instagram, no WhatsApp ou no site. O visitante vê depoimentos reais de quem já foi atendido e chama você com um toque.
           </p>
         </header>
         <div className="grid gap-4 md:grid-cols-3">
@@ -517,7 +518,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
       highlight: false,
       benefits: [
         "Respostas por IA (até 10 por mês)",
-        "Inbox privado de críticas (Shield)",
+        "Inbox privado de críticas",
         "Responder em 1 toque pelo WhatsApp",
         "Link de coleta e QR Code de balcão",
         "Página pública com botão de WhatsApp, Sobre e Horários",
@@ -533,7 +534,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
       benefits: [
         "Respostas por IA (até 1000 por mês) e resposta automática",
         "Busca automática das avaliações do Google",
-        "Social Cards Studio (post e story)",
+        "Social Cards Studio (em breve)",
         "Métricas e relatório semanal",
         "Inbox privado com alerta por e-mail e push",
         "Coleta de depoimento em vídeo",
@@ -561,8 +562,8 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
     <section id="planos" ref={ref} className="w-full py-20 md:py-24 bg-background border-b">
       <div className="container px-4 mx-auto max-w-6xl">
         <header className={cn("text-center space-y-3 mb-12 transition-all duration-700", isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6")}>
-          <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">Planos e <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">preços</span></h2>
-          <p className="text-sm md:text-base text-muted-foreground font-medium">Garantia de 7 dias com reembolso integral e cancelamento quando quiser.</p>
+          <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">Menos que <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">um cliente novo por mês.</span></h2>
+          <p className="text-sm md:text-base text-muted-foreground font-medium">Se uma boa reputação trouxer um único cliente a mais, o plano já se pagou. E o risco é nosso: 7 dias de garantia com reembolso integral e cancelamento quando quiser.</p>
         </header>
         <div className="grid gap-6 md:grid-cols-3 max-w-6xl mx-auto items-stretch">
           {plans.map((plan, idx) => (
@@ -600,8 +601,12 @@ PricingSection.displayName = "PricingSection";
 const FAQ_ITEMS = [
   { q: "Os preços podem mudar?", a: "Sim. Os valores dos planos podem variar e mudar conforme o crescimento da plataforma e a chegada de novas funções. O preço que você contratou continua valendo enquanto sua assinatura estiver ativa; mudanças valem para novas contratações e, quando houver reajuste para quem já assina, avisamos com antecedência." },
   { q: "Como funcionam os planos e a garantia?", a: "O Proova AI é 100% pago, a partir de R$ 24,99 por mês. Para você contratar sem medo, os planos têm garantia de 7 dias com reembolso integral: se não gostar, devolvemos o valor." },
+  { q: "Dá trabalho para a minha equipe?", a: "Quase nada. Você manda o link (ou deixa o QR Code no balcão), e o resto chega pronto: alertas no celular, mensagem de WhatsApp sugerida e resposta do Google já rascunhada pela IA. O seu trabalho fica no que importa: ouvir o cliente e aprovar as respostas." },
+  { q: "E se eu receber críticas?", a: "Críticas são informação valiosa. Elas chegam ao seu Inbox com o contato do cliente (quando ele deixa) e uma mensagem pronta para você responder. Resolver bem uma queixa pode render mais confiança do que um atendimento sem falhas. E a nota média do painel mostra a verdade, sem maquiagem." },
+  { q: "Posso exibir depoimentos de clientes na minha página?", a: "Pode, com a autorização do cliente, que o Proova registra a cada depoimento. Alguns conselhos profissionais, como os da área da saúde, têm regras próprias sobre divulgação de depoimentos. Confira as normas do seu conselho antes de exibir." },
   { q: "Meu cliente precisa baixar algum app ou criar conta?", a: "Não. Ele abre o link no celular, escolhe as estrelas, escreve (ou envia uma foto) e envia. Leva menos de 1 minuto." },
-  { q: "As críticas ficam escondidas do público?", a: "Notas de 1 a 3 estrelas dadas pelo seu link de coleta vão para o seu Inbox privado e não aparecem na sua página. O Proova AI não impede ninguém de avaliar no Google: ele te dá a chance de ouvir e resolver antes. A nota média do seu painel inclui todas as avaliações, inclusive as críticas." },
+  { q: "As críticas ficam escondidas do público?", a: "Notas de 1 a 3 estrelas enviadas pelo seu link de coleta vão para o seu Inbox privado e não aparecem na sua página pública, que é a sua vitrine. Isso não impede ninguém de avaliar no Google: o convite aparece para todo cliente, de qualquer nota. A nota média do seu painel inclui todas as avaliações, inclusive as críticas." },
+  { q: "Isso não é \"review gating\"? É permitido pelo Google?", a: "Review gating é pedir avaliação no Google só de quem está satisfeito, e a política do Google proíbe isso, assim como pagar por avaliações. No Proova AI, o convite para avaliar no Google aparece para todo cliente que envia um depoimento, de qualquer nota, e não oferecemos incentivo por avaliação. A FTC (órgão de defesa do consumidor dos EUA) também proíbe avaliações falsas ou compradas. As regras mudam e a responsabilidade pelo uso é de cada empresa: confira as políticas oficiais e, em caso de dúvida, consulte um advogado." },
   { q: "O cliente autoriza a publicação do depoimento?", a: "Sim. Antes de enviar, o cliente marca um aceite autorizando a publicação do depoimento e do nome. A autorização fica registrada em cada depoimento e você remove quando ele pedir." },
   { q: "Preciso dar a senha da minha conta do Google?", a: "Não. Você informa sua empresa pelo Google Maps e o Proova AI lê as avaliações públicas da sua ficha." },
   { q: "O Proova AI publica as respostas por mim?", a: "Hoje a IA prepara a resposta e você copia e publica em segundos, com controle total do que vai ao ar. A publicação automática chegará com a integração oficial do Google." },
@@ -787,8 +792,10 @@ export default function Home() {
         <HowItWorksVideo />
         <FactsStrip />
         <RatingSimulator />
+        <HonestySection />
         <AgitationSection ref={agitationRef} isVisible={isAgitationVisible} />
         <PillarsSection ref={pillarsRef} isVisible={isPillarsVisible} />
+        <SegmentsSection />
         <VersatilitySection ref={versatilityRef} isVisible={isVersatilityVisible} />
         <PricingSection ref={pricingRef} isVisible={isPricingVisible} />
         <FaqSection />
@@ -800,10 +807,10 @@ export default function Home() {
           <div className="container relative z-10 px-4 mx-auto text-center space-y-10">
             <header className="space-y-4">
               <h2 className="text-3xl md:text-5xl font-extrabold font-headline tracking-tight leading-tight">
-                Sua próxima avaliação 5 estrelas <span className="text-primary italic">começa com um link.</span>
+                Seu próximo cliente já está lendo. <span className="text-primary italic">O que ele vai encontrar?</span>
               </h2>
               <p className="max-w-lg mx-auto text-sm md:text-lg font-medium text-white/80">
-                Entre com o Google em 1 toque, ative seu plano, envie o primeiro link de coleta hoje e veja quem aprova (e quem precisa de atenção) antes de ir para o Google.
+                Em 1 minuto você tem seu link de coleta. Hoje mesmo, mande o primeiro. Ouça seus clientes, resolva o que precisar e mostre com orgulho quem gostou. Se não fizer sentido, 7 dias de garantia com reembolso integral.
               </p>
             </header>
             <GoogleButton cta="cta-final" label="Continuar com Google" size="lg" className="w-full sm:w-auto h-14 md:h-16 px-10 rounded-xl text-sm md:text-base font-bold gap-3 shadow-2xl shadow-primary/30 hover:scale-105 hover:shadow-primary/50 active:scale-95 transition-all bg-white text-black hover:bg-white/90 border-none" />

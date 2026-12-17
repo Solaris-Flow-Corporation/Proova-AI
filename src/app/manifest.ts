@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Proova AI — Automação de Avaliações com IA',
     short_name: 'Proova AI',
-    description: 'Responda avaliações do Google automaticamente com Inteligência Artificial e aumente sua nota no Maps.',
+    description: 'Colete avaliações reais e responda avaliações do Google com ajuda de Inteligência Artificial.',
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',

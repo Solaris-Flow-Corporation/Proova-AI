@@ -19,7 +19,7 @@ const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", dis
 
 export const metadata: Metadata = {
   title: "Proova AI — Automação de Avaliações no Google Meu Negócio com IA",
-  description: "Responda avaliações do Google automaticamente com Inteligência Artificial, aumente sua nota no Maps e atraia mais clientes locais.",
+  description: "Colete avaliações reais, resolva críticas direto com o cliente e responda avaliações do Google com ajuda de Inteligência Artificial.",
   metadataBase: new URL(SITE_URL),
   manifest: "/manifest.json",
   icons: {
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Proova AI — Automação de Avaliações no Google Meu Negócio com IA",
-    description: "Responda avaliações do Google automaticamente com Inteligência Artificial, aumente sua nota no Maps e atraia mais clientes locais.",
+    description: "Colete avaliações reais, resolva críticas direto com o cliente e responda avaliações do Google com ajuda de Inteligência Artificial.",
     url: SITE_URL,
     siteName: 'Proova AI',
     images: [
@@ -69,7 +69,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: "Proova AI — Automação de Avaliações no Google Meu Negócio com IA",
-    description: "Responda avaliações do Google automaticamente com Inteligência Artificial, aumente sua nota no Maps e atraia mais clientes locais.",
+    description: "Colete avaliações reais, resolva críticas direto com o cliente e responda avaliações do Google com ajuda de Inteligência Artificial.",
     images: ['https://picsum.photos/seed/proova-og/1200/630'],
   },
 };
