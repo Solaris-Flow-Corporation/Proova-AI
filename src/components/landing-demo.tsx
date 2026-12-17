@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, Bot, BadgeCheck, Check, ExternalLink, Gift, Inbox, MessageCircle, ShieldCheck, Star, Users } from 'lucide-react';
+import { Bell, Bot, BadgeCheck, BedDouble, Check, ExternalLink, Gift, HeartPulse, Inbox, MessageCircle, Scissors, ShieldCheck, Star, UtensilsCrossed, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CountUp, Reveal, TiltCard } from '@/components/landing-fx';
 
@@ -203,6 +203,45 @@ export function HonestySection() {
           <a className="underline hover:text-primary" href="https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers" target="_blank" rel="noopener noreferrer">FTC (EUA)</a>.
           Não é aconselhamento jurídico.
         </p>
+      </div>
+    </section>
+  );
+}
+
+/** Cenas do dia a dia por segmento: o visitante se enxerga usando. */
+export function SegmentsSection() {
+  const items = [
+    { icon: HeartPulse, tag: 'Clínicas', title: 'Depois da consulta, um link simples e respeitoso.', desc: 'Quem foi bem atendido conta como foi. Quem ficou com dúvida ou desconforto fala direto com a equipe, antes de levar o assunto para fora.' },
+    { icon: BedDouble, tag: 'Hotéis e pousadas', title: 'O hóspede encantado conta antes do check-out.', desc: 'Quem teve um problema com o chuveiro fala com você enquanto ainda dá para resolver, e não só depois, numa avaliação pública.' },
+    { icon: UtensilsCrossed, tag: 'Restaurantes', title: 'A mesa 12 adorou o prato? O QR Code na mesa faz o resto.', desc: 'Elogio vira depoimento no ato. Atendimento lento vira alerta no seu celular, na hora, e não uma surpresa na semana seguinte.' },
+    { icon: Scissors, tag: 'Salões e estética', title: 'A cliente sai linda. O link chega ainda com o cabelo novo.', desc: 'O melhor momento para um depoimento é o da melhor autoestima. Um toque no WhatsApp e a prova social está a caminho.' },
+  ];
+  return (
+    <section id="para-quem" className="w-full py-20 md:py-24 bg-muted/20 border-b">
+      <div className="container px-4 mx-auto max-w-5xl">
+        <Reveal className="text-center space-y-3 mb-10 md:mb-14">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Para quem vive de confiança</p>
+          <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
+            Veja o Proova no <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">seu dia a dia.</span>
+          </h2>
+          <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">O vocabulário, os depoimentos e os exemplos se adaptam ao seu segmento. Escolha o seu na demo e veja.</p>
+        </Reveal>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {items.map((it, idx) => (
+            <Reveal key={it.tag} delay={idx * 90} className="h-full">
+              <TiltCard className="h-full rounded-2xl">
+                <article className="h-full space-y-3 rounded-2xl border bg-card p-6 transition-colors hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><it.icon className="w-5 h-5" /></div>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">{it.tag}</span>
+                  </div>
+                  <h3 className="font-bold text-lg font-headline leading-snug">{it.title}</h3>
+                  <p className="text-sm text-muted-foreground font-medium leading-relaxed">{it.desc}</p>
+                </article>
+              </TiltCard>
+            </Reveal>
+          ))}
+        </div>
       </div>
     </section>
   );
