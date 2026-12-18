@@ -5,19 +5,21 @@ import type { MotionData } from '@/lib/studio';
 
 const ENTER_FROM: Record<string, CSSProperties> = {
   fade: { opacity: 0 },
-  up: { opacity: 0, transform: 'translateY(32px)' },
-  left: { opacity: 0, transform: 'translateX(-40px)' },
-  right: { opacity: 0, transform: 'translateX(40px)' },
+  up: { opacity: 0, transform: 'translateY(48px)' },
+  left: { opacity: 0, transform: 'translateX(-56px)' },
+  right: { opacity: 0, transform: 'translateX(56px)' },
   zoom: { opacity: 0, transform: 'scale(0.92)' },
   blur: { opacity: 0, filter: 'blur(8px)' },
 };
 const EXIT_TO: Record<string, CSSProperties> = {
   fade: { opacity: 0 },
-  up: { opacity: 0, transform: 'translateY(-32px)' },
+  up: { opacity: 0, transform: 'translateY(-40px)' },
   zoom: { opacity: 0, transform: 'scale(0.94)' },
   blur: { opacity: 0, filter: 'blur(8px)' },
 };
 const DURATION = { fast: 400, normal: 700, slow: 1100 } as const;
+/** Fração da altura da tela ignorada na borda de baixo (e 60% dela no topo) antes de disparar a animação. */
+const EDGE = 0.18;
 const SHOWN: CSSProperties = { opacity: 1, transform: 'none', filter: 'none' };
 
 /**
@@ -39,12 +41,13 @@ export function Reveal({ motion, delay = 0, className, children }: { motion: Mot
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => {
       const r = el.getBoundingClientRect();
-      if (r.top < window.innerHeight && r.bottom > 0) setState('shown');
+      if (r.top < window.innerHeight * (1 - EDGE) && r.bottom > 0) setState('shown');
     }); });
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) setState('shown');
       else setState(e.boundingClientRect.top < 0 ? 'exited' : 'hidden');
-    }, { threshold: 0 });
+    // A "zona de leitura" ignora as bordas da tela: a entrada começa dentro da área visível (e não colada na borda de baixo), e a saída acontece à vista, perto do topo.
+    }, { threshold: 0, rootMargin: `-${EDGE * 100 * 0.6}% 0px -${EDGE * 100}% 0px` });
     io.observe(el);
     return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); io.disconnect(); };
   }, [active, motion.enter, motion.exit]);
