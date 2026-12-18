@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { getPlaceAddress } from '@/app/actions/maps-actions';
 import {
-  type StudioData, type SocialKey, type BlockId, DAY_LABELS, SOCIAL_KEYS, BLOCK_LABELS, normalizeOrder,
+  type StudioData, type SocialKey, type BlockId, type MotionData, DAY_LABELS, SOCIAL_KEYS, BLOCK_LABELS, normalizeOrder,
 } from '@/lib/studio';
 import type { PPCaps } from '@/lib/pp-plans';
 
@@ -41,6 +41,26 @@ function BlockHeader({ title, hint, checked, onChange, locked }: { title: string
         {hint && <p className="text-xs text-muted-foreground font-medium leading-snug">{hint}</p>}
       </div>
       <Switch checked={checked && !locked} disabled={locked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+const ENTER_LABELS: Record<MotionData['enter'], string> = { none: 'Nenhuma', fade: 'Surgir', up: 'Subir', left: 'Da esquerda', right: 'Da direita', zoom: 'Zoom', blur: 'Foco' };
+const EXIT_LABELS: Record<MotionData['exit'], string> = { none: 'Nenhuma', fade: 'Sumir', up: 'Subir', zoom: 'Zoom', blur: 'Desfocar' };
+const SPEED_LABELS: Record<MotionData['speed'], string> = { fast: 'Rápida', normal: 'Normal', slow: 'Lenta' };
+
+function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<T, string>; onChange: (v: T) => void }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-[10px] font-black uppercase tracking-widest opacity-60">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(options) as T[]).map(k => (
+          <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)}
+            className={`rounded-full border px-3 h-8 text-xs font-bold transition-colors ${value === k ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted/20 hover:border-primary/40'}`}>
+            {options[k]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -77,6 +97,15 @@ export function StudioPanel({ studio, setStudio, googlePlaceId, caps }: Props) {
 
   return (
     <div className="space-y-8">
+      <section className="space-y-4 rounded-2xl border bg-muted/10 p-4">
+        <div>
+          <p className="text-xs font-black uppercase tracking-tight">Animações ao rolar a página</p>
+          <p className="text-xs text-muted-foreground font-medium leading-snug">Textos e seções aparecem ao entrar na tela e saem ao passar por cima. Quem usa "reduzir movimento" no aparelho não vê as animações.</p>
+        </div>
+        <Chips label="Entrada" value={studio.motion.enter} options={ENTER_LABELS} onChange={v => set('motion', { enter: v })} />
+        <Chips label="Saída" value={studio.motion.exit} options={EXIT_LABELS} onChange={v => set('motion', { exit: v })} />
+        <Chips label="Velocidade" value={studio.motion.speed} options={SPEED_LABELS} onChange={v => set('motion', { speed: v })} />
+      </section>
       <div className="flex items-start gap-2 rounded-xl bg-primary/5 border border-primary/10 p-3">
         <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
         <p className="text-xs font-medium text-muted-foreground leading-relaxed">
