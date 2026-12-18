@@ -83,8 +83,18 @@ ${PROOVA_KNOWLEDGE}`;
 
   try {
     const models = [supportModel(), AI_MODEL, AI_FALLBACK_MODEL];
-    // Pesquisa do Google ligada (googleSearchRetrieval) para embasar respostas sobre políticas e leis.
-    const res = await runWithFallback(models, (model) => ai.generate({ model, system, prompt, config: { googleSearchRetrieval: {} } }), { retryDelayMs: 300 });
+    const withTimeout = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Tempo esgotado na resposta da IA.')), 30000))]);
+    let res: any;
+    try {
+      // Pesquisa do Google ligada (googleSearchRetrieval) para embasar respostas sobre políticas e leis.
+      res = await runWithFallback(models, (model) => withTimeout(ai.generate({ model, system, prompt, config: { googleSearchRetrieval: {} } })), { retryDelayMs: 300 });
+      if (!(res?.text || '').trim()) throw new Error('Resposta vazia com pesquisa do Google.');
+    } catch (searchErr) {
+      // A pesquisa é um reforço: se o modelo ou a configuração não a aceitarem, responde sem ela em vez de derrubar o suporte.
+      console.error('[supportAiAction] falhou com pesquisa do Google; tentando sem pesquisa:', searchErr);
+      const noSearchSystem = `${system}\n\nATENÇÃO: a pesquisa na web está indisponível agora. Para perguntas sobre políticas, leis ou regras de terceiros, NÃO responda de memória: diga que não consegue confirmar agora, indique consultar a fonte oficial (por exemplo, a Central de Ajuda do Google) ou peça uma pessoa da equipe.`;
+      res = await runWithFallback(models, (model) => withTimeout(ai.generate({ model, system: noSearchSystem, prompt })), { retryDelayMs: 300 });
+    }
     let text = (res.text || '').trim();
     if (!text) throw new Error('Resposta vazia da IA.');
     const m = text.match(HUMAN_MARKER);
@@ -95,7 +105,7 @@ ${PROOVA_KNOWLEDGE}`;
     if (sources.length) text += `\n\nFontes:\n${sources.map((x) => `• ${x}`).join('\n')}`;
     return { ok: true, response: text, needsHuman, reason };
   } catch (e) {
-    console.error('[supportAiAction]', e);
+    console.error('[supportAiAction] falhou também sem pesquisa:', e);
     // Se a IA cair, o melhor é um humano assumir.
     return {
       ok: true,
