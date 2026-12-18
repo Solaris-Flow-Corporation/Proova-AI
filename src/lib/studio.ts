@@ -13,7 +13,27 @@ export type StudioData = {
   showRating: boolean;
   /** Ordem dos blocos da página (depois do topo): inclui 'testimonials'. */
   order: BlockId[];
+  /** Animações de entrada e saída dos textos e seções ao rolar a página. */
+  motion: MotionData;
 };
+
+export const MOTION_ENTER = ['none', 'fade', 'up', 'left', 'right', 'zoom', 'blur'] as const;
+export const MOTION_EXIT = ['none', 'fade', 'up', 'zoom', 'blur'] as const;
+export const MOTION_SPEED = ['fast', 'normal', 'slow'] as const;
+export type MotionEnter = typeof MOTION_ENTER[number];
+export type MotionExit = typeof MOTION_EXIT[number];
+export type MotionSpeed = typeof MOTION_SPEED[number];
+export type MotionData = { enter: MotionEnter; exit: MotionExit; speed: MotionSpeed };
+export const DEFAULT_MOTION: MotionData = { enter: 'none', exit: 'none', speed: 'normal' };
+
+export function normalizeMotion(raw: any): MotionData {
+  const pick = <T extends readonly string[]>(list: T, v: unknown, fb: T[number]): T[number] => ((list as readonly string[]).includes(v as string) ? (v as T[number]) : fb);
+  return {
+    enter: pick(MOTION_ENTER, raw?.enter, 'none'),
+    exit: pick(MOTION_EXIT, raw?.exit, 'none'),
+    speed: pick(MOTION_SPEED, raw?.speed, 'normal'),
+  };
+}
 
 export const BLOCK_IDS = ['testimonials', 'about', 'hours', 'faq', 'socials', 'map'] as const;
 export type BlockId = typeof BLOCK_IDS[number];
@@ -51,6 +71,7 @@ export function defaultStudio(): StudioData {
     map: { enabled: false, address: '', showAddress: true },
     showRating: true,
     order: [...DEFAULT_ORDER],
+    motion: { ...DEFAULT_MOTION },
   };
 }
 
@@ -92,6 +113,7 @@ export function normalizeStudio(raw: any): StudioData {
     map: { enabled: !!raw.map?.enabled, address: str(raw.map?.address, 250), showAddress: raw.map?.showAddress !== false },
     showRating: raw.showRating !== false,
     order: normalizeOrder(raw.order),
+    motion: normalizeMotion(raw.motion),
   };
 }
 

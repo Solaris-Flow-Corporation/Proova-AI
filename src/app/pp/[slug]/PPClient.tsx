@@ -29,6 +29,7 @@ import {
 import { trackPPVisit, trackWhatsappClick } from '@/app/actions/stats-actions';
 import { LoadingScreen } from '@/components/loading-screen';
 import { PPBlock, RatingSummary } from '@/components/pp-blocks';
+import { Reveal } from '@/components/pp-reveal';
 import { useGoogleRating } from '@/hooks/use-google-rating';
 import { normalizeStudio, applyStudioCaps, proovaAverage } from '@/lib/studio';
 import { normalizeBrWhatsapp, whatsappLink } from '@/lib/whatsapp';
@@ -427,7 +428,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
           <div className="w-full max-w-full mx-auto flex-1 flex flex-col">
             <header className="px-6 text-center py-12 sm:py-20 space-y-6 sm:space-y-8">
               {logoUrl && (
-                <div className="flex justify-center">
+                <Reveal motion={studio.motion} className="flex justify-center">
                   <div className="w-20 h-20 sm:w-28 sm:h-28 relative overflow-hidden rounded-[2.5rem] shadow-xl border-4 border-background bg-background">
                     {isVideoLogo ? (
                        <video src={logoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline preload="metadata" />
@@ -435,26 +436,26 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
                        <img src={logoUrl} width={112} height={112} decoding="async" fetchPriority="high" className="w-full h-full object-cover" alt={`Logo de ${companyName || 'empresa'}`} />
                     )}
                   </div>
-                </div>
+                </Reveal>
               )}
-              <div className="space-y-4">
+              <Reveal motion={studio.motion} delay={100} className="space-y-4">
                 <h1 className="text-3xl sm:text-6xl font-black tracking-tighter leading-[1.08] max-w-4xl mx-auto" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroTitle) }} />
                 {heroSubtitle && (
                   <div className="text-muted-foreground text-base sm:text-xl max-w-2xl mx-auto font-medium leading-relaxed italic" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroSubtitle) }} />
                 )}
-              </div>
+              </Reveal>
               {studio.showRating && (
-                <RatingSummary proova={proovaRating} google={googleRating} themeColor={themeColor} />
+                <Reveal motion={studio.motion} delay={200}><RatingSummary proova={proovaRating} google={googleRating} themeColor={themeColor} /></Reveal>
               )}
               {hasWhatsapp && (
-                <div className="flex justify-center"><WhatsappCta /></div>
+                <Reveal motion={studio.motion} delay={300} className="flex justify-center"><WhatsappCta /></Reveal>
               )}
             </header>
 
             <div className="w-full">
               {customSections.map((section: any) => (
                 <section key={section.id} className={cn("py-14 sm:py-20 px-6 text-center", section.variant === 'accent' ? "text-white" : (section.variant === 'dark' ? "bg-black text-white" : "bg-muted/5"))} style={{ backgroundColor: section.variant === 'accent' ? themeColor : undefined }}>
-                  <div className="max-w-4xl mx-auto space-y-8">
+                  <Reveal motion={studio.motion} className="max-w-4xl mx-auto space-y-8">
                     <h2 className="text-3xl sm:text-5xl font-black tracking-tight">{section.title}</h2>
                     {section.subtitle && (
                        <div className="text-base sm:text-xl leading-relaxed opacity-90 font-bold" dangerouslySetInnerHTML={{ __html: sanitizeHtml(section.subtitle) }} />
@@ -469,18 +470,19 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
                         </a>
                       </div>
                     )}
-                  </div>
+                  </Reveal>
                 </section>
               ))}
             </div>
 
             <div className="flex flex-col w-full">
             <main style={{ order: studio.order.indexOf('testimonials') }} className="px-4 sm:px-6 pb-20 sm:pb-28 max-w-[1600px] mx-auto w-full pt-6 sm:pt-10 space-y-8 sm:space-y-12">
-              {testimonialsTitle && (
-                <div className="text-center">
-                   <h2 className="pp-acc text-2xl sm:text-4xl font-black font-headline uppercase tracking-tight" style={accentVars(themeColor)}>{testimonialsTitle}</h2>
-                </div>
-              )}
+              <Reveal motion={studio.motion} className="text-center space-y-2">
+                {testimonialsTitle && (
+                  <h2 className="pp-acc text-2xl sm:text-4xl font-black font-headline uppercase tracking-tight" style={accentVars(themeColor)}>{testimonialsTitle}</h2>
+                )}
+                <p className="text-xs sm:text-sm text-muted-foreground font-medium">Depoimentos selecionados pela empresa.</p>
+              </Reveal>
 
               <div
                 onMouseEnter={() => setPaused(true)}
@@ -518,14 +520,14 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
 
             {studio.order.filter(id => id !== 'testimonials').map(id => (
               <div key={id} style={{ order: studio.order.indexOf(id) }}>
-                <PPBlock id={id} studio={studio} themeColor={themeColor} />
+                <Reveal motion={studio.motion}><PPBlock id={id} studio={studio} themeColor={themeColor} /></Reveal>
               </div>
             ))}
             </div>
 
             {showReviewInvite && (
             <section className="px-6 py-14 sm:py-20 text-center border-t bg-muted/5">
-              <div className="max-w-2xl mx-auto space-y-6">
+              <Reveal motion={studio.motion} className="max-w-2xl mx-auto space-y-6">
                 <h2 className="text-2xl sm:text-4xl font-black tracking-tight">Já foi atendido por {companyName || 'nós'}?</h2>
                 <p className="text-muted-foreground text-base sm:text-lg font-medium">Conte como foi. Leva menos de 1 minuto e ajuda outras pessoas a escolher.</p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
@@ -534,7 +536,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
                   </Link>
                   {hasWhatsapp && <WhatsappCta />}
                 </div>
-              </div>
+              </Reveal>
             </section>
             )}
 
