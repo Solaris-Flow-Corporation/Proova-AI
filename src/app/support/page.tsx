@@ -291,7 +291,8 @@ export default function SupportPage() {
     }
   };
 
-  const sendText = async (raw: string, fromInput = false) => {
+  /** `raw` é o que o motor entende (ex.: chave do assunto); `shown` é o que aparece no balão do usuário (o nome do assunto, nunca um número). */
+  const sendText = async (raw: string, fromInput = false, shown?: string) => {
     const userMsg = raw.trim();
     if (!userMsg || !user || !db || isSending || isEndingChat) return;
     setIsSending(true);
@@ -301,7 +302,7 @@ export default function SupportPage() {
     }
     try {
       await addDoc(collection(db, 'users', user.uid, 'support_messages'), {
-        text: userMsg,
+        text: shown || userMsg,
         sender: 'user',
         createdAt: serverTimestamp()
       });
@@ -327,7 +328,7 @@ export default function SupportPage() {
         let reason: string | undefined;
         if (key === '6' && isTopic) {
           botResponse = activeTicket
-            ? `Você já tem um atendimento aberto (protocolo **${activeTicket.id}**). Escreva sua dúvida aqui que o consultor responde. 🎧\n\n*Digite **0** para voltar ao menu principal.*`
+            ? `Você já tem um atendimento aberto (protocolo **${activeTicket.id}**). Escreva sua dúvida aqui que o consultor responde. 🎧\n\n*Quer ver outro assunto? Escolha uma das opções abaixo.*`
             : getConsultantResponse(userMsg, firstName);
           openTicket = !activeTicket;
         } else if (isTopic && key) {
@@ -424,7 +425,8 @@ export default function SupportPage() {
       });
     } catch (e) { console.error(e); }
   };
-  const onTopic = (key: string) => { if (key === 'other') return openOther(); setIsInfoOpen(false); sendText(key); };
+  const TOPIC_SHOWN: Record<string, string> = { '0': 'Menu principal', '6': 'Falar com atendente', ...Object.fromEntries(SUPPORT_TOPICS.map((t) => [t.key, t.label])) };
+  const onTopic = (key: string) => { if (key === 'other') return openOther(); setIsInfoOpen(false); sendText(key, false, TOPIC_SHOWN[key]); };
   const onEnd = () => { setIsInfoOpen(false); setIsConfirmOpen(true); };
 
   const infoPanel = (
@@ -499,7 +501,7 @@ export default function SupportPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       {SUPPORT_TOPICS.map((t) => (
-                        <button key={t.key} type="button" disabled={isSending} onClick={() => sendText(t.key)}
+                        <button key={t.key} type="button" disabled={isSending} onClick={() => sendText(t.key, false, t.label)}
                           className="flex items-center gap-2 text-left rounded-xl border bg-muted/20 hover:bg-primary/5 hover:border-primary/30 transition-colors p-2.5 disabled:opacity-50">
                           <span className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0"><t.icon className="w-4 h-4" /></span>
                           <span className="min-w-0">
@@ -517,7 +519,7 @@ export default function SupportPage() {
                         </span>
                       </button>
                       {!activeTicket && (
-                        <button type="button" disabled={isSending} onClick={() => sendText('6')}
+                        <button type="button" disabled={isSending} onClick={() => sendText('6', false, 'Falar com atendente')}
                           className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-primary text-white font-black text-xs p-2.5 hover:bg-primary/90 disabled:opacity-50">
                           <Headphones className="w-4 h-4" /> Falar com atendente
                         </button>
