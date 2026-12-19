@@ -13,7 +13,7 @@ import { reserveAiReplies, releaseAiReplies } from '@/lib/ai-quota';
 import { notifyOwnerNewFeedback } from '@/lib/inbox-alert';
 
 /** Versão do texto de autorização exibido no formulário de coleta (mude ao alterar o texto). */
-const CONSENT_TEXT_VERSION = '2026-11-v2';
+const CONSENT_TEXT_VERSION = '2026-12-v3';
 
 /**
  * Salva um depoimento com resposta automática via IA.
@@ -31,6 +31,8 @@ export async function submitTestimonialAction(data: {
   photoUrl?: string;
   /** Autorização do cliente final para publicar o depoimento (obrigatória no envio público). */
   publishConsent?: boolean;
+  /** Notas de 1 a 3 (Inbox privado): autorização para uso interno, em estudo e melhoria do estabelecimento. Não é autorização de publicação. */
+  improvementConsent?: boolean;
   mediaConsent?: boolean;
 }) {
   try {
@@ -45,6 +47,7 @@ export async function submitTestimonialAction(data: {
     if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) throw new Error('Nota inválida.');
     if (typeof data.text !== 'string' || data.text.length > 3000) throw new Error('Texto muito longo.');
     if (typeof data.userName !== 'string' || data.userName.length > 100) throw new Error('Nome inválido.');
+    if (data.userName.trim().length < 2) throw new Error('Informe seu primeiro nome para enviar.');
     // E-mail é opcional (o formulário não pede mais): vazio é aceito; se vier preenchido, precisa ser válido.
     if (data.userEmail != null && (typeof data.userEmail !== 'string' || data.userEmail.length > 200 || (data.userEmail.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.userEmail.trim())))) throw new Error('E-mail inválido.');
     data.userEmail = (data.userEmail || '').trim();
@@ -59,8 +62,16 @@ export async function submitTestimonialAction(data: {
       else throw new Error('Informe um WhatsApp com DDD ou um e-mail válido, ou deixe o campo em branco.');
     }
     
-    if (data.destination === 'public' && data.publishConsent !== true) {
-      throw new Error('É necessário autorizar a publicação do depoimento para enviar.');
+    // Críticas (1 a 3 estrelas) não são publicadas: pedem autorização de uso interno para estudo e melhoria.
+    // (Aceita também publishConsent, que é o que uma página já aberta antes desta versão envia.)
+    const isCriticConsent = data.destination === 'private' || data.rating <= 3;
+    if (data.destination === 'public') {
+      if (isCriticConsent && data.improvementConsent !== true && data.publishConsent !== true) {
+        throw new Error('É necessário autorizar o uso do seu feedback para estudo e melhoria do estabelecimento.');
+      }
+      if (!isCriticConsent && data.publishConsent !== true) {
+        throw new Error('É necessário autorizar a publicação do depoimento para enviar.');
+      }
     }
 
     const bizRef = db.doc(`businesses/${data.businessId}`);
@@ -104,7 +115,9 @@ export async function submitTestimonialAction(data: {
       createdAt: FieldValue.serverTimestamp(),
       // Registro da autorização dada pelo cliente final (data e versão do texto exibido no formulário).
       consent: data.destination === 'public'
-        ? { publish: true, media: data.mediaConsent === true, textVersion: CONSENT_TEXT_VERSION, at: FieldValue.serverTimestamp() }
+        ? (isShield
+            ? { improvement: true, publish: false, media: data.mediaConsent === true, textVersion: CONSENT_TEXT_VERSION, at: FieldValue.serverTimestamp() }
+            : { publish: true, media: data.mediaConsent === true, textVersion: CONSENT_TEXT_VERSION, at: FieldValue.serverTimestamp() })
         : null,
     };
 

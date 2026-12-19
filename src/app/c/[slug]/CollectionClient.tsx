@@ -61,6 +61,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
   const [activeMode, setActiveMode] = useState<CollectionMode>(null);
   const [mediaConsent, setMediaConsent] = useState(false);
   const [publishConsent, setPublishConsent] = useState(false);
+  const [improveConsent, setImproveConsent] = useState(false);
   
   const [recordedVideoUrl, setRecordedVideoUrl] = useState<string | null>(null);
   const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
@@ -187,7 +188,10 @@ export default function CollectionClient({ slug }: { slug: string }) {
       return; 
     }
     
-    if (!publishConsent) { toast({ variant: "destructive", title: "Autorização necessária", description: "Marque a autorização para a publicação do seu depoimento." }); return; }
+    if (userName.trim().length < 2) { toast({ variant: "destructive", title: "Informe seu primeiro nome", description: "O nome é obrigatório para enviar." }); return; }
+    const critic = rating <= 3;
+    if (critic && !improveConsent) { toast({ variant: "destructive", title: "Autorização necessária", description: "Marque a autorização de uso do seu feedback para estudo e melhoria." }); return; }
+    if (!critic && !publishConsent) { toast({ variant: "destructive", title: "Autorização necessária", description: "Marque a autorização para a publicação do seu depoimento." }); return; }
     if ((videoBlob || photoBlob) && !mediaConsent) { toast({ variant: "destructive", title: "Autorização necessária", description: "Confirme a autorização de uso da foto/vídeo." }); return; }
     
     if (!targetUserId) return;
@@ -218,14 +222,15 @@ export default function CollectionClient({ slug }: { slug: string }) {
     const result = await submitTestimonialAction({
       businessId: targetUserId,
       destination: 'public',
-      userName: userName.trim() || 'Cliente', 
+      userName: userName.trim(), 
       userEmail: '', 
       contact: rating >= 4 ? thanksContact.trim() : '',
       rating, 
       text: text.trim(), 
       videoUrl: finalVideoUrl,
       photoUrl: finalPhotoUrl,
-      publishConsent: true,
+      publishConsent: !critic,
+      improvementConsent: critic,
       mediaConsent: !!(videoBlob || photoBlob) && mediaConsent
     });
 
@@ -311,7 +316,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
                 </Button>
               </div>
             )}
-            <Button variant="ghost" onClick={() => { setSubmitted(false); setRecordedVideoUrl(null); setRecordedPhotoUrl(null); setActiveMode(null); setRating(0); setUserName(''); setThanksContact(''); setText(''); setCreated(null); setFollowContact(''); setFollowState('idle'); setMediaConsent(false); }} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Enviar outro depoimento</Button>
+            <Button variant="ghost" onClick={() => { setSubmitted(false); setRecordedVideoUrl(null); setRecordedPhotoUrl(null); setActiveMode(null); setRating(0); setUserName(''); setThanksContact(''); setText(''); setCreated(null); setFollowContact(''); setFollowState('idle'); setMediaConsent(false); setPublishConsent(false); setImproveConsent(false); }} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Enviar outro depoimento</Button>
           </CardContent>
         </Card>
         
@@ -335,7 +340,8 @@ export default function CollectionClient({ slug }: { slug: string }) {
   const hasMedia = !!recordedPhotoUrl || !!recordedVideoUrl;
   const shouldShowForm = rating > 0 || activeMode === 'text' || hasMedia;
   
-  const isFormValid = rating > 0 && publishConsent && (!hasMedia || mediaConsent);
+  const isCritic = rating > 0 && rating <= 3;
+  const isFormValid = rating > 0 && userName.trim().length >= 2 && (isCritic ? improveConsent : publishConsent) && (!hasMedia || mediaConsent);
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col items-center p-4 font-body text-foreground overflow-x-hidden">
@@ -433,8 +439,8 @@ export default function CollectionClient({ slug }: { slug: string }) {
 
                 <div className="grid gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">Seu primeiro nome (opcional)</Label>
-                    <Input placeholder="Como podemos te chamar?" autoComplete="given-name" value={userName} onChange={(e) => setUserName(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
+                    <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">Seu primeiro nome *</Label>
+                    <Input required minLength={2} maxLength={60} placeholder="Como podemos te chamar?" autoComplete="given-name" value={userName} onChange={(e) => setUserName(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
                   </div>
                 </div>
 
@@ -471,16 +477,25 @@ export default function CollectionClient({ slug }: { slug: string }) {
                 {hasMedia && (
                   <label className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 cursor-pointer">
                     <input type="checkbox" checked={mediaConsent} onChange={(e) => setMediaConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]" />
-                    <span className="text-[11px] font-medium leading-snug">Autorizo o uso da minha {recordedVideoUrl ? 'imagem e voz (vídeo)' : 'imagem (foto)'} na divulgação de {companyNameDisplay}.</span>
+                    <span className="text-[11px] font-medium leading-snug">{isCritic ? <>Autorizo o uso da minha {recordedVideoUrl ? 'imagem e voz (vídeo)' : 'imagem (foto)'} apenas internamente, por {companyNameDisplay}, para entender o que aconteceu.</> : <>Autorizo o uso da minha {recordedVideoUrl ? 'imagem e voz (vídeo)' : 'imagem (foto)'} na divulgação de {companyNameDisplay}.</>}</span>
                   </label>
                 )}
 
-                <label className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 cursor-pointer">
-                  <input type="checkbox" checked={publishConsent} onChange={(e) => setPublishConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" />
-                  <span className="text-[11px] font-medium leading-snug">
-                    Autorizo {companyNameDisplay} a publicar meu depoimento e meu nome em seu site, redes sociais e materiais de divulgação. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Meu nome e e-mail ficam só com {vocab.aEmpresa}, para retorno. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
-                  </span>
-                </label>
+                {isCritic ? (
+                  <label className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 cursor-pointer">
+                    <input type="checkbox" checked={improveConsent} onChange={(e) => setImproveConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" />
+                    <span className="text-[11px] font-medium leading-snug">
+                      Autorizo {companyNameDisplay} a usar o meu feedback, de forma interna, para estudo e melhoria do atendimento e dos serviços. <b>Ele não será publicado.</b> Meu nome fica só com {vocab.aEmpresa}. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
+                    </span>
+                  </label>
+                ) : (
+                  <label className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 cursor-pointer">
+                    <input type="checkbox" checked={publishConsent} onChange={(e) => setPublishConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" />
+                    <span className="text-[11px] font-medium leading-snug">
+                      Autorizo {companyNameDisplay} a publicar meu depoimento e meu nome em seu site, redes sociais e materiais de divulgação. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Meu nome e e-mail ficam só com {vocab.aEmpresa}, para retorno. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
+                    </span>
+                  </label>
+                )}
 
                 <Button 
                   type="button" 

@@ -382,7 +382,7 @@ export default function PrivateInboxPage() {
 
   const handlePromoteToPublic = async (feedback: any) => {
     if (!db || !user || isProcessing) return;
-    const warn = feedback.consent?.publish ? '' : `\n\nAtenção: este feedback é antigo e não tem registro de autorização de publicação do ${vocab.cliente}.`;
+    const warn = feedback.consent?.publish ? '' : feedback.consent?.improvement ? `\n\nAtenção: o ${vocab.cliente} autorizou apenas o uso interno do feedback (estudo e melhoria), não a publicação. Publicar sem a autorização dele não é recomendado.` : `\n\nAtenção: este feedback é antigo e não tem registro de autorização de publicação do ${vocab.cliente}.`;
     if (!window.confirm(`Publicar este feedback de ${feedback.rating} estrela(s) na sua página pública? Ele ficará visível para qualquer pessoa.${warn}`)) return;
     setIsProcessing(feedback.id);
     try {
