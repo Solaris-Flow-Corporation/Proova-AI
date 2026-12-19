@@ -1,0 +1,140 @@
+/* A página e o menu móvel (portal) compartilham a paleta. */
+.proova-landing {
+  --background: 222 100% 99%;
+  --foreground: 229 53% 14%;
+  --card: 0 0% 100%;
+  --card-foreground: var(--foreground);
+  --surface: var(--card);
+  --primary: 230 80% 53%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 226 74% 94%;
+  --muted-foreground: 222 20% 36%;
+  --border: 224 44% 87%;
+  --input: var(--border);
+  --accent: 230 90% 95%;
+  --accent-foreground: 232 72% 39%;
+  --ring: var(--primary);
+  --lp-violet: 258 72% 51%;
+  --lp-ease: cubic-bezier(.2,.75,.25,1);
+}
+
+.dark .proova-landing {
+  --background: 229 44% 7%;
+  --foreground: 222 70% 97%;
+  --card: 228 36% 12%;
+  --primary: 225 100% 76%;
+  --primary-foreground: 229 58% 11%;
+  --muted: 226 32% 19%;
+  --muted-foreground: 225 28% 76%;
+  --border: 228 30% 23%;
+  --accent: 229 43% 22%;
+  --accent-foreground: 225 100% 86%;
+  --lp-violet: 260 100% 81%;
+}
+
+/* Cobre o fundo pêssego do body, inclusive atrás da navegação fixa. */
+#landing-root.proova-landing { background-color: hsl(var(--background)); }
+#landing-root ::selection { background-color: hsl(var(--primary) / .22); }
+#landing-root :focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 4px; }
+#landing-root .lp-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, black 22%, black 76%, transparent);
+  background:
+    radial-gradient(ellipse 55% 70% at 91% 60%, hsl(var(--lp-violet) / .13), transparent),
+    radial-gradient(ellipse 42% 65% at 66% 38%, hsl(var(--primary) / .12), transparent);
+}
+
+#landing-root .lp-ink { color: hsl(var(--primary)); }
+@supports (background-clip: text) {
+  @media (forced-colors: none) {
+    #landing-root .lp-ink {
+      background-image: linear-gradient(108deg, hsl(var(--primary)) 15%, hsl(var(--lp-violet)) 96%);
+      background-clip: text;
+      color: transparent;
+    }
+  }
+}
+
+#landing-root .lp-action {
+  color: white;
+  background: linear-gradient(110deg, #244ce2, #5635dc 60%, #354ce2) 0% 50% / 180% 100%;
+  box-shadow: 0 8px 20px -7px #3244db80, inset 0 1px 0 #ffffff42;
+  transition: background-position .5s ease, box-shadow .25s, transform .25s;
+}
+#landing-root .lp-action svg { transition: transform .3s var(--lp-ease); }
+#landing-root .lp-backdrop {
+  background:
+    radial-gradient(ellipse at 18% 0%, #65deff, transparent 56%),
+    radial-gradient(ellipse at 96% 98%, #c19bff, transparent 55%),
+    linear-gradient(135deg, #1469ed, #3848df 44%, #7739e8);
+  box-shadow: inset 0 0 0 1px #ffffff47, 0 24px 64px -28px #3839cc88;
+}
+#landing-root .lp-backdrop svg { transition: transform 1s var(--lp-ease); }
+#landing-root .lp-track { background: linear-gradient(hsl(var(--primary)), hsl(var(--lp-violet) / .32)); transform-origin: top; }
+
+/* O aviso de fundadores também é usado em /pricing. */
+#landing-root #planos .border-orange-500\/40 { border-color: hsl(var(--primary) / .4); background: hsl(var(--primary) / .08); }
+#landing-root #planos .bg-orange-500\/20 { background: hsl(var(--primary) / .2); }
+#landing-root #planos .bg-orange-600 { background: hsl(var(--primary)); }
+
+@keyframes lp-enter {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes lp-draw { from { transform: scaleY(0); } }
+@keyframes lp-halo {
+  from { opacity: .6; transform: scale(.96); }
+  to { opacity: 0; transform: scale(1.48); }
+}
+@keyframes lp-wave { from { transform: scale(1.24) translateY(-4%); } }
+@keyframes lp-twinkle {
+  0%, 100% { transform: rotate(0); }
+  45% { transform: rotate(-14deg) scale(1.18); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #landing-root .lp-intro header > *,
+  #landing-root .lp-intro > :not(header),
+  #landing-root .lp-reveal[data-seen="true"] {
+    animation: lp-enter .62s var(--lp-ease) backwards;
+  }
+  #landing-root .lp-intro h1 { animation-delay: .07s; }
+  #landing-root .lp-intro > p { animation-delay: .14s; }
+  #landing-root .lp-intro > div { animation-delay: .21s; }
+  #landing-root .lp-intro > :nth-child(n+4) { animation-delay: .28s; }
+  #landing-root .lp-badge svg { animation: lp-twinkle .8s .55s ease-in-out; }
+  #landing-root #simulador button[aria-pressed="true"] svg { animation: lp-twinkle .45s ease; }
+  #landing-root .lp-screen[data-seen="true"] .lp-backdrop svg { animation: lp-wave 3.6s var(--lp-ease); }
+  #landing-root .lp-screen[data-seen="true"] .lp-play::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid white;
+    border-radius: inherit;
+    animation: lp-halo 1.6s .8s ease-out 2 both;
+  }
+  #landing-root .lp-reveal[data-seen="false"] { opacity: 0; }
+  #landing-root .lp-track[data-seen="true"] { animation: lp-draw 1.25s var(--lp-ease); }
+  #landing-root .lp-reveal[data-seen]:focus-within { opacity: 1; animation: none; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #landing-root .lp-action:hover {
+    transform: translateY(-2px);
+    background-position: 100% 50%;
+    box-shadow: 0 14px 26px -9px #3244db88;
+  }
+  #landing-root .lp-action:hover svg { transform: translateX(3px); }
+  #landing-root .lp-action:active { transform: translateY(0); }
+  #landing-root .lp-screen:hover .lp-backdrop svg { transform: scale(1.09); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proova-landing *, .proova-landing *::before, .proova-landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

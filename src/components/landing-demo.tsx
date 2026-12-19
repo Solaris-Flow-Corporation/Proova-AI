@@ -18,7 +18,7 @@ const Stars = ({ n, className }: { n: number; className?: string }) => (
 export function HeroNotifications() {
   const items = [
     { icon: Star, tag: 'Nova avaliação', text: 'Mariana deixou 5 estrelas: "Atendimento incrível!"', tone: 'text-primary bg-primary/10' },
-    { icon: ShieldCheck, tag: 'Crítica no Inbox', text: 'Feedback de 2 estrelas chegou direto para você resolver, com alerta no celular.', tone: 'text-amber-600 bg-amber-500/10' },
+    { icon: ShieldCheck, tag: 'Crítica no Inbox', text: 'Feedback de 2 estrelas chegou direto para você resolver, com alerta no celular.', tone: 'text-amber-800 dark:text-amber-300 bg-amber-500/10' },
     { icon: Bot, tag: 'IA pronta', text: 'Resposta do Google sugerida. Revise e publique em segundos.', tone: 'text-primary bg-primary/10' },
   ];
   const [i, setI] = useState(0);
@@ -50,9 +50,9 @@ export function FactsStrip() {
     { node: <CountUp to={100} suffix="%" />, label: 'das notas do link contam na média do painel' },
   ];
   return (
-    <section aria-label="Resumo" className="w-full pb-14 md:pb-20">
+    <section aria-label="Resumo" className="relative w-full pb-14 md:pb-20">
       <div className="container px-4 mx-auto max-w-5xl">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-2xl border bg-border shadow-sm">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-2xl border bg-border shadow-lg shadow-primary/5">
           {facts.map((f, idx) => (
             <Reveal key={f.label} delay={idx * 90} className="bg-card p-5 md:p-6 text-center">
               <div className="text-2xl md:text-4xl font-black font-headline tracking-tight text-primary">{f.node}</div>
@@ -78,7 +78,7 @@ export function RatingSimulator() {
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Simulação</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Escolha uma nota e veja <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">o que chega à sua equipe.</span>
+            Escolha uma nota e veja <span className="inline-block lp-ink italic pr-2">o que chega à sua equipe.</span>
           </h2>
           <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">Experimente dar duas estrelas e depois cinco. Em ambos os casos, o cliente pode escolher avaliar também no Google.</p>
         </Reveal>
@@ -96,10 +96,11 @@ export function RatingSimulator() {
                     type="button"
                     aria-label={`${n} estrela${n > 1 ? 's' : ''}`}
                     onMouseEnter={() => setHover(n)}
+                    aria-pressed={rating === n}
                     onClick={() => setRating(n)}
-                    className="p-1 transition-transform duration-150 hover:scale-125 active:scale-90 outline-none focus-visible:ring-2 ring-primary rounded-lg"
+                    className="p-1 transition-transform duration-150 motion-safe:hover:scale-110 motion-safe:active:scale-90 outline-none focus-visible:ring-2 ring-primary rounded-lg"
                   >
-                    <Star className={cn('w-9 h-9 md:w-11 md:h-11 transition-all duration-200', n <= shown ? 'fill-primary text-primary drop-shadow-[0_0_10px_hsl(var(--primary)/0.45)]' : 'text-muted-foreground/30')} />
+                    <Star className={cn('w-7 h-7 sm:w-9 sm:h-9 md:w-11 md:h-11 transition-all duration-200', n <= shown ? 'fill-primary text-primary drop-shadow-[0_0_10px_hsl(var(--primary)/0.45)]' : 'text-muted-foreground/30')} />
                   </button>
                 ))}
               </div>
@@ -120,9 +121,9 @@ export function RatingSimulator() {
                 {critical ? (
                   <>
                     <div className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
-                      <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-600"><Bell className="w-5 h-5 animate-pop" /></div>
+                      <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300"><Bell className="w-5 h-5 animate-pop" /></div>
                       <div>
-                        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-600">Exemplo de aviso no Inbox</p>
+                        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-800 dark:text-amber-300">Exemplo de aviso no Inbox</p>
                         <p className="text-sm font-bold leading-snug">Nova crítica de {shown} estrela{shown > 1 ? 's' : ''}</p>
                       </div>
                     </div>
@@ -176,7 +177,7 @@ export function HonestySection() {
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Avaliação honesta</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Quem decide a nota <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">é o cliente.</span>
+            Quem decide a nota <span className="inline-block lp-ink italic pr-2">é o cliente.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
             O convite para avaliar no Google aparece para todos. Na sua página do Proova, você escolhe quais depoimentos autorizados quer destacar.
@@ -222,7 +223,7 @@ export function SegmentsSection() {
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Para quem vive de confiança</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Veja o Proova no <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">seu dia a dia.</span>
+            Veja o Proova no <span className="inline-block lp-ink italic pr-2">seu dia a dia.</span>
           </h2>
           <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">Na demo, escolha o tipo de negócio mais próximo do seu e explore um painel com dados de exemplo.</p>
         </Reveal>

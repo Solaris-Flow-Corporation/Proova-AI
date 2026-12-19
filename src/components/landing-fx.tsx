@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /** Respeita quem pediu menos movimento no sistema. */
@@ -18,66 +18,83 @@ function usePrefersReducedMotion() {
 
 /** Marca como "visto" quando o elemento entra na tela (uma vez). */
 function useInView<T extends HTMLElement>(threshold = 0.15) {
-  const ref = useRef<T>(null);
+  const ref = useRef<T | null>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (typeof IntersectionObserver === 'undefined') { setSeen(true); return; }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold, rootMargin: '0px 0px -40px 0px' });
+    if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSeen(true);
+      return;
+    }
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setSeen(true);
+      io.disconnect();
+    }, { threshold, rootMargin: '0px 0px 32px' });
     io.observe(el);
-    const t = setTimeout(() => setSeen(true), 2500); // rede de segurança: nunca deixa conteúdo escondido
-    return () => { io.disconnect(); clearTimeout(t); };
+    return () => io.disconnect();
   }, [threshold]);
   return { ref, seen };
 }
 
 /** Entrada suave ao rolar (sobe + aparece). `delay` em ms cria o efeito em cascata. */
-export function Reveal({ children, delay = 0, className, as: Tag = 'div' }: { children: ReactNode; delay?: number; className?: string; as?: 'div' | 'li' | 'article' | 'section' }) {
-  const { ref, seen } = useInView<HTMLDivElement>();
-  const reduced = usePrefersReducedMotion();
-  const show = seen || reduced;
-  const Comp = Tag as any;
+export function Reveal({ children, delay = 0, className, as: Tag = 'div' }: {
+  children?: ReactNode;
+  delay?: number;
+  className?: string;
+  as?: 'div' | 'li' | 'header' | 'article' | 'section';
+}) {
+  const { ref, seen } = useInView<HTMLElement>(0);
   return (
-    <Comp
-      ref={ref}
-      className={cn('transition-[opacity,transform] duration-700 ease-out will-change-transform', show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8', className)}
-      style={{ transitionDelay: show ? `${delay}ms` : '0ms' } as CSSProperties}
-    >
+    <Tag ref={(element: HTMLElement | null) => { ref.current = element; }} className={cn('lp-reveal', className)} data-seen={seen} style={{ animationDelay: `${delay}ms` }}>
       {children}
-    </Comp>
+    </Tag>
   );
 }
 
 /** Card que inclina em 3D com o mouse e tem um brilho que segue o cursor (só em telas com mouse). */
-export function TiltCard({ children, className, max = 7 }: { children: ReactNode; className?: string; max?: number }) {
+export function TiltCard({ children, className, max = 4 }: { children: ReactNode; className?: string; max?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
 
+  const frame = useRef(0);
+  useEffect(() => {
+    if (reduced && ref.current) ref.current.style.transform = '';
+    return () => cancelAnimationFrame(frame.current);
+  }, [reduced]);
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = ref.current;
     if (!el || reduced || e.pointerType !== 'mouse') return;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const y = (e.clientY - r.top) / r.height;
-    el.style.transform = `perspective(900px) rotateX(${(0.5 - y) * max}deg) rotateY(${(x - 0.5) * max}deg) translateY(-4px)`;
-    el.style.setProperty('--mx', `${x * 100}%`);
-    el.style.setProperty('--my', `${y * 100}%`);
+    const { clientX, clientY } = e;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const r = el.getBoundingClientRect();
+      const x = (clientX - r.left) / r.width;
+      const y = (clientY - r.top) / r.height;
+      el.style.transform = `perspective(1100px) rotateX(${(0.5 - y) * max}deg) rotateY(${(x - 0.5) * max}deg) translateY(-4px)`;
+      el.style.setProperty('--mx', `${x * 100}%`);
+      el.style.setProperty('--my', `${y * 100}%`);
+    });
   };
-  const onLeave = () => { if (ref.current) ref.current.style.transform = ''; };
+  const onLeave = () => {
+    cancelAnimationFrame(frame.current);
+    if (ref.current) ref.current.style.transform = '';
+  };
 
   return (
     <div
       ref={ref}
       onPointerMove={onMove}
       onPointerLeave={onLeave}
+      onPointerCancel={onLeave}
       style={{ transformStyle: 'preserve-3d' }}
-      className={cn('group/tilt relative transition-transform duration-200 ease-out will-change-transform', className)}
+      className={cn('group/tilt relative transition-transform duration-200 ease-out', className)}
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 group-hover/tilt:opacity-100 transition-opacity duration-300"
-        style={{ background: 'radial-gradient(260px circle at var(--mx,50%) var(--my,50%), hsl(var(--primary) / 0.14), transparent 60%)' }}
+        className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] opacity-0 motion-safe:group-hover/tilt:opacity-100 transition-opacity duration-300"
+        style={{ background: 'radial-gradient(260px circle at var(--mx,50%) var(--my,50%), hsl(var(--primary) / 0.08), transparent 60%)' }}
       />
       {children}
     </div>
@@ -122,18 +139,30 @@ export function ScrollProgress() {
   }, []);
   return (
     <div aria-hidden className="fixed top-0 left-0 right-0 h-[3px] z-[110] pointer-events-none">
-      <div className="h-full origin-left bg-gradient-to-r from-primary via-orange-300 to-primary" style={{ transform: `scaleX(${p})` }} />
+      <div className="h-full origin-left bg-gradient-to-r from-primary via-violet-400 to-primary" style={{ transform: `scaleX(${p})` }} />
     </div>
   );
 }
 
-/** Fundo do topo: luzes laranja flutuando (o pontilhado vem do fundo da página). */
-export function Aurora() {
+/** As curvas ficam atrás do player e não fazem parte da área de clique. */
+export function VideoBackdrop() {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-0 overflow-hidden">
-      <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-[420px] w-[720px] max-w-[140vw] rounded-full bg-primary/30 blur-[110px] animate-orb" />
-      <div className="absolute top-40 -left-24 h-72 w-72 rounded-full bg-orange-400/25 blur-[90px] animate-orb-slow" />
-      <div className="absolute top-20 -right-24 h-72 w-72 rounded-full bg-amber-300/25 blur-[90px] animate-orb-slow [animation-delay:-6s]" />
+    <div aria-hidden="true" className="lp-backdrop pointer-events-none absolute inset-0 overflow-hidden rounded-[2rem]">
+      <svg viewBox="0 0 600 480" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" fill="none">
+        <g stroke="white" strokeWidth="0.85">
+          {Array.from({ length: 14 }, (_, i) => (
+            <path key={i} opacity={0.1 + i * 0.018}
+              d={`M-10 ${90 - i * 9} C200 ${-130 + i * 9}, 375 ${165 - i * 4}, 610 ${-20 + i * 7}`} />
+          ))}
+        </g>
+        <path fill="#8ceaff" opacity=".24" d="M0 330C180 570 370 280 600 444V480H0Z" />
+        <path fill="#ecdfff" opacity=".24" d="M0 435C200 360 310 574 600 352V480H0Z" />
+        <g stroke="white" strokeWidth="1" opacity=".38">
+          {Array.from({ length: 9 }, (_, i) => (
+            <path key={i} d={`M-10 ${421 + i * 8} C130 320, 380 ${585 - i * 6}, 610 ${337 + i * 14}`} />
+          ))}
+        </g>
+      </svg>
     </div>
   );
 }
