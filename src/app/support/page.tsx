@@ -89,6 +89,7 @@ export default function SupportPage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [dismissedOffers, setDismissedOffers] = useState<string[]>([]);
   const [showJump, setShowJump] = useState(false);
   const [pushState, setPushState] = useState<'hidden' | 'ask' | 'busy'>('hidden');
   const listRef = useRef<HTMLDivElement>(null);
@@ -282,6 +283,10 @@ export default function SupportPage() {
       await batch.commit();
       localStorage.removeItem(`proova_support_v1_${user.uid}`);
       setLocalMessages([]);
+      setComposerOpen(false);
+      setMessage('');
+      setDismissedOffers([]);
+      setIsInfoOpen(false);
       setIsConfirmOpen(false);
       toast({ title: "Atendimento Encerrado" });
     } catch (err: any) {
@@ -325,6 +330,7 @@ export default function SupportPage() {
         const isTopic = !fromInput || userMsg.length <= 2;
         let botResponse = '';
         let openTicket = false;
+        let offerTicket = false;
         let reason: string | undefined;
         if (key === '6' && isTopic) {
           botResponse = activeTicket
@@ -339,16 +345,18 @@ export default function SupportPage() {
           const r = tk ? await supportAiAction(tk, { message: userMsg, history, userName: firstName, plan: membershipLabel }) : null;
           if (r && r.ok) {
             botResponse = r.response;
-            openTicket = r.needsHuman && !activeTicket;
+            offerTicket = !activeTicket;
             reason = r.reason;
           } else {
-            botResponse = (r && !r.ok ? r.error : 'Não consegui responder agora.') + ' Se preferir, toque em **Atendente** para abrir um chamado.';
+            botResponse = (r && !r.ok ? r.error : 'Não consegui responder agora.');
+            offerTicket = !activeTicket;
           }
         }
         await addDoc(collection(db, 'users', user.uid, 'support_messages'), {
           text: botResponse,
           sender: 'support',
-          createdAt: serverTimestamp()
+          createdAt: serverTimestamp(),
+          ...(offerTicket ? { offerTicket: true, offerReason: (reason || '').slice(0, 300) } : {}),
         });
         if (openTicket) await handleCreateSupportTicket(reason);
       } catch (e) {
@@ -427,7 +435,17 @@ export default function SupportPage() {
   };
   const TOPIC_SHOWN: Record<string, string> = { '0': 'Menu principal', '6': 'Falar com atendente', ...Object.fromEntries(SUPPORT_TOPICS.map((t) => [t.key, t.label])) };
   const onTopic = (key: string) => { if (key === 'other') return openOther(); setIsInfoOpen(false); sendText(key, false, TOPIC_SHOWN[key]); };
-  const onEnd = () => { setIsInfoOpen(false); setIsConfirmOpen(true); };
+  // Abre a confirmação só depois que a gaveta fecha: dois diálogos trocando ao mesmo tempo podem deixar a tela sem resposta ao toque.
+  const onEnd = () => { setIsInfoOpen(false); setTimeout(() => setIsConfirmOpen(true), 300); };
+
+  // Rede de segurança: se nenhum diálogo estiver aberto, a página nunca deve ficar bloqueada ao toque.
+  useEffect(() => {
+    if (isInfoOpen || isConfirmOpen) return;
+    const t = setTimeout(() => {
+      if (document.body.style.pointerEvents === 'none') document.body.style.pointerEvents = '';
+    }, 400);
+    return () => clearTimeout(t);
+  }, [isInfoOpen, isConfirmOpen]);
 
   const infoPanel = (
     <SupportInfoPanel
@@ -559,6 +577,21 @@ export default function SupportPage() {
                               {mine && d && <CheckCheck className="w-3 h-3 text-primary/60" />}
                             </div>
                           )}
+                          {!mine && msg.offerTicket && idx === localMessages.length - 1 && !activeTicket && !dismissedOffers.includes(String(msg.id || idx)) && (
+                            <div className="mt-2 rounded-2xl border bg-background p-3 space-y-2 max-w-full animate-in fade-in duration-300">
+                              <p className="text-xs font-bold">Quer abrir um chamado para falar com o suporte humano?</p>
+                              <div className="flex flex-wrap gap-2">
+                                <Button type="button" size="sm" className="h-8 rounded-full text-xs font-black gap-1.5" disabled={isCreatingTicket}
+                                  onClick={() => { setDismissedOffers((o) => [...o, String(msg.id || idx)]); handleCreateSupportTicket(msg.offerReason || undefined); }}>
+                                  {isCreatingTicket ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Headphones className="w-3.5 h-3.5" />} Abrir chamado
+                                </Button>
+                                <Button type="button" size="sm" variant="outline" className="h-8 rounded-full text-xs font-bold"
+                                  onClick={() => setDismissedOffers((o) => [...o, String(msg.id || idx)])}>
+                                  Agora não
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -656,7 +689,7 @@ export default function SupportPage() {
           <AlertDialogFooter className="flex-col sm:flex-row gap-3 pt-4">
             <AlertDialogCancel className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] bg-muted border-none hover:bg-muted/80">Manter Chat</AlertDialogCancel>
             <AlertDialogAction 
-              onClick={handleFinalCleanup} 
+              onClick={(e) => { e.preventDefault(); handleFinalCleanup(); }}
               disabled={isEndingChat}
               className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] bg-destructive text-white hover:bg-destructive/90 shadow-lg shadow-destructive/20"
             >
