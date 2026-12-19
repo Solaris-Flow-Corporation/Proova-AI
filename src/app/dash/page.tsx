@@ -1,7 +1,7 @@
 'use client';
 import { FounderBadge } from '@/components/founders';
 
-import { isAccessLocked } from '@/lib/trial';
+import { dashboardEntry, showWelcome } from '@/lib/dashboard-entry';
 import { trackEvent } from '@/lib/track';
 import { trialDaysLeft } from '@/lib/trial';
 import { AppSideMenu } from '@/components/app-menu';
@@ -192,7 +192,11 @@ export default function DashPage() {
   const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
   const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
   const bizDocRef = useMemo(() => (db && businessId ? doc(db, 'businesses', businessId) : null), [db, businessId]);
-  useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
+  useEffect(() => {
+    if (!hasNoBusiness) return;
+    const afterPayment = dashboardEntry(window.location.search) === 'payment';
+    router.replace(afterPayment ? '/settings?aba=empresa&pago=1' : '/settings?aba=empresa');
+  }, [hasNoBusiness, router]);
 
   // Contas ainda em um teste antigo: se venceu, o servidor marca como expirada.
   const trialSyncedRef = useRef(false);
@@ -207,14 +211,15 @@ export default function DashPage() {
   const trialLeft = (userData as any)?.membershipStatus === 'trial' ? trialDaysLeft((userData as any)?.trialEndsAt) : null;
   const trialEnded = (userData as any)?.membershipStatus === 'expired';
 
-  // Tour de boas-vindas: só para contas novas (onboardingDone === false) ou ao abrir /dash?tour=1.
-  const [tourForced, setTourForced] = useState(false);
+  // Só a assinatura confirmada pelo servidor permite iniciar o tour de boas-vindas.
+  const [entry, setEntry] = useState<ReturnType<typeof dashboardEntry>>('normal');
   const [tourClosed, setTourClosed] = useState(false);
   useEffect(() => {
-    try { setTourForced(new URLSearchParams(window.location.search).get('tour') === '1'); } catch {}
+    setEntry(dashboardEntry(window.location.search));
   }, []);
   const vocab = vocabFor((userData as any)?.businessType);
-  const showTour = !tourClosed && !activeHash && !isAccessLocked(userData as any) && !(userData as any)?.isDemo && (tourForced || (userData as any)?.onboardingDone === false);
+  const showTour = !tourClosed && !activeHash && !!businessId && !person?.isDemo &&
+    showWelcome(entry, person?.membershipStatus, userData?.onboardingDone);
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Bem-vindo ao Proova AI! 👋', text: 'Em menos de 1 minuto você vai conhecer o painel e saber por onde começar. Dá pra pular quando quiser.' },
     { target: 'menu', title: 'Menu de navegação', text: 'Aqui ficam a localização, o Google Maps, o link de coleta, o Link in Bio, o cartaz de balcão, a identidade da marca e as configurações da conta.' },
@@ -239,6 +244,7 @@ export default function DashPage() {
   };
   const finishTour = () => {
     setTourClosed(true);
+    window.history.replaceState(window.history.state, '', '/dash');
     if (db && businessId) updateDoc(doc(db, 'businesses', businessId), { onboardingDone: true }).catch(() => {});
   };
 
@@ -744,7 +750,7 @@ export default function DashPage() {
       <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full pt-20 md:pt-32 pb-12">
         {(trialLeft !== null || trialEnded) && (
           <Link href="/pricing" className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">
-            <span>{trialEnded ? 'Seu plano não está ativo: painel, link de coleta e página pública estão fora do ar. Assine um plano para reativar tudo.' : trialLeft === 0 ? 'Seu teste termina hoje. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.' : trialLeft <= 3 ? `Faltam ${trialLeft} ${trialLeft === 1 ? 'dia' : 'dias'} de teste. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.` : `Período de teste: ${trialLeft} dias restantes. Depois, só com assinatura: sem plano, o painel, o link de coleta e a página pública saem do ar.`}</span>
+            <span>{trialEnded ? 'Seu plano não está ativo: painel, link de coleta e página pública estão fora do ar. Assine um plano para reativar tudo.' : trialLeft === 0 ? 'Seu teste termina hoje. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.' : trialLeft !== null && trialLeft <= 3 ? `Faltam ${trialLeft} ${trialLeft === 1 ? 'dia' : 'dias'} de teste. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.` : `Período de teste: ${trialLeft} dias restantes. Depois, só com assinatura: sem plano, o painel, o link de coleta e a página pública saem do ar.`}</span>
             <span className="shrink-0 text-primary font-black uppercase tracking-wider text-[10px]">Ver planos</span>
           </Link>
         )}

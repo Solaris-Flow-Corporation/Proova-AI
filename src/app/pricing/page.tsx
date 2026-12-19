@@ -3,6 +3,7 @@
 import { trialDaysLeft } from '@/lib/trial';
 import { trackEvent } from '@/lib/track';
 import { choice, rememberPlan, promotional, FounderBanner, OfferPrice, useCampaign } from '@/components/founders';
+import { plansBack, paymentReturn, dashboardEntry } from '@/lib/dashboard-entry';
 import React, { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { OperatorLine } from '@/components/operator-line';
@@ -118,6 +119,10 @@ export default function PricingPage() {
     const timer = setTimeout(() => setProfileTimeout(true), 15000);
     return () => clearTimeout(timer);
   }, [ready, user]);
+
+  useEffect(() => {
+    if (user && dashboardEntry(window.location.search) === 'payment') router.replace(paymentReturn);
+  }, [user, router]);
 
   // Link compartilhável: /pricing?plan=gold|pro abre o plano já expandido.
   useEffect(() => {
@@ -296,7 +301,7 @@ export default function PricingPage() {
     <div className="min-h-screen bg-background font-body text-foreground flex flex-col overflow-x-hidden">
       <header className="bg-surface border-b h-16 md:h-28 flex items-center px-2 md:px-4 fixed top-0 w-full z-[100] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 md:gap-4 flex-1">
-          <Link href={user ? "/dash" : "/"}>
+          <Link href={user ? plansBack : "/"} aria-label="Voltar">
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary transition-all border-none shadow-none bg-transparent hover:bg-transparent select-none">
               <ArrowLeft className="w-5 h-5" />
             </Button>
@@ -323,7 +328,7 @@ export default function PricingPage() {
               <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 shadow-xl bg-background border">
                 <DropdownMenuLabel className="px-3 py-2 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">Minha Conta</DropdownMenuLabel>
                 <DropdownMenuSeparator className="mx-1" />
-                <DropdownMenuItem onClick={() => router.push('/dash')} className="rounded-xl font-bold py-2.5 cursor-pointer">Dashboard</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(plansBack)} className="rounded-xl font-bold py-2.5 cursor-pointer">Dashboard</DropdownMenuItem>
                 <DropdownMenuSeparator className="mx-1" />
                 <DropdownMenuItem onClick={() => signOut(auth)} className="rounded-xl text-destructive font-bold py-2.5 cursor-pointer">Sair</DropdownMenuItem>
               </DropdownMenuContent>
