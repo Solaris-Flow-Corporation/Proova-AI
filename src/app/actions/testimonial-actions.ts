@@ -52,10 +52,10 @@ export async function submitTestimonialAction(data: {
     if (data.userEmail != null && (typeof data.userEmail !== 'string' || data.userEmail.length > 200 || (data.userEmail.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.userEmail.trim())))) throw new Error('E-mail inválido.');
     data.userEmail = (data.userEmail || '').trim();
     if (!urlOk(data.videoUrl) || !urlOk(data.photoUrl)) throw new Error('Mídia inválida.');
-    // Contato (opcional, só para 4 e 5 estrelas): e-mail válido ou WhatsApp brasileiro. Sem contato, não há para quem enviar mensagem.
+    // Contato (opcional, em qualquer nota): e-mail válido ou WhatsApp brasileiro. Nas críticas, serve para a empresa retornar e resolver; nos elogios, para agradecer.
     let contactInfo: string | null = null;
     const rawContact = typeof data.contact === 'string' ? data.contact.trim().slice(0, 120) : '';
-    if (rawContact && data.rating >= 4) {
+    if (rawContact) {
       const wa = normalizeBrWhatsapp(rawContact);
       if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawContact)) contactInfo = rawContact.toLowerCase();
       else if (wa) contactInfo = `+${wa}`;
@@ -104,6 +104,8 @@ export async function submitTestimonialAction(data: {
       status: initialStatus,
       // O documento do depoimento é legível por qualquer pessoa (widgets públicos): o contato NÃO fica nele, só um aviso de que existe.
       hasContact: !!contactInfo,
+      // Crítica (Inbox privado, que só o dono e a equipe leem): o contato já vai junto, como se tivesse sido deixado depois do envio.
+      ...(shieldEarly && contactInfo ? { contactInfo, contactAt: new Date() } : {}),
       aiReply: null,
       aiReplyDraft: null,
       categories: null,
@@ -160,6 +162,7 @@ export async function submitTestimonialAction(data: {
             rating: data.rating,
             text: testimonialData.text,
             clientEmail: testimonialData.userEmail || undefined,
+            clientContact: shieldEarly ? contactInfo || undefined : undefined,
             kind: 'new',
           });
         }

@@ -139,6 +139,18 @@ export default function CollectionClient({ slug }: { slug: string }) {
     }
   };
 
+  const [showFollow, setShowFollow] = useState(false);
+  const [googleOpened, setGoogleOpened] = useState(false);
+  const [googleDone, setGoogleDone] = useState(false);
+  // Ao voltar do Google (a aba volta a ficar visível), o botão vira "Concluído".
+  useEffect(() => {
+    if (!googleOpened) return;
+    const onBack = () => { if (document.visibilityState === 'visible') setGoogleDone(true); };
+    document.addEventListener('visibilitychange', onBack);
+    window.addEventListener('focus', onBack);
+    return () => { document.removeEventListener('visibilitychange', onBack); window.removeEventListener('focus', onBack); };
+  }, [googleOpened]);
+
   const googleClickSent = useRef(false);
   const handleGoogleRedirect = () => {
     // Conta no máximo 1 encaminhamento por envio; falha de rede não impede a abertura do Google.
@@ -153,7 +165,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
         }).catch(() => {});
       } catch {}
     }
-    if (googleMapsUrl) window.open(googleMapsUrl, '_blank', 'noopener');
+    if (googleMapsUrl) { window.open(googleMapsUrl, '_blank', 'noopener'); setGoogleOpened(true); }
   };
 
   const [contactMode, setContactMode] = useState<'whatsapp' | 'email'>('whatsapp');
@@ -223,7 +235,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
       destination: 'public',
       userName: userName.trim(), 
       userEmail: '', 
-      contact: rating >= 4 ? thanksContact.trim() : '',
+      contact: thanksContact.trim(),
       rating, 
       text: text.trim(), 
       videoUrl: finalVideoUrl,
@@ -235,6 +247,8 @@ export default function CollectionClient({ slug }: { slug: string }) {
 
     if (result.success) {
       if ((result as any).id) setCreated({ id: (result as any).id, collection: (result as any).collection });
+      // Crítica com contato já enviado junto: a tela de obrigado confirma o retorno e não pede de novo.
+      if (critic && thanksContact.trim()) setFollowState('sent');
       setSubmitted(true);
       setIsSubmitting(false);
     } else {
@@ -264,58 +278,66 @@ export default function CollectionClient({ slug }: { slug: string }) {
               <p className="text-muted-foreground text-sm font-medium">Sua opinião sobre <b>{companyNameDisplay}</b> foi enviada com sucesso.</p>
             </div>
             {rating > 0 && rating <= 3 && (contactWhatsapp || created) && (
-              <div className="pt-8 border-t space-y-4 text-left animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <p className="text-[10px] font-black uppercase tracking-widest text-primary text-center">Quer resolver isso direto com {vocab.aEmpresa}?</p>
-                {contactWhatsapp && (
-                  <Button
-                    onClick={() => window.open(whatsappLink(contactWhatsapp, `Olá! Acabei de enviar uma avaliação sobre ${companyNameDisplay} e gostaria de conversar.`), '_blank', 'noopener')}
-                    className="w-full h-14 rounded-2xl gap-3 text-sm font-bold bg-[#25D366] hover:bg-[#1fb857] text-white"
-                  >
-                    <MessageCircle className="w-5 h-5" /> Falar com {vocab.aEmpresa} no WhatsApp
-                  </Button>
-                )}
-                {created && (followState === 'sent' ? (
-                  <p className="text-center text-xs font-bold text-green-600">Contato enviado. {capFirst(vocab.aEmpresa)} vai retornar assim que possível.</p>
-                ) : (
+              <div className="pt-6 border-t space-y-3 text-left animate-in fade-in slide-in-from-bottom-4 duration-700">
+                {followState === 'sent' ? (
+                  <p className="text-center text-xs font-bold text-green-600">Contato recebido. {capFirst(vocab.aEmpresa)} vai retornar assim que possível.</p>
+                ) : created && !showFollow ? (
+                  <button type="button" onClick={() => setShowFollow(true)} className="mx-auto block text-xs font-bold text-primary underline underline-offset-4">
+                    Quer retorno de {companyNameDisplay}? Deixe seu contato
+                  </button>
+                ) : created ? (
                   <div className="space-y-3">
                     <div className="space-y-2">
                       <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">
                         {contactMode === 'whatsapp' ? 'Seu WhatsApp (com DDD)' : 'Seu e-mail'}
                       </Label>
-                      <div className="flex gap-2">
-                        <Input
-                          key={contactMode}
-                          type={contactMode === 'email' ? 'email' : 'tel'}
-                          inputMode={contactMode === 'email' ? 'email' : 'tel'}
-                          autoComplete={contactMode === 'email' ? 'email' : 'tel'}
-                          placeholder={contactMode === 'whatsapp' ? '(11) 91234-5678' : 'seu@email.com'}
-                          value={followContact}
-                          onChange={(e) => setFollowContact(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && handleSendContact()}
-                          className="h-12 rounded-xl bg-muted/20 border-transparent font-bold"
-                        />
-                      </div>
+                      <Input
+                        key={contactMode}
+                        autoFocus
+                        type={contactMode === 'email' ? 'email' : 'tel'}
+                        inputMode={contactMode === 'email' ? 'email' : 'tel'}
+                        autoComplete={contactMode === 'email' ? 'email' : 'tel'}
+                        placeholder={contactMode === 'whatsapp' ? '(11) 91234-5678' : 'seu@email.com'}
+                        value={followContact}
+                        onChange={(e) => setFollowContact(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSendContact()}
+                        className="h-12 rounded-xl bg-muted/20 border-transparent font-bold"
+                      />
                     </div>
-                    <Button onClick={() => handleSendContact()} disabled={!followContact.trim() || followState === 'sending'} className="w-full h-14 rounded-2xl gap-2 text-sm font-bold">
-                      {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : <><Send className="w-4 h-4" /> Enviar contato para {vocab.aEmpresa}</>}
+                    <Button onClick={() => handleSendContact()} disabled={!followContact.trim() || followState === 'sending'} className="w-full h-12 rounded-2xl gap-2 text-sm font-bold">
+                      {followState === 'sending' ? <Loader2 className="animate-spin w-4 h-4" /> : <><Send className="w-4 h-4" /> Enviar contato</>}
                     </Button>
                     <button type="button" onClick={() => { setContactMode(contactMode === 'whatsapp' ? 'email' : 'whatsapp'); setFollowContact(''); }} className="mx-auto block text-[11px] font-bold text-muted-foreground underline underline-offset-4">
                       {contactMode === 'whatsapp' ? 'Prefiro enviar e-mail' : 'Prefiro informar WhatsApp'}
                     </button>
-                    <p className="text-[10px] text-muted-foreground font-medium text-center leading-snug">Usamos seu contato só para {vocab.aEmpresa} retornar sobre este atendimento.</p>
                   </div>
-                ))}
+                ) : null}
+                {contactWhatsapp && (
+                  <Button
+                    variant="outline"
+                    onClick={() => window.open(whatsappLink(contactWhatsapp, `Olá! Acabei de enviar uma avaliação sobre ${companyNameDisplay} e gostaria de conversar.`), '_blank', 'noopener')}
+                    className="w-full h-11 rounded-2xl gap-2 text-xs font-bold border-[#25D366]/40 text-[#1f9d55]"
+                  >
+                    <MessageCircle className="w-4 h-4" /> Prefiro falar agora no WhatsApp
+                  </Button>
+                )}
               </div>
             )}
             {googleMapsUrl && (
-              <div className="pt-8 border-t space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <p className="text-[10px] font-black uppercase tracking-widest text-primary">Quer compartilhar sua experiência também no Google? (opcional)</p>
-                <Button onClick={handleGoogleRedirect} className="w-full h-14 rounded-2xl gap-3 text-sm font-bold bg-[#4285F4] hover:bg-[#357ae8] shadow-lg transition-all active:scale-95">
-                  <MapPin className="w-5 h-5" /> Avaliar também no Google
-                </Button>
+              <div className="pt-6 border-t space-y-3 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                <p className="text-[10px] font-black uppercase tracking-widest text-primary">Deixe sua experiência também no Google, para outras pessoas verem (opcional)</p>
+                {googleDone ? (
+                  <div className="flex items-center justify-center gap-2 h-14 rounded-2xl bg-green-500/10 text-green-700 dark:text-green-400 text-sm font-black animate-in zoom-in duration-300">
+                    <CheckCircle2 className="w-5 h-5" /> Concluído, obrigado!
+                  </div>
+                ) : (
+                  <Button onClick={handleGoogleRedirect} className="w-full h-14 rounded-2xl gap-3 text-sm font-bold bg-[#4285F4] hover:bg-[#357ae8] shadow-lg transition-all active:scale-95">
+                    <MapPin className="w-5 h-5" /> Avaliar também no Google
+                  </Button>
+                )}
               </div>
             )}
-            <Button variant="ghost" onClick={() => { setSubmitted(false); setRecordedVideoUrl(null); setRecordedPhotoUrl(null); setActiveMode(null); setRating(0); setUserName(''); setThanksContact(''); setText(''); setCreated(null); setFollowContact(''); setFollowState('idle'); setMediaConsent(false); setPublishConsent(false); setImproveConsent(false); }} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Enviar outro depoimento</Button>
+            <Button variant="ghost" onClick={() => { setSubmitted(false); setRecordedVideoUrl(null); setRecordedPhotoUrl(null); setActiveMode(null); setRating(0); setUserName(''); setThanksContact(''); setText(''); setCreated(null); setFollowContact(''); setFollowState('idle'); setShowFollow(false); setGoogleOpened(false); setGoogleDone(false); setMediaConsent(false); setPublishConsent(false); setImproveConsent(false); }} className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Enviar outro depoimento</Button>
           </CardContent>
         </Card>
         
@@ -443,14 +465,6 @@ export default function CollectionClient({ slug }: { slug: string }) {
                   </div>
                 </div>
 
-                {rating >= 4 && (
-                  <div className="space-y-1.5 animate-in fade-in duration-300">
-                    <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">WhatsApp ou e-mail (opcional)</Label>
-                    <Input placeholder="Se quiser receber um agradecimento pessoal" autoComplete="off" inputMode="email" value={thanksContact} onChange={(e) => setThanksContact(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
-                    <p className="text-[10px] text-muted-foreground font-medium ml-1 leading-snug">Usado só para a empresa te agradecer. Pode deixar em branco.</p>
-                  </div>
-                )}
-
                 <div className="space-y-1.5">
                   <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">Sua Experiência (opcional)</Label>
                   <div className="flex flex-wrap gap-2">
@@ -472,6 +486,16 @@ export default function CollectionClient({ slug }: { slug: string }) {
                   </div>
                   <Textarea placeholder="O que você mais gostou no atendimento de hoje?" className="min-h-[120px] rounded-2xl bg-muted/20 border-transparent focus:ring-primary/20 font-medium text-sm leading-relaxed p-4" value={text} onChange={(e) => setText(e.target.value)} />
                 </div>
+
+                {rating > 0 && (
+                  <div className="space-y-1.5 animate-in fade-in duration-300">
+                    <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">
+                      {isCritic ? `Quer que ${companyNameDisplay} entre em contato para resolver? (opcional)` : 'WhatsApp ou e-mail (opcional)'}
+                    </Label>
+                    <Input placeholder={isCritic ? 'Seu WhatsApp com DDD ou e-mail' : 'Se quiser receber um agradecimento pessoal'} autoComplete="off" inputMode="email" value={thanksContact} onChange={(e) => setThanksContact(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
+                    <p className="text-[10px] text-muted-foreground font-medium ml-1 leading-snug">{isCritic ? `Usado só para ${companyNameDisplay} retornar sobre este atendimento. Pode deixar em branco.` : 'Usado só para a empresa te agradecer. Pode deixar em branco.'}</p>
+                  </div>
+                )}
 
                 {hasMedia && (
                   <label className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 cursor-pointer">
