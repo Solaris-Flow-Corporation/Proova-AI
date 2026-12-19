@@ -70,7 +70,7 @@ import {
   AlertTitle 
 } from "@/components/ui/alert";
 import { useUser, useFirestore, useDoc, useAuth } from '@/firebase';
-import { normalizeSlugInput, slugifyCompany } from '@/lib/slug';
+import { normalizeSlugInput, slugifyCompany, validateSlug, SLUG_MIN } from '@/lib/slug';
 import { changeCompanySlug } from '@/lib/slug-client';
 import { useActiveBusiness } from '@/hooks/use-business';
 import { createBusiness, maxBusinessesFor, BUSINESS_TYPES } from '@/lib/business';
@@ -138,6 +138,7 @@ export default function SettingsPage() {
   const maxBiz = maxBusinessesFor(userData?.membershipStatus);
   const [newBizOpen, setNewBizOpen] = useState(false);
   const [newBizName, setNewBizName] = useState('');
+  const [createBizError, setCreateBizError] = useState('');
   const [newBizType, setNewBizType] = useState('clinica');
   const [isCreatingBiz, setIsCreatingBiz] = useState(false);
   // Na criação da empresa após o pagamento, a ajuda continua disponível pelo botão.
@@ -469,11 +470,17 @@ export default function SettingsPage() {
     }
   };
 
+  const newBizSlug = normalizeSlugInput(slugifyCompany(newBizName));
+  const nameRequirement = `Use pelo menos ${SLUG_MIN} caracteres para gerar o link público. Só contam letras, números e hífens.`;
+  const nameError = newBizName.trim().length > 80
+    ? 'Use no máximo 80 caracteres no nome da empresa.'
+    : newBizSlug.length < SLUG_MIN ? nameRequirement : validateSlug(newBizSlug);
+
   const handleCreateBusiness = async () => {
-    if (!user || isCreatingBiz) return;
+    if (!user || isCreatingBiz || nameError) return;
+    setCreateBizError('');
     const nm = newBizName.trim();
-    const slug = slugifyCompany(nm);
-    if (!slug) { toast({ variant: "destructive", title: "Nome inválido", description: "Use letras e números comuns para gerar o link." }); return; }
+    const slug = newBizSlug;
     setIsCreatingBiz(true);
     try {
       let r = await createBusiness(await user.getIdToken(), { companyName: nm, companySlug: slug, businessType: newBizType });
@@ -491,7 +498,7 @@ export default function SettingsPage() {
       setNewBizName(''); setNewBizOpen(false);
       toast({ title: "Empresa criada!", description: "Agora complete os dados dela abaixo." });
     } catch (err: any) {
-      toast({ variant: "destructive", title: "Erro ao criar empresa", description: err.message });
+      setCreateBizError(err.message || 'Não foi possível criar a empresa agora. Tente novamente.');
     } finally {
       setIsCreatingBiz(false);
     }
@@ -741,8 +748,20 @@ export default function SettingsPage() {
                     {(businesses.length === 0 || newBizOpen) ? (
                       <div className="space-y-4 p-4 rounded-2xl bg-muted/20">
                         <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Nome da empresa</Label>
-                          <Input value={newBizName} onChange={(e) => setNewBizName(e.target.value)} placeholder="Ex.: Clínica Bela Vida" className="h-12 rounded-xl bg-background font-bold text-sm" />
+                          <Label htmlFor="new-business-name" className="text-[10px] font-black uppercase ml-1 opacity-60">Nome da empresa</Label>
+                          <Input
+                            id="new-business-name"
+                            aria-describedby="new-business-hint"
+                            aria-invalid={!!newBizName && !!nameError}
+                            disabled={isCreatingBiz}
+                            value={newBizName}
+                            onChange={(e) => { setNewBizName(e.target.value); setCreateBizError(''); }}
+                            placeholder="Ex.: Clínica Bela Vida"
+                            className="h-12 rounded-xl bg-background font-bold text-sm"
+                          />
+                          <p id="new-business-hint" aria-live="polite" className="ml-1 text-xs text-muted-foreground break-words">
+                            {nameError || createBizError || nameRequirement}
+                          </p>
                         </div>
                         <div className="space-y-2">
                           <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Setor de atuação</Label>
@@ -752,14 +771,14 @@ export default function SettingsPage() {
                           </Select>
                         </div>
                         <div className="flex gap-2">
-                          <Button disabled={isCreatingBiz || newBizName.trim().length < 2} onClick={handleCreateBusiness} className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] gap-2">
+                          <Button disabled={isCreatingBiz || !!nameError} onClick={handleCreateBusiness} className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] gap-2">
                             {isCreatingBiz ? <Loader2 className="animate-spin w-4 h-4" /> : <Building2 className="w-4 h-4" />} Criar empresa
                           </Button>
-                          {businesses.length > 0 && <Button variant="ghost" onClick={() => setNewBizOpen(false)} className="h-12 rounded-xl text-[10px] font-black uppercase">Cancelar</Button>}
+                          {businesses.length > 0 && <Button variant="ghost" disabled={isCreatingBiz} onClick={() => setNewBizOpen(false)} className="h-12 rounded-xl text-[10px] font-black uppercase">Cancelar</Button>}
                         </div>
                       </div>
                     ) : businesses.length < maxBiz ? (
-                      <Button variant="outline" onClick={() => setNewBizOpen(true)} className="h-11 rounded-xl text-[10px] font-black uppercase tracking-widest">+ Nova empresa</Button>
+                      <Button variant="outline" onClick={() => { setCreateBizError(''); setNewBizOpen(true); }} className="h-11 rounded-xl text-[10px] font-black uppercase tracking-widest">+ Nova empresa</Button>
                     ) : (
                       <div className="p-4 rounded-2xl bg-primary/5 text-xs font-medium flex flex-wrap items-center justify-between gap-3">
                         <span>Você atingiu o limite de {maxBiz} {maxBiz === 1 ? 'empresa' : 'empresas'} do seu plano.{maxBiz < 5 ? ' O plano Proova AI (mensal ou anual) permite até 5.' : ''}</span>
