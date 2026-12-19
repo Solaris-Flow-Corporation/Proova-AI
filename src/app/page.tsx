@@ -232,7 +232,7 @@ const HeroSection = ({ scrollToSection }: { scrollToSection: (id: string) => voi
           </p>
           <div className="flex flex-wrap justify-center lg:justify-start border-t border-border/70 pt-4 items-center gap-x-6 gap-y-3 text-sm">
             <button type="button" onClick={() => scrollToSection('como-funciona')} className="inline-flex items-center gap-2 hover:underline">
-              <Play className="w-4 h-4" aria-hidden="true" /> Ver vídeo de 1 minuto
+              <Play className="w-4 h-4" aria-hidden="true" /> Ver vídeo de 55 segundos
             </button>
             <Link href="/signup" data-cta="hero-email" className="underline hover:text-primary">Criar conta com e-mail</Link>
           </div>
@@ -253,6 +253,7 @@ const HowItWorksVideo = () => {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
+  const [ended, setEnded] = useState(false);
   const [muted, setMuted] = useState(false);
   const [progress, setProgress] = useState(0);
   const [isFull, setIsFull] = useState(false);
@@ -275,7 +276,7 @@ const HowItWorksVideo = () => {
   const toggle = () => {
     const v = ref.current;
     if (!v) return;
-    if (v.paused) { setStarted(true); v.play().catch(() => {}); } else v.pause();
+    if (v.paused) { v.play().catch(() => {}); } else v.pause();
   };
 
   const toggleMute = () => {
@@ -307,40 +308,50 @@ const HowItWorksVideo = () => {
       <div className="rounded-2xl bg-zinc-950 p-1.5 sm:p-2 shadow-2xl shadow-stone-950/40">
         <div
           ref={boxRef}
-          className={`group relative overflow-hidden border bg-zinc-950 shadow-2xl shadow-primary/10 ring-1 ring-primary/10 ${isFull ? 'flex items-center justify-center rounded-none border-0' : 'rounded-xl'}`}
+          className={`group relative overflow-hidden border bg-zinc-950 shadow-2xl shadow-primary/10 ring-1 ring-primary/10 ${isFull ? 'flex flex-col rounded-none border-0' : 'rounded-xl'}`}
         >
-          <video
-            ref={ref}
-            className={isFull ? 'w-full h-full max-h-screen object-contain block' : 'w-full aspect-video block'}
-            src="/video/como-funciona-v2.mp4"
-            poster="/video/como-funciona-v2-poster.webp"
-            playsInline
-            preload="metadata"
-            onClick={toggle}
-            aria-label="Vídeo mostrando como o Proova AI funciona em 5 passos"
-            onPlay={() => { setPlaying(true); setStarted(true); }}
-            onPause={() => setPlaying(false)}
-            onEnded={() => { setPlaying(false); setStarted(false); }}
-            onTimeUpdate={(e) => { const v = e.currentTarget; setProgress(v.duration ? v.currentTime / v.duration : 0); }}
-          />
-
-          {!playing && (
-            <button
-              type="button"
+          <div className={cn("relative", isFull && "flex-1 min-h-0")}>
+            <video
+              ref={ref}
+              className={isFull ? 'w-full h-full max-h-screen object-contain block' : 'w-full aspect-video block'}
+              src="/video/do-elogio-ao-orcamento.mp4"
+              poster="/video/do-elogio-ao-orcamento.webp"
+              playsInline
+              preload="none"
               onClick={toggle}
-              aria-label={started ? 'Continuar vídeo' : 'Reproduzir vídeo'}
-              className={cn("absolute inset-0 flex bg-black/10 hover:bg-black/20 transition-colors",
-                started ? "items-center justify-center" : "items-end justify-start p-4 sm:p-6"
-              )}
-            >
-              <span className="lp-play relative h-10 w-10 sm:h-14 sm:w-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-2xl ring-4 ring-white/20 transition-transform duration-300 group-hover:scale-110">
-                <Play className="w-4 h-4 sm:w-6 sm:h-6 fill-current ml-0.5" />
-              </span>
-            </button>
-          )}
+              aria-label="Como enviar depoimentos autorizados junto com o orçamento. Exemplo fictício com legendas."
+              onPlay={() => { setPlaying(true); setStarted(true); setEnded(false); }}
+              onPause={() => setPlaying(false)}
+              onEnded={() => {
+                setPlaying(false);
+                setStarted(false);
+                setEnded(true);
+                if (document.fullscreenElement === boxRef.current && boxRef.current) {
+                  document.exitFullscreen().catch(() => {});
+                }
+              }}
+              onTimeUpdate={(e) => { const v = e.currentTarget; setProgress(v.duration ? v.currentTime / v.duration : 0); }}
+            />
 
-          {(started || playing) && (
-            <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 px-3 py-2.5 bg-gradient-to-t from-black/80 to-transparent text-white">
+            {!playing && (
+              <button
+                type="button"
+                onClick={toggle}
+                aria-label={started ? 'Continuar vídeo' : ended ? 'Rever vídeo' : 'Reproduzir vídeo'}
+                className={cn("absolute inset-0 flex bg-black/10 hover:bg-black/20 transition-colors",
+                  started ? "items-center justify-center" : "items-end justify-start p-4 sm:p-6"
+                )}
+              >
+                <span className="lp-play relative h-10 w-10 sm:h-14 sm:w-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-2xl ring-4 ring-white/20 transition-transform duration-300 group-hover:scale-110">
+                  <Play className="w-4 h-4 sm:w-6 sm:h-6 fill-current ml-0.5" />
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Os controles ficam abaixo da imagem para preservar as legendas no celular. */}
+          {started ? (
+            <div className="flex h-14 shrink-0 items-center gap-3 px-3 bg-zinc-950 text-white">
               <button type="button" onClick={toggle} aria-label={playing ? 'Pausar vídeo' : 'Reproduzir vídeo'} className="h-9 w-9 shrink-0 rounded-full bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors">
                 {playing ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
               </button>
@@ -354,9 +365,16 @@ const HowItWorksVideo = () => {
                 {isFull ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
               </button>
             </div>
+          ) : ended ? (
+            <div className="bg-background p-2">
+              <DemoStart label="Testar demo grátis de 5 min" className="h-11 w-full gap-2 rounded-lg text-xs font-bold" />
+            </div>
+          ) : (
+            <p className="flex min-h-14 items-center justify-center px-2 py-2 text-center text-xs text-zinc-100 font-medium">
+              Do elogio ao próximo orçamento · 55 s
+            </p>
           )}
         </div>
-        <p className="px-2 pt-3 pb-2 text-center text-xs text-zinc-100 font-medium">Veja o fluxo completo em 1 minuto: do link de coleta à resposta com IA.</p>
       </div>
     </section>
   );
