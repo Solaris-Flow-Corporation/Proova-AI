@@ -170,6 +170,7 @@ export default function PrivateInboxPage() {
   const [openDraft, setOpenDraft] = useState<string | null>(null);
   const [genId, setGenId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [hotId, setHotId] = useState<string | null>(null); // card cujo botão de excluir está em foco: ganha um tom avermelhado
   const [pushState, setPushState] = useState<'hidden' | 'ask' | 'busy'>('hidden');
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -409,10 +410,25 @@ export default function PrivateInboxPage() {
   const handleDeleteFeedback = async (id: string) => {
     if (!db || !user) return;
     if (!window.confirm('Excluir este feedback para sempre?')) return;
+    // O card dobra para trás enquanto a altura vai a zero: a lista fecha o buraco junto. Sem animação, apaga direto.
+    const el = document.querySelector<HTMLElement>(`[data-fb-id="${CSS.escape(id)}"]`);
+    let anim: Animation | null = null;
+    if (el && typeof el.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setHotId(null);
+      const h = el.offsetHeight;
+      el.style.overflow = 'hidden';
+      anim = el.animate([
+        { height: `${h}px`, opacity: 1, transform: 'perspective(500px) rotateX(0deg)', filter: 'blur(0px)' },
+        { opacity: 0.9, transform: 'perspective(500px) rotateX(-55deg)', filter: 'blur(0.5px)', offset: 0.45 },
+        { height: '0px', marginTop: '0px', marginBottom: '0px', opacity: 0, transform: 'perspective(500px) rotateX(-90deg)', filter: 'blur(1.5px)' },
+      ], { duration: 520, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+    }
     try {
-      await deleteDoc(doc(db, 'businesses', bizId, 'private_feedbacks', id));
+      await Promise.all([deleteDoc(doc(db, 'businesses', bizId, 'private_feedbacks', id)), anim ? anim.finished.catch(() => {}) : Promise.resolve()]);
+      setExpandedId((cur) => (cur === id ? null : cur));
       toast({ title: 'Removido', description: 'O feedback foi excluído.' });
     } catch {
+      anim?.cancel();
       toast({ variant: 'destructive', title: 'Erro ao remover' });
     }
   };
@@ -635,7 +651,7 @@ export default function PrivateInboxPage() {
                 const hoursOpen = date ? (Date.now() - date.getTime()) / 3600000 : 0;
                 const hot = !resolved && (f.rating <= 1 || hoursOpen >= 72);
                 return (
-                  <Card key={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-2xl border-none shadow-sm overflow-hidden bg-surface break-words transition-opacity', resolved && !open && 'opacity-75')}>
+                  <Card key={f.id} data-fb-id={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-2xl border-none shadow-sm overflow-hidden break-words transition-[opacity,background-color] origin-top', hotId === f.id ? 'bg-red-50 dark:bg-red-950/30' : 'bg-surface', resolved && !open && 'opacity-75')}>
                     {/* Cabeçalho compacto: toque para abrir */}
                     <div className="flex items-center gap-2 p-3 sm:p-4">
                       <button type="button" onClick={() => setExpandedId(open ? null : f.id)} aria-expanded={open} className="flex flex-1 min-w-0 items-center gap-3 text-left">
@@ -654,7 +670,7 @@ export default function PrivateInboxPage() {
                         <ChevronDown className={cn('w-4 h-4 text-muted-foreground shrink-0 transition-transform', open && 'rotate-180')} />
                       </button>
                       {!isMember && (
-                        <Button type="button" variant="ghost" onClick={() => handleDeleteFeedback(f.id)} className="h-9 w-9 p-0 rounded-xl text-destructive hover:bg-destructive/10 shrink-0" aria-label="Excluir"><Trash2 className="w-4 h-4" /></Button>
+                        <Button type="button" variant="ghost" onClick={() => handleDeleteFeedback(f.id)} onPointerEnter={() => setHotId(f.id)} onPointerLeave={() => setHotId(null)} onFocus={() => setHotId(f.id)} onBlur={() => setHotId(null)} className="h-9 w-9 p-0 rounded-xl text-destructive hover:bg-destructive/10 shrink-0" aria-label="Excluir"><Trash2 className="w-4 h-4" /></Button>
                       )}
                     </div>
 
