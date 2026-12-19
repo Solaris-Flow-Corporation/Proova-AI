@@ -104,6 +104,7 @@ import {
 import { searchGooglePlaces } from '@/app/actions/maps-actions';
 import { listGoogleBusinessAccounts, listGoogleBusinessLocations } from '@/app/actions/google-business-actions';
 import { Badge } from '@/components/ui/badge';
+import { FirstBusinessSetup } from '@/components/first-business-setup';
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useUser();
@@ -124,7 +125,7 @@ export default function SettingsPage() {
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
-  const { business, businessId, businesses, switchBusiness, loading: bizLoading } = useActiveBusiness();
+  const { business, businessId, businesses, needsSetup, switchBusiness, loading: bizLoading } = useActiveBusiness();
   // Dados da empresa ativa (nome, link, Google, contadores). O perfil/plano continuam em userData.
   const biz: any = business || {};
   const vocab = vocabFor(biz.businessType);
@@ -141,9 +142,23 @@ export default function SettingsPage() {
   const [createBizError, setCreateBizError] = useState('');
   const [newBizType, setNewBizType] = useState('clinica');
   const [isCreatingBiz, setIsCreatingBiz] = useState(false);
-  // Na criação da empresa após o pagamento, a ajuda continua disponível pelo botão.
+  const [setupId, setSetupId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const configuring = needsSetup || (!!businessId && setupId === businessId);
+  useEffect(() => {
+    if (needsSetup && businessId) setSetupId(businessId);
+  }, [needsSetup, businessId]);
   const afterPayment = typeof window !== 'undefined' && dashboardEntry(window.location.search) === 'payment';
-  const tour = usePageTour(userDocRef, userData, 'settingsTourDone', { autoStart: !afterPayment });
+  // O servidor e a assinatura do Firestore devem confirmar a conclusão antes de sair.
+  useEffect(() => {
+    if (savedId && savedId === businessId && business?.initialSetupPending === false) {
+      router.replace(afterPayment ? paymentReturn : '/dash');
+    }
+  }, [savedId, businessId, business?.initialSetupPending, afterPayment, router]);
+  const directTab = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('aba');
+  const tour = usePageTour(userDocRef, userData, 'settingsTourDone', {
+    autoStart: !bizLoading && !configuring && !afterPayment && !directTab,
+  });
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Conheça as Configurações ⚙️', text: `Aqui você ajusta seus dados, a identidade ${vocab.daEmpresa} e a conexão com o Google. Vamos passar pelas 3 áreas em 1 minuto.` },
     { target: 's-tabs', title: 'Três áreas', text: 'Perfil (seus dados e plano), Empresa (identidade e links) e Google (conexão com o Maps). Troque de área tocando nas abas.', onEnter: () => setSettingsTab('perfil') },
@@ -490,11 +505,11 @@ export default function SettingsPage() {
         const msg = r.error === 'limit' ? `Seu plano permite ${r.max ?? maxBiz} ${(r.max ?? maxBiz) === 1 ? 'empresa' : 'empresas'}.` : r.error === 'slug_taken' ? 'Esse nome já está em uso. Tente outro.' : (r.message || 'Não foi possível criar a empresa agora.');
         throw new Error(msg);
       }
-      await switchBusiness(r.id).catch(() => {});
-      if (dashboardEntry(window.location.search) === 'payment') {
-        router.replace(paymentReturn);
+      if (configuring) {
+        setSetupId(r.id);
         return;
       }
+      await switchBusiness(r.id).catch(() => {});
       setNewBizName(''); setNewBizOpen(false);
       toast({ title: "Empresa criada!", description: "Agora complete os dados dela abaixo." });
     } catch (err: any) {
@@ -516,16 +531,16 @@ export default function SettingsPage() {
     if (!authLoading && !user) router.replace('/login');
   }, [user, authLoading, router]);
 
-  if (authLoading || userDataLoading || bizLoading || (user && !userData)) {
+  if (!user || (setupId && !businessId) || authLoading || userDataLoading || bizLoading || !userData) {
     return <PageSkeleton />;
   }
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {!configuring && tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
       <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
-          <button 
+          {!configuring && (<button
             ref={toggleButtonRef}
             type="button"
             onClick={() => setIsMenuOpen((o) => !o)}
@@ -536,8 +551,9 @@ export default function SettingsPage() {
               <line x1="4" y1="12" x2="20" y2="12" className={cn("origin-center transition-all", isMenuOpen ? "opacity-0" : "")} />
               <line x1="4" y1="17" x2="20" y2="17" className={cn("origin-center transition-all", isMenuOpen ? "-translate-y-[5px] -rotate-45" : "")} />
             </svg>
-          </button>
-          <Link href="/dash" className="flex items-center group -ml-2">
+          </button>)}
+          <Link href="/dash" aria-disabled={configuring} tabIndex={configuring ? -1 : 0}
+            className={cn("flex items-center group -ml-2", configuring && "pointer-events-none")}>
             <div className="relative w-[140px] h-[46px] md:w-[280px] md:h-[93px]">
               <Image src="/logo-proovaai-whitemode.png" alt="Logo" fill className="object-contain object-left dark:hidden" priority />
               <Image src="/logo-proovaai-darkmode.png" alt="Logo" fill className="object-contain object-left hidden dark:block" priority />
@@ -550,7 +566,7 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <AppSideMenu companySlug={biz.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={biz.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
+      {!configuring && (<AppSideMenu companySlug={biz.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={biz.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />)}
 
       <main className="flex-1 p-4 md:p-8 space-y-6 md:space-y-8 max-w-5xl mx-auto w-full pt-24 md:pt-32 pb-20">
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -559,27 +575,27 @@ export default function SettingsPage() {
               <div className="p-2.5 rounded-2xl bg-primary/10 text-primary shadow-inner shrink-0">
                 <Settings className="w-6 h-6" />
               </div>
-              Configurações
+              {configuring ? 'Configure sua empresa' : 'Configurações'}
             </h1>
-            <p className="text-xs md:text-sm text-muted-foreground font-medium">Gerencie sua identidade comercial e integrações estratégicas.</p>
-            <button type="button" onClick={tour.start} className="mt-1 text-[10px] font-black uppercase tracking-widest text-primary hover:underline">Como funciona</button>
+            <p className="text-xs md:text-sm text-muted-foreground font-medium">{configuring ? 'Crie sua empresa, informe a localização e salve para abrir o painel.' : 'Gerencie sua identidade comercial e integrações estratégicas.'}</p>
+            {!configuring && (<button type="button" onClick={tour.start} className="mt-1 text-[10px] font-black uppercase tracking-widest text-primary hover:underline">Como funciona</button>)}
           </div>
-          <Button data-tour="s-save" onClick={handleSaveSettings} disabled={isSaving} className="w-full md:w-auto h-14 px-10 rounded-2xl font-black uppercase tracking-widest gap-2 shadow-xl bg-primary hover:bg-primary/90 text-white transition-all active:scale-95">
+          {!configuring && (<Button data-tour="s-save" onClick={handleSaveSettings} disabled={isSaving} className="w-full md:w-auto h-14 px-10 rounded-2xl font-black uppercase tracking-widest gap-2 shadow-xl bg-primary hover:bg-primary/90 text-white transition-all active:scale-95">
              {isSaving ? <Loader2 className="animate-spin w-4 h-4" /> : <Save className="w-4 h-4" />} Salvar Alterações
-          </Button>
+          </Button>)}
         </header>
 
-        <Tabs value={settingsTab} onValueChange={setSettingsTab} className="w-full">
+        <Tabs value={configuring ? 'negocio' : settingsTab} onValueChange={setSettingsTab} className="w-full">
            <TabsList data-tour="s-tabs" className="bg-surface border rounded-2xl h-auto p-1.5 gap-1 mb-8 shadow-sm flex flex-wrap md:flex-row md:h-16">
-              <TabsTrigger value="perfil" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
+              {!configuring && (<TabsTrigger value="perfil" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <User className="w-3.5 h-3.5 md:w-4 md:h-4" /> Perfil
-              </TabsTrigger>
+              </TabsTrigger>)}
               <TabsTrigger value="negocio" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <Building2 className="w-3.5 h-3.5 md:w-4 md:h-4" /> Empresa
               </TabsTrigger>
-              <TabsTrigger value="google" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
+              {!configuring && (<TabsTrigger value="google" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <MapPinned className="w-3.5 h-3.5 md:w-4 md:h-4" /> Google
-              </TabsTrigger>
+              </TabsTrigger>)}
            </TabsList>
 
            <TabsContent value="perfil" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
@@ -728,13 +744,13 @@ export default function SettingsPage() {
            <TabsContent value="negocio" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
               <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-3">
-                    <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Suas empresas</CardTitle>
+                    <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> {configuring ? '1. Criar empresa' : 'Suas empresas'}</CardTitle>
                     <CardDescription className="text-xs font-medium">
-                      {businesses.length === 0 ? 'Cadastre sua primeira empresa para liberar o painel.' : `${businesses.length} de ${maxBiz} ${maxBiz === 1 ? 'empresa' : 'empresas'} no seu plano.`}
+                      {configuring && business ? `✓ ${business.companyName} cadastrada` : businesses.length === 0 ? 'Depois de criar a empresa, complete a localização e escolha se quer vincular o Google Maps.' : `${businesses.length} de ${maxBiz} ${maxBiz === 1 ? 'empresa' : 'empresas'} no seu plano.`}
                     </CardDescription>
                  </CardHeader>
                  <CardContent className="p-6 md:p-8 pt-2 space-y-4">
-                    {businesses.length > 0 && (
+                    {!configuring && businesses.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {businesses.map((b) => (
                           <button key={b.id} type="button" onClick={() => switchBusiness(b.id)}
@@ -745,7 +761,9 @@ export default function SettingsPage() {
                         ))}
                       </div>
                     )}
-                    {(businesses.length === 0 || newBizOpen) ? (
+                    {configuring && business ? (
+                      <FirstBusinessSetup key={business.id} business={business} user={user} onSaved={() => setSavedId(business.id)} />
+                    ) : (businesses.length === 0 || newBizOpen) ? (
                       <div className="space-y-4 p-4 rounded-2xl bg-muted/20">
                         <div className="space-y-2">
                           <Label htmlFor="new-business-name" className="text-[10px] font-black uppercase ml-1 opacity-60">Nome da empresa</Label>
@@ -787,7 +805,7 @@ export default function SettingsPage() {
                     )}
                  </CardContent>
               </Card>
-              {businesses.length > 0 && (<>
+              {!configuring && businesses.length > 0 && (<>
               <Card data-tour="s-business" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-4">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Identidade Comercial</CardTitle>

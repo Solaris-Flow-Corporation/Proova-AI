@@ -45,6 +45,7 @@ export async function POST(req: Request) {
       tx.set(bizRef, {
         ownerUid: uid, companyName: name, companySlug: slug, businessType,
         city: clip(body?.city, 80), state: clip(body?.state, 40), contactWhatsapp: clip(body?.contactWhatsapp, 30),
+        initialSetupPending: mine.empty,
         onboardingDone: false, isSetupProcessDone: false, googleConnected: false,
         testimonialsCount: 0, collectionViewCount: 0,
         ppVisitCount: 0, googleRedirectCount: 0, whatsappClickCount: 0, inboxNewCount: 0,

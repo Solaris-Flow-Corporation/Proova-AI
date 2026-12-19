@@ -40,6 +40,7 @@ export type Business = {
   inboxNewCount?: number;
   /** Estrelas de feedbacks do Inbox já apagados pela retenção (24 meses): { '1': n, ... }. Só alimenta a nota média. */
   purgedRatings?: Record<string, number>;
+  initialSetupPending?: boolean;
   onboardingDone?: boolean;
   isSetupProcessDone?: boolean;
   firstLinkSharedAt?: unknown;

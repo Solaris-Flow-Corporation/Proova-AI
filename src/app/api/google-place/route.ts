@@ -1,3 +1,4 @@
+import { validLocation } from '@/lib/initial-setup';
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
@@ -25,6 +26,11 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'bad_request' }, { status: 400 }); }
 
   const update: Record<string, unknown> = {};
+  const setup = body?.finishSetup === true;
+  if (setup && (typeof body.city !== 'string' || typeof body.state !== 'string' ||
+      !validLocation(body.city, body.state) || !body.businessId || body.clear)) {
+    return NextResponse.json({ error: 'invalid_location' }, { status: 400 });
+  }
   if (body?.clear === true) {
     update.googlePlaceId = '';
     update.googleMapsUrl = '';
@@ -44,7 +50,7 @@ export async function POST(req: Request) {
       update.googleMapsUrl = parsed.url;
       update.googlePlaceId = '';
     }
-  } else {
+  } else if (!setup || body.skipGoogle !== true) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 });
   }
 
@@ -56,9 +62,11 @@ export async function POST(req: Request) {
   try {
     const userSnap = await adminDb().doc(`users/${uid}`).get();
     const biz = await ownedBusiness(uid, userSnap.data(), typeof body?.businessId === 'string' ? body.businessId : null);
-    if (!biz) return NextResponse.json({ error: 'no_business' }, { status: 404 });
+    if (!biz || (setup && biz.id !== body.businessId)) return NextResponse.json({ error: 'no_business' }, { status: 404 });
+    // Uma gravação confirma a localização, o Maps (se informado) e o fim do cadastro.
+    if (setup) update.initialSetupPending = false;
     await adminDb().doc(`businesses/${biz.id}`).update({ ...update, updatedAt: FieldValue.serverTimestamp() });
-    return NextResponse.json({ ok: true, googlePlaceId: update.googlePlaceId ?? null, googleMapsUrl: update.googleMapsUrl ?? null });
+    return NextResponse.json({ ok: true, setupSaved: setup, googlePlaceId: update.googlePlaceId ?? null, googleMapsUrl: update.googleMapsUrl ?? null });
   } catch (e) {
     console.error('[google-place] falha ao gravar:', (e as Error).message);
     return NextResponse.json({ error: 'server' }, { status: 500 });

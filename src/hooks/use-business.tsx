@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from 'react';
 import { collection, doc, query, updateDoc, where } from 'firebase/firestore';
 import { useDoc, useCollection, useFirestore, useUser } from '@/firebase';
+import { needsInitialSetup } from '@/lib/initial-setup';
 import type { Business } from '@/lib/business';
 
 /**
@@ -50,7 +51,12 @@ export function useActiveBusiness() {
     [db, user, businesses]
   );
 
+  // A primeira empresa já existe enquanto a pessoa preenche a localização.
+  const needsSetup = !loading && !!user && !userData?.isDemo &&
+    needsInitialSetup(business, businesses.length);
+
   return {
+    needsSetup,
     user,
     userData: userData as any,
     business,

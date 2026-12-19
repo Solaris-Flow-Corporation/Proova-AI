@@ -26,11 +26,12 @@ const SHOW_ON = ['/dash', '/private', '/metrics', '/pricing', '/settings', '/soc
 export function BottomNav() {
   const pathname = usePathname() || '';
   const router = useRouter();
-  const { user, business, userData, loading } = useActiveBusiness();
+  const { user, business, userData, loading, needsSetup } = useActiveBusiness();
   const onboarding = (pathname === '/pricing' || pathname === '/dash') &&
     (loading || !userData || userData.id !== user?.uid ||
       (pathname === '/pricing' ? firstSubscription(userData) : lockReason(userData) === 'no_plan'));
-  const visible = !!user && !onboarding && SHOW_ON.some((p) => pathname === p || pathname.startsWith(p + '/'));
+  const configuring = (pathname === '/settings' || pathname === '/dash') && (loading || needsSetup);
+  const visible = !!user && !configuring && !onboarding && SHOW_ON.some((p) => pathname === p || pathname.startsWith(p + '/'));
   // O painel (/dash) troca de tela pelo #hash: acompanha para marcar o item certo.
   const [hash, setHash] = useState('');
   useEffect(() => {
