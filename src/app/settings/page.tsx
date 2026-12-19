@@ -140,7 +140,9 @@ export default function SettingsPage() {
   const [newBizName, setNewBizName] = useState('');
   const [newBizType, setNewBizType] = useState('clinica');
   const [isCreatingBiz, setIsCreatingBiz] = useState(false);
-  const tour = usePageTour(userDocRef, userData, 'settingsTourDone');
+  // Na criação da empresa após o pagamento, a ajuda continua disponível pelo botão.
+  const afterPayment = typeof window !== 'undefined' && dashboardEntry(window.location.search) === 'payment';
+  const tour = usePageTour(userDocRef, userData, 'settingsTourDone', { autoStart: !afterPayment });
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Conheça as Configurações ⚙️', text: `Aqui você ajusta seus dados, a identidade ${vocab.daEmpresa} e a conexão com o Google. Vamos passar pelas 3 áreas em 1 minuto.` },
     { target: 's-tabs', title: 'Três áreas', text: 'Perfil (seus dados e plano), Empresa (identidade e links) e Google (conexão com o Maps). Troque de área tocando nas abas.', onEnter: () => setSettingsTab('perfil') },
@@ -513,7 +515,7 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {tour.open && (typeof window === 'undefined' || dashboardEntry(window.location.search) !== 'payment') && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
       <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
           <button 

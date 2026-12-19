@@ -8,7 +8,7 @@ import { updateDoc, type DocumentReference } from 'firebase/firestore';
  * `field` é a flag gravada em users/{uid} ao concluir (ex.: 'metricsTourDone').
  * `?tour=1` na URL reabre; `start()` reabre pelo botão de ajuda.
  */
-export function usePageTour(userDocRef: DocumentReference | null, userData: any, field: string) {
+export function usePageTour(userDocRef: DocumentReference | null, userData: any, field: string, { autoStart = true }: { autoStart?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const loaded = !!userData;
   const done = !!userData?.[field];
@@ -17,9 +17,9 @@ export function usePageTour(userDocRef: DocumentReference | null, userData: any,
     if (!loaded) return;
     let forced = false;
     try { forced = new URLSearchParams(window.location.search).get('tour') === '1'; } catch {}
-    if (forced || !done) setOpen(true);
+    if (forced || (autoStart && !done)) setOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+  }, [loaded, autoStart]);
 
   const start = useCallback(() => setOpen(true), []);
   const finish = useCallback(() => {
