@@ -18,7 +18,7 @@ const Stars = ({ n, className }: { n: number; className?: string }) => (
 export function HeroNotifications() {
   const items = [
     { icon: Star, tag: 'Nova avaliação', text: 'Mariana deixou 5 estrelas: "Atendimento incrível!"', tone: 'text-primary bg-primary/10' },
-    { icon: ShieldCheck, tag: 'Crítica no Inbox', text: 'Feedback de 2 estrelas chegou direto para você resolver, com alerta no celular.', tone: 'text-amber-600 bg-amber-500/10' },
+    { icon: ShieldCheck, tag: 'Crítica no Inbox', text: 'Feedback de 2 estrelas chegou direto para você resolver, com alerta no celular.', tone: 'text-amber-800 dark:text-amber-300 bg-amber-500/10' },
     { icon: Bot, tag: 'IA pronta', text: 'Resposta do Google sugerida. Revise e publique em segundos.', tone: 'text-primary bg-primary/10' },
   ];
   const [i, setI] = useState(0);
@@ -33,7 +33,7 @@ export function HeroNotifications() {
       <div key={i} className="animate-pop flex items-center gap-3 rounded-2xl border bg-card/90 backdrop-blur px-4 py-3 text-left shadow-xl shadow-primary/5">
         <div className={cn('shrink-0 p-2.5 rounded-xl', it.tone)}><it.icon className="w-5 h-5" /></div>
         <div className="min-w-0">
-          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-primary">{it.tag}</p>
+          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-accent-foreground">{it.tag}</p>
           <p className="text-xs font-semibold leading-snug text-foreground/90">{it.text}</p>
         </div>
       </div>
@@ -50,12 +50,12 @@ export function FactsStrip() {
     { node: <CountUp to={100} suffix="%" />, label: 'das notas do link contam na média do painel' },
   ];
   return (
-    <section aria-label="Resumo" className="w-full pb-14 md:pb-20">
+    <section aria-label="Resumo" className="relative w-full pb-14 md:pb-20">
       <div className="container px-4 mx-auto max-w-5xl">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-2xl border bg-border shadow-sm">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-2xl border bg-border shadow-lg shadow-primary/5">
           {facts.map((f, idx) => (
             <Reveal key={f.label} delay={idx * 90} className="bg-card p-5 md:p-6 text-center">
-              <div className="text-2xl md:text-4xl font-black font-headline tracking-tight text-primary">{f.node}</div>
+              <div className="text-2xl md:text-4xl font-black font-headline tracking-tight text-[hsl(var(--lp-orange))]">{f.node}</div>
               <p className="mt-1 text-[10px] md:text-xs font-bold uppercase tracking-wider text-muted-foreground">{f.label}</p>
             </Reveal>
           ))}
@@ -76,9 +76,9 @@ export function RatingSimulator() {
     <section id="simulador" className="w-full py-20 md:py-24 bg-muted/30 border-y">
       <div className="container px-4 mx-auto max-w-5xl">
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Simulação</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Simulação</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Escolha uma nota e veja <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">o que chega à sua equipe.</span>
+            Escolha uma nota e veja <span className="inline-block lp-ink italic pr-2">o que chega à sua equipe.</span>
           </h2>
           <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">Experimente dar duas estrelas e depois cinco. Em ambos os casos, o cliente pode escolher avaliar também no Google.</p>
         </Reveal>
@@ -96,10 +96,11 @@ export function RatingSimulator() {
                     type="button"
                     aria-label={`${n} estrela${n > 1 ? 's' : ''}`}
                     onMouseEnter={() => setHover(n)}
+                    aria-pressed={rating === n}
                     onClick={() => setRating(n)}
-                    className="p-1 transition-transform duration-150 hover:scale-125 active:scale-90 outline-none focus-visible:ring-2 ring-primary rounded-lg"
+                    className="p-1 transition-transform duration-150 motion-safe:hover:scale-110 motion-safe:active:scale-90 outline-none focus-visible:ring-2 ring-primary rounded-lg"
                   >
-                    <Star className={cn('w-9 h-9 md:w-11 md:h-11 transition-all duration-200', n <= shown ? 'fill-primary text-primary drop-shadow-[0_0_10px_hsl(var(--primary)/0.45)]' : 'text-muted-foreground/30')} />
+                    <Star className={cn('w-7 h-7 sm:w-9 sm:h-9 md:w-11 md:h-11 transition-all duration-200', n <= shown ? 'fill-primary text-primary drop-shadow-[0_0_10px_hsl(var(--primary)/0.45)]' : 'text-muted-foreground/30')} />
                   </button>
                 ))}
               </div>
@@ -120,9 +121,9 @@ export function RatingSimulator() {
                 {critical ? (
                   <>
                     <div className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
-                      <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-600"><Bell className="w-5 h-5 animate-pop" /></div>
+                      <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300"><Bell className="w-5 h-5 animate-pop" /></div>
                       <div>
-                        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-600">Exemplo de aviso no Inbox</p>
+                        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-800 dark:text-amber-300">Exemplo de aviso no Inbox</p>
                         <p className="text-sm font-bold leading-snug">Nova crítica de {shown} estrela{shown > 1 ? 's' : ''}</p>
                       </div>
                     </div>
@@ -174,9 +175,9 @@ export function HonestySection() {
       <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-primary/10 blur-[110px]" />
       <div className="container relative px-4 mx-auto max-w-5xl">
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Avaliação honesta</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Avaliação honesta</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Quem decide a nota <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">é o cliente.</span>
+            Quem decide a nota <span className="inline-block lp-ink italic pr-2">é o cliente.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
             O convite para avaliar no Google aparece para todos. Na sua página do Proova, você escolhe quais depoimentos autorizados quer destacar.
@@ -199,8 +200,8 @@ export function HonestySection() {
         </div>
         <p className="mt-8 text-center text-[11px] md:text-xs text-muted-foreground font-medium leading-relaxed">
           As regras mudam e cada empresa é responsável pelo uso. Confira as políticas oficiais:{' '}
-          <a className="underline hover:text-primary" href="https://support.google.com/contributionpolicy/answer/7400114" target="_blank" rel="noopener noreferrer">Google Maps</a>{' '}e{' '}
-          <a className="underline hover:text-primary" href="https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers" target="_blank" rel="noopener noreferrer">FTC (EUA)</a>.
+          <a className="underline hover:text-accent-foreground" href="https://support.google.com/contributionpolicy/answer/7400114" target="_blank" rel="noopener noreferrer">Google Maps</a>{' '}e{' '}
+          <a className="underline hover:text-accent-foreground" href="https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers" target="_blank" rel="noopener noreferrer">FTC (EUA)</a>.
           Não é aconselhamento jurídico.
         </p>
       </div>
@@ -220,9 +221,9 @@ export function SegmentsSection() {
     <section id="para-quem" className="w-full py-20 md:py-24 bg-muted/20 border-b">
       <div className="container px-4 mx-auto max-w-5xl">
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Para quem vive de confiança</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Para quem vive de confiança</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Veja o Proova no <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">seu dia a dia.</span>
+            Veja o Proova no <span className="inline-block lp-ink italic pr-2">seu dia a dia.</span>
           </h2>
           <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">Na demo, escolha o tipo de negócio mais próximo do seu e explore um painel com dados de exemplo.</p>
         </Reveal>
@@ -233,7 +234,7 @@ export function SegmentsSection() {
                 <article className="h-full space-y-3 rounded-2xl border bg-card p-6 transition-colors hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><it.icon className="w-5 h-5" /></div>
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">{it.tag}</span>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-accent-foreground">{it.tag}</span>
                   </div>
                   <h3 className="font-bold text-lg font-headline leading-snug">{it.title}</h3>
                   <p className="text-sm text-muted-foreground font-medium leading-relaxed">{it.desc}</p>
