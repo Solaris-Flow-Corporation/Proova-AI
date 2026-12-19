@@ -17,7 +17,7 @@ import {
   Trash2,
   Sparkles,
   CheckCircle2,
-  Globe,
+  ShieldCheck,
   MessageCircle,
   Mail,
   Copy,
@@ -41,7 +41,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUser, useFirestore, useDoc, useAuth, useCollection } from '@/firebase';
 import { useActiveBusiness, useBusinessById } from '@/hooks/use-business';
-import { doc, collection, query, orderBy, deleteDoc, updateDoc, getDocs, limit, arrayUnion, where, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, query, orderBy, updateDoc, getDocs, limit, arrayUnion, where, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -253,6 +253,8 @@ export default function PrivateInboxPage() {
   const [q, setQ] = useState('');
   const [ratingF, setRatingF] = useState<'all' | '1' | '2' | '3'>('all');
   const [assigneeF, setAssigneeF] = useState('all');
+  // Os cards sempre começam fechados e só abrem quando a pessoa toca; trocar de aba, filtro ou busca fecha o que estava aberto.
+  useEffect(() => { setExpandedId(null); }, [tab, filter, sort, q, ratingF, assigneeF]);
   const people = useMemo(() => Array.from(new Set((feedbackList || []).map((f: any) => String(f.assignee || '').trim()).filter(Boolean))).sort() as string[], [feedbackList]);
   // Urgência: nota baixa, cliente que deixou contato e tempo parado. Em aberto vem antes de resolvido.
   const urgencyOf = (f: any) => {
@@ -375,36 +377,6 @@ export default function PrivateInboxPage() {
       toast({ title: nowResolved ? 'Marcado como resolvido' : 'Reaberto', description: nowResolved ? `Boa! Esse ${vocab.cliente} foi atendido.` : 'O feedback voltou para as novas.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao atualizar' });
-    } finally {
-      setIsProcessing(null);
-    }
-  };
-
-  const handlePromoteToPublic = async (feedback: any) => {
-    if (!db || !user || isProcessing) return;
-    const warn = feedback.consent?.publish ? '' : `\n\nAtenção: este feedback é antigo e não tem registro de autorização de publicação do ${vocab.cliente}.`;
-    if (!window.confirm(`Publicar este feedback de ${feedback.rating} estrela(s) na sua página pública? Ele ficará visível para qualquer pessoa.${warn}`)) return;
-    setIsProcessing(feedback.id);
-    try {
-      const newDocRef = await addDoc(collection(db, 'businesses', bizId, 'testimonials'), {
-        userName: feedback.userName,
-        userEmail: feedback.userEmail || '',
-        rating: feedback.rating,
-        text: feedback.text,
-        videoUrl: feedback.videoUrl || null,
-        photoUrl: feedback.photoUrl || null,
-        consent: feedback.consent || null,
-        status: 'approved',
-        createdAt: serverTimestamp(),
-        source: 'cloned_from_private',
-      });
-      await firstWidgetInject(newDocRef.id);
-      markFirstApproved(bizRef, userData);
-      await deleteDoc(doc(db, 'businesses', bizId, 'private_feedbacks', feedback.id));
-      toast({ title: 'Feedback publicado', description: 'O item foi movido para os depoimentos públicos.' });
-    } catch (err) {
-      console.error(err);
-      toast({ variant: 'destructive', title: 'Erro ao publicar' });
     } finally {
       setIsProcessing(null);
     }
@@ -651,6 +623,8 @@ export default function PrivateInboxPage() {
                 const first = String(f.userName || '').split(' ')[0] || 'Cliente';
                 const msg = f.aiReplyDraft || defaultMessage(f.userName);
                 const open = expandedId === f.id;
+                // Selo: o cliente autorizou o uso interno do feedback (estudo e melhoria). Sem autorização, sem selo.
+                const useAllowed = f.consent === true || f.consent?.improvement === true || f.consent?.publish === true;
                 const resolver = String(f.resolvedBy || f.assignee || '').trim();
                 const hoursOpen = date ? (Date.now() - date.getTime()) / 3600000 : 0;
                 const hot = !resolved && (f.rating <= 1 || hoursOpen >= 72);
@@ -752,12 +726,14 @@ export default function PrivateInboxPage() {
                             </a>
                           ) : null}
                           <Button variant={resolved ? 'outline' : 'default'} onClick={() => handleToggleResolved(f)} disabled={!!isProcessing}
-                            className={cn('h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-2', isMember && 'col-span-2')}>
+                            className={cn('h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-2', !useAllowed && 'col-span-2')}>
                             {isProcessing === f.id ? <Loader2 className="animate-spin w-4 h-4" /> : resolved ? <Undo2 className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                             {resolved ? 'Reabrir' : 'Marcar resolvido'}
                           </Button>
-                          {!isMember && (
-                            <Button variant="outline" onClick={() => handlePromoteToPublic(f)} disabled={!!isProcessing} className="h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-1.5"><Globe className="w-3.5 h-3.5" /> Publicar</Button>
+                          {useAllowed && (
+                            <div className="h-10 sm:h-11 rounded-xl border border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-400 flex items-center justify-center gap-1.5 px-2 text-[9px] sm:text-[10px] font-black uppercase tracking-wide text-center leading-tight" title={`O ${vocab.cliente} autorizou o uso interno deste feedback para estudo e melhoria`}>
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> Uso autorizado
+                            </div>
                           )}
                         </div>
                       </div>
