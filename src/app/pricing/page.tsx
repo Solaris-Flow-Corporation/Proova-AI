@@ -354,7 +354,10 @@ export default function PricingPage() {
         </section>
 
         {state && <FounderBanner state={state} />}
-        {state?.error && <button onClick={retry} className="underline">Não foi possível verificar preços. Tentar novamente</button>}
+        {!state && <p role="status" className="text-center text-sm">Conferindo os preços da sua conta…</p>}
+        {state?.error && <div role="alert" className="text-center text-sm">
+          Não foi possível verificar os preços. <button onClick={retry} className="underline">Tentar novamente</button>
+        </div>}
         {expectedDeal && state && !state.error && !promo && <p role="alert">Desconto indisponível para esta conta. Confira os preços normais antes de pagar.</p>}
         {notice && <p role="alert">{notice}</p>}
         <section className="space-y-4">
@@ -407,7 +410,7 @@ export default function PricingPage() {
                               )}
                             </div>
                             <p className={cn("text-[8px] md:text-[10px] font-black uppercase tracking-widest opacity-70", plan.highlight ? "text-white" : "text-primary")}>
-                              {plan.description}
+                              {state && !state.error ? plan.description : null}
                             </p>
                           </div>
                         </div>
@@ -460,7 +463,7 @@ export default function PricingPage() {
                               : "bg-primary text-white hover:bg-primary/90"
                           )}
                         >
-                          {busy ? 'Aguarde…' : plan.cta} <ArrowRight className="w-4 h-4 md:w-5 md:h-5" />
+                          {busy ? 'Aguarde…' : !state ? 'Conferindo preços…' : state.error ? 'Preço indisponível' : plan.cta} <ArrowRight className="w-4 h-4 md:w-5 md:h-5" />
                         </Button>
                         {notice && <p className="mt-2 text-sm">{notice}</p>}
                         {!plan.disabled && (
