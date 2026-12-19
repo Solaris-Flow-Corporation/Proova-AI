@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { OperatorLine } from '@/components/operator-line';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { 
@@ -245,6 +246,7 @@ export default function TermsPage() {
           />
         </div>
         <p className="text-[9px] font-bold text-muted-foreground/50 uppercase tracking-[0.3em]">Compliance Jurídico B2B • Proova AI Technology</p>
+        <OperatorLine withLinks />
       </footer>
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { OperatorLine } from '@/components/operator-line';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ArrowLeft, ShieldCheck, Lock, Eye, FileText, Database, ShieldAlert, Gavel, Globe, Trash2, Settings2 } from 'lucide-react';
@@ -213,6 +214,7 @@ export default function PrivacyPage() {
           />
         </div>
         <p className="text-[9px] font-bold text-muted-foreground/50 uppercase tracking-[0.3em]">Compliance Jurídico • LGPD & Google API Policy</p>
+        <OperatorLine withLinks />
       </footer>
     </div>
   );
