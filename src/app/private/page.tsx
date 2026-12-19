@@ -253,6 +253,8 @@ export default function PrivateInboxPage() {
   const [q, setQ] = useState('');
   const [ratingF, setRatingF] = useState<'all' | '1' | '2' | '3'>('all');
   const [assigneeF, setAssigneeF] = useState('all');
+  // Os cards sempre começam fechados e só abrem quando a pessoa toca; trocar de aba, filtro ou busca fecha o que estava aberto.
+  useEffect(() => { setExpandedId(null); }, [tab, filter, sort, q, ratingF, assigneeF]);
   const people = useMemo(() => Array.from(new Set((feedbackList || []).map((f: any) => String(f.assignee || '').trim()).filter(Boolean))).sort() as string[], [feedbackList]);
   // Urgência: nota baixa, cliente que deixou contato e tempo parado. Em aberto vem antes de resolvido.
   const urgencyOf = (f: any) => {
