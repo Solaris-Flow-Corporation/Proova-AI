@@ -107,7 +107,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
           <ThemeToggle className="border-none bg-transparent shadow-none hover:bg-transparent" />
           
           <div className="hidden sm:flex items-center gap-6">
-            <Link href="/login" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors">Acesso Membro</Link>
+            <Link href="/login" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors">Acesso Membro</Link>
             <GoogleButton cta="nav" label="Entrar com Google" className="font-black uppercase tracking-widest shadow-lg px-4 h-9 text-[9px] rounded-xl gap-2 bg-white text-zinc-900 border border-zinc-300 hover:bg-zinc-100" />
           </div>
 
@@ -133,7 +133,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
                 </SheetHeaderUI>
                 <div className="flex flex-col h-full bg-background">
                   <div className="p-4 flex items-center justify-between shrink-0">
-                    <span className="text-[8px] font-black uppercase tracking-[0.3em] text-primary">Gestão de Reputação</span>
+                    <span className="text-[8px] font-black uppercase tracking-[0.3em] text-accent-foreground">Gestão de Reputação</span>
                   </div>
                   <div className="flex-1 p-4 space-y-1 overflow-y-auto">
                     {[
@@ -147,7 +147,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
                       <SheetCloseUI asChild key={item.id}>
                         <button 
                           onClick={() => scrollToSection(item.id)}
-                          className="w-full flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest hover:text-primary transition-colors py-3.5 text-left"
+                          className="w-full flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest hover:text-accent-foreground transition-colors py-3.5 text-left"
                         >
                           <div className="p-2 rounded-lg bg-primary/5 text-primary">
                             <item.icon className="w-4 h-4" />
@@ -172,7 +172,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
                             key={link.href}
                             href={link.href}
                             onClick={() => setIsMenuOpen(false)}
-                            className="text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors py-2 px-1"
+                            className="text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground hover:text-accent-foreground transition-colors py-2 px-1"
                           >
                             {link.label}
                           </Link>
@@ -204,8 +204,8 @@ const HeroSection = ({ scrollToSection }: { scrollToSection: (id: string) => voi
       <div className="relative mx-auto grid max-w-7xl items-center gap-9 px-5 py-9 sm:px-8 sm:py-14 lg:grid-cols-2 lg:gap-10 lg:py-20">
         <div className="mx-auto min-w-0 w-full max-w-xl text-center lg:text-left space-y-5 lp-intro">
           <header>
-            <div className="lp-badge inline-flex items-center gap-2 px-3 py-2 text-[11px] sm:text-xs font-bold bg-primary/10 text-primary rounded-full border border-primary/20 mb-5">
-              <Sparkles aria-hidden="true" className="w-4 h-4 shrink-0" />
+            <div className="lp-badge inline-flex items-center gap-2 px-3 py-2 text-[11px] sm:text-xs font-bold bg-primary/10 text-accent-foreground rounded-full border border-primary/20 mb-5">
+              <Sparkles aria-hidden="true" className="w-4 h-4 shrink-0 text-primary" />
               {campaign.available ? 'Lançamento · Seja um dos 100 usuários fundadores' : 'Proova AI · Avaliações para negócios locais'}
             </div>
 
@@ -234,7 +234,7 @@ const HeroSection = ({ scrollToSection }: { scrollToSection: (id: string) => voi
             <button type="button" onClick={() => scrollToSection('como-funciona')} className="inline-flex items-center gap-2 hover:underline">
               <Play className="w-4 h-4" aria-hidden="true" /> Ver vídeo de 1 minuto
             </button>
-            <Link href="/signup" data-cta="hero-email" className="underline hover:text-primary">Criar conta com e-mail</Link>
+            <Link href="/signup" data-cta="hero-email" className="underline hover:text-accent-foreground">Criar conta com e-mail</Link>
           </div>
         </div>
         <Reveal delay={120} className="lp-screen relative mx-auto w-full min-w-0 max-w-2xl">
@@ -304,7 +304,7 @@ const HowItWorksVideo = () => {
 
   return (
     <section id="como-funciona" className="w-full scroll-mt-24">
-      <div className="rounded-2xl bg-zinc-950 p-1.5 sm:p-2 shadow-2xl shadow-slate-950/40">
+      <div className="rounded-2xl bg-zinc-950 p-1.5 sm:p-2 shadow-2xl shadow-stone-950/40">
         <div
           ref={boxRef}
           className={`group relative overflow-hidden border bg-zinc-950 shadow-2xl shadow-primary/10 ring-1 ring-primary/10 ${isFull ? 'flex items-center justify-center rounded-none border-0' : 'rounded-xl'}`}
@@ -333,7 +333,7 @@ const HowItWorksVideo = () => {
                 started ? "items-center justify-center" : "items-end justify-start p-4 sm:p-6"
               )}
             >
-              <span className="lp-play relative h-10 w-10 sm:h-14 sm:w-14 rounded-full bg-white text-indigo-600 flex items-center justify-center shadow-2xl ring-4 ring-white/20 transition-transform duration-300 group-hover:scale-110">
+              <span className="lp-play relative h-10 w-10 sm:h-14 sm:w-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-2xl ring-4 ring-white/20 transition-transform duration-300 group-hover:scale-110">
                 <Play className="w-4 h-4 sm:w-6 sm:h-6 fill-current ml-0.5" />
               </span>
             </button>
@@ -433,7 +433,7 @@ function PillarsSection() {
             ].map((step, idx) => (
               <Reveal delay={idx * 65} className="flex items-start gap-4 md:gap-7 relative">
                 <div className="flex flex-col items-center shrink-0 w-11 md:w-[52px]">
-                  <div className="relative z-10 flex h-11 w-11 md:h-[52px] md:w-[52px] items-center justify-center rounded-full border-2 border-primary/30 bg-background text-sm md:text-lg font-black font-headline text-primary shadow-lg shadow-primary/10 transition-transform duration-300 hover:scale-110">
+                  <div className="relative z-10 flex h-11 w-11 md:h-[52px] md:w-[52px] items-center justify-center rounded-full border-2 border-primary/30 bg-background text-sm md:text-lg font-black font-headline text-accent-foreground shadow-lg shadow-primary/10 transition-transform duration-300 hover:scale-110">
                     {step.number}
                   </div>
                 </div>
@@ -627,10 +627,10 @@ const Footer = () => {
         </div>
         <nav className="space-y-8">
           <div className="flex flex-wrap justify-center gap-8 md:gap-12">
-            <Link href="/pricing" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors">Planos SaaS</Link>
-            <Link href="/login" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors">Login Membro</Link>
-            <Link href="/terms" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-2"><Scale className="w-4 h-4" /> Termos de Uso</Link>
-            <Link href="/privacy" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-2"><Lock className="w-4 h-4" /> Política de Privacidade</Link>
+            <Link href="/pricing" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors">Planos SaaS</Link>
+            <Link href="/login" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors">Login Membro</Link>
+            <Link href="/terms" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors flex items-center gap-2"><Scale className="w-4 h-4" /> Termos de Uso</Link>
+            <Link href="/privacy" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors flex items-center gap-2"><Lock className="w-4 h-4" /> Política de Privacidade</Link>
           </div>
           <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.3em]">© 2026 PROOVA TECHNOLOGY - GESTÃO DE REPUTAÇÃO E IA</p>
           <OperatorLine />
@@ -732,14 +732,14 @@ export default function Home() {
         <PricingSection />
         <FaqSection active={!!state?.enabled} />
         
-        <section id="cta-final-section" className="relative w-full py-20 md:py-28 bg-slate-950 text-white overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-r from-indigo-950/70 via-slate-950 to-primary/10" />
+        <section id="cta-final-section" className="relative w-full py-20 md:py-28 bg-stone-950 text-white overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-r from-amber-950/40 via-stone-950 to-primary/10" />
           <div aria-hidden className="pointer-events-none absolute -top-20 right-10 h-72 w-72 rounded-full bg-primary/25 blur-[100px] animate-orb-slow" />
-          <div aria-hidden className="pointer-events-none absolute -bottom-24 left-10 h-64 w-64 rounded-full bg-violet-500/20 blur-[100px] animate-orb-slow [animation-delay:-8s]" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-24 left-10 h-64 w-64 rounded-full bg-amber-500/15 blur-[100px] animate-orb-slow [animation-delay:-8s]" />
           <div className="container relative z-10 px-4 mx-auto text-center space-y-10">
             <Reveal as="header" className="space-y-4">
               <h2 className="text-3xl md:text-5xl font-extrabold font-headline tracking-tight leading-tight">
-                No próximo atendimento, <span className="text-indigo-300 italic">peça uma avaliação.</span>
+                No próximo atendimento, <span className="text-orange-400 italic">peça uma avaliação.</span>
               </h2>
               <p className="max-w-lg mx-auto text-sm md:text-lg font-medium text-white/80">
                 Comece com um cliente. Envie seu link pelo WhatsApp e pergunte como foi a experiência. A primeira resposta já pode mostrar o que vale repetir ou melhorar.

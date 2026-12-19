@@ -33,7 +33,7 @@ export function HeroNotifications() {
       <div key={i} className="animate-pop flex items-center gap-3 rounded-2xl border bg-card/90 backdrop-blur px-4 py-3 text-left shadow-xl shadow-primary/5">
         <div className={cn('shrink-0 p-2.5 rounded-xl', it.tone)}><it.icon className="w-5 h-5" /></div>
         <div className="min-w-0">
-          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-primary">{it.tag}</p>
+          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-accent-foreground">{it.tag}</p>
           <p className="text-xs font-semibold leading-snug text-foreground/90">{it.text}</p>
         </div>
       </div>
@@ -55,7 +55,7 @@ export function FactsStrip() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-2xl border bg-border shadow-lg shadow-primary/5">
           {facts.map((f, idx) => (
             <Reveal key={f.label} delay={idx * 90} className="bg-card p-5 md:p-6 text-center">
-              <div className="text-2xl md:text-4xl font-black font-headline tracking-tight text-primary">{f.node}</div>
+              <div className="text-2xl md:text-4xl font-black font-headline tracking-tight text-[hsl(var(--lp-orange))]">{f.node}</div>
               <p className="mt-1 text-[10px] md:text-xs font-bold uppercase tracking-wider text-muted-foreground">{f.label}</p>
             </Reveal>
           ))}
@@ -76,7 +76,7 @@ export function RatingSimulator() {
     <section id="simulador" className="w-full py-20 md:py-24 bg-muted/30 border-y">
       <div className="container px-4 mx-auto max-w-5xl">
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Simulação</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Simulação</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
             Escolha uma nota e veja <span className="inline-block lp-ink italic pr-2">o que chega à sua equipe.</span>
           </h2>
@@ -175,7 +175,7 @@ export function HonestySection() {
       <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-primary/10 blur-[110px]" />
       <div className="container relative px-4 mx-auto max-w-5xl">
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Avaliação honesta</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Avaliação honesta</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
             Quem decide a nota <span className="inline-block lp-ink italic pr-2">é o cliente.</span>
           </h2>
@@ -200,8 +200,8 @@ export function HonestySection() {
         </div>
         <p className="mt-8 text-center text-[11px] md:text-xs text-muted-foreground font-medium leading-relaxed">
           As regras mudam e cada empresa é responsável pelo uso. Confira as políticas oficiais:{' '}
-          <a className="underline hover:text-primary" href="https://support.google.com/contributionpolicy/answer/7400114" target="_blank" rel="noopener noreferrer">Google Maps</a>{' '}e{' '}
-          <a className="underline hover:text-primary" href="https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers" target="_blank" rel="noopener noreferrer">FTC (EUA)</a>.
+          <a className="underline hover:text-accent-foreground" href="https://support.google.com/contributionpolicy/answer/7400114" target="_blank" rel="noopener noreferrer">Google Maps</a>{' '}e{' '}
+          <a className="underline hover:text-accent-foreground" href="https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers" target="_blank" rel="noopener noreferrer">FTC (EUA)</a>.
           Não é aconselhamento jurídico.
         </p>
       </div>
@@ -221,7 +221,7 @@ export function SegmentsSection() {
     <section id="para-quem" className="w-full py-20 md:py-24 bg-muted/20 border-b">
       <div className="container px-4 mx-auto max-w-5xl">
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Para quem vive de confiança</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Para quem vive de confiança</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
             Veja o Proova no <span className="inline-block lp-ink italic pr-2">seu dia a dia.</span>
           </h2>
@@ -234,7 +234,7 @@ export function SegmentsSection() {
                 <article className="h-full space-y-3 rounded-2xl border bg-card p-6 transition-colors hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><it.icon className="w-5 h-5" /></div>
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">{it.tag}</span>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-accent-foreground">{it.tag}</span>
                   </div>
                   <h3 className="font-bold text-lg font-headline leading-snug">{it.title}</h3>
                   <p className="text-sm text-muted-foreground font-medium leading-relaxed">{it.desc}</p>
