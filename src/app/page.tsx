@@ -60,7 +60,7 @@ import { useUser } from "@/firebase";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { LoadingScreen } from "@/components/loading-screen";
-import { Aurora, Reveal, ScrollProgress, TiltCard } from "@/components/landing-fx";
+import { Reveal, ScrollProgress, TiltCard } from "@/components/landing-fx";
 import { FactsStrip, HonestySection, RatingSimulator, SegmentsSection } from "@/components/landing-demo";
 import { DemoStart } from "@/components/demo-start";
 import { PLAN_PRICE } from "@/lib/pp-plans";
@@ -75,7 +75,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
       isMenuOpen
         ? "bg-background/95 backdrop-blur-md border-b shadow-sm"
         : isScrolled
-          ? "bg-transparent backdrop-blur-md border-b-transparent"
+          ? "bg-background/90 backdrop-blur-xl border-b border-border/60"
           : "bg-transparent border-b-transparent"
     )}>
       <nav className="flex items-center w-full justify-between max-w-7xl mx-auto">
@@ -196,53 +196,62 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
 
 const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrollToSection: (id: string) => void }) => {
   return (
-    <section className="relative w-full pb-10 md:pb-16 flex items-center justify-center overflow-hidden pt-8 md:pt-16">
-      <Aurora />
-      <div className="container relative z-10 px-4 mx-auto">
-        <div className="max-w-4xl mx-auto text-center space-y-6">
+    <section className="relative isolate w-full border-b border-border/60 bg-background">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_45%,hsl(var(--primary)/0.14),transparent_55%)]" />
+
+      <div className="relative mx-auto grid max-w-7xl items-center gap-9 px-5 py-9 sm:px-8 sm:py-14 lg:grid-cols-2 lg:gap-10 lg:py-20">
+        <div className="mx-auto min-w-0 w-full max-w-xl text-center lg:text-left space-y-5">
           <header>
             <div className={cn(
-              "inline-flex items-center text-primary px-4 py-1.5 text-xs font-bold tracking-wide transition-all duration-1000 bg-primary/5 rounded-full border border-primary/10 mb-6",
+              "inline-flex items-center gap-2 text-orange-900 dark:text-orange-200 px-3 py-2 text-[11px] sm:text-xs font-bold transition-all duration-500 bg-primary/10 rounded-full border border-primary/25 mb-5",
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
             )}>
+              <Sparkles aria-hidden="true" className="w-4 h-4 shrink-0" />
               Lançamento · Seja um dos 100 usuários fundadores
             </div>
 
             <h1 className={cn(
-              "text-3xl font-extrabold tracking-tight sm:text-4xl md:text-6xl font-headline leading-[1.1] transition-all duration-1000",
+              "text-[clamp(2rem,8.5vw,3.5rem)] lg:text-[clamp(2.7rem,4.25vw,3.5rem)] font-extrabold tracking-tight font-headline leading-[1.06] text-balance transition-all duration-500",
               isVisible ? "animate-in fade-in slide-in-from-left-20 opacity-100" : "opacity-0"
             )}>
               Peça avaliações pelo WhatsApp.{" "}
-              <span className="block text-primary">Responda no Google com ajuda da IA.</span>
+              <span className="block text-orange-700 dark:text-orange-400">Responda no Google com ajuda da IA.</span>
             </h1>
           </header>
 
           <p className={cn(
-            "max-w-2xl mx-auto text-muted-foreground text-sm md:text-xl font-medium leading-relaxed transition-all duration-1000 delay-300",
+            "text-muted-foreground text-[15px] sm:text-base font-medium leading-relaxed transition-all duration-500",
             isVisible ? "animate-in fade-in slide-in-from-right-20 opacity-100" : "opacity-0"
           )}>
             Envie um link após o atendimento. Seus clientes podem avaliar sem baixar um app. As críticas enviadas pelo link chegam ao seu Inbox privado. Você revisa as respostas sugeridas pela IA antes de publicá-las no Google.
           </p>
 
           <div className={cn(
-            "flex flex-col sm:flex-row items-center justify-center gap-3 pt-4 transition-all duration-1000 delay-500",
+            "flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1 transition-all duration-500",
             isVisible ? "animate-in fade-in slide-in-from-bottom-5 opacity-100" : "opacity-0"
           )}>
-            <Button type="button" onClick={() => scrollToSection('planos')} className="w-full sm:w-auto h-14 px-7 rounded-2xl font-bold gap-2">
+            <Button type="button" onClick={() => scrollToSection('planos')} className="w-full sm:w-auto min-h-12 h-auto py-3 px-3 whitespace-normal rounded-xl text-xs sm:text-sm bg-orange-700 hover:bg-orange-800 text-white shadow-lg shadow-orange-900/10 font-bold gap-2">
               Ver planos a partir de {PLAN_PRICE.starter}/mês
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Button>
-            <DemoStart className="w-full sm:w-auto h-14 px-7 rounded-2xl font-bold gap-2" label="Testar a demo de 5 minutos" />
+            <DemoStart className="w-full sm:w-auto h-12 px-4 rounded-xl border-foreground/20 font-bold gap-2" label="Testar a demo de 5 minutos" />
           </div>
 
-          <p className="text-sm text-muted-foreground">
+          <p className="flex items-center justify-center lg:justify-start gap-2 text-xs sm:text-sm text-muted-foreground"><ShieldCheck aria-hidden="true" className="w-4 h-4 shrink-0 text-primary" />
             Garantia de 7 dias com reembolso integral
           </p>
-          <div className="flex flex-wrap justify-center items-center gap-x-6 gap-y-3 text-sm">
+          <div className="flex flex-wrap justify-center lg:justify-start border-t border-border/70 pt-4 items-center gap-x-6 gap-y-3 text-sm">
             <button type="button" onClick={() => scrollToSection('como-funciona')} className="inline-flex items-center gap-2 hover:underline">
               <Play className="w-4 h-4" aria-hidden="true" /> Ver vídeo de 1 minuto
             </button>
             <Link href="/signup" data-cta="hero-email" className="underline hover:text-primary">Criar conta com e-mail</Link>
+          </div>
+        </div>
+        <div className="relative mx-auto w-full min-w-0 max-w-2xl">
+          <div aria-hidden="true" className="absolute inset-0 rounded-[2rem] bg-gradient-to-tr from-orange-700 via-orange-500 to-amber-300" />
+          <div aria-hidden="true" className="absolute inset-0 rounded-[2rem] bg-[radial-gradient(circle,#ffffff66_1px,transparent_1px)] [background-size:14px_14px]" />
+          <div className="relative px-3 py-6 sm:px-6 sm:py-12 lg:py-16">
+            <HowItWorksVideo />
           </div>
         </div>
       </div>
@@ -305,11 +314,11 @@ const HowItWorksVideo = () => {
   };
 
   return (
-    <section id="como-funciona" className="w-full pb-16 md:pb-24">
-      <Reveal className="container px-4 mx-auto max-w-5xl space-y-6">
+    <section id="como-funciona" className="w-full scroll-mt-24">
+      <Reveal className="rounded-2xl bg-zinc-950 p-1.5 sm:p-2 shadow-2xl shadow-orange-950/40">
         <div
           ref={boxRef}
-          className={`group relative overflow-hidden border bg-zinc-950 shadow-2xl shadow-primary/10 ring-1 ring-primary/10 ${isFull ? 'flex items-center justify-center rounded-none border-0' : 'rounded-2xl md:rounded-[2rem]'}`}
+          className={`group relative overflow-hidden border bg-zinc-950 shadow-2xl shadow-primary/10 ring-1 ring-primary/10 ${isFull ? 'flex items-center justify-center rounded-none border-0' : 'rounded-xl'}`}
         >
           <video
             ref={ref}
@@ -356,7 +365,7 @@ const HowItWorksVideo = () => {
             </div>
           )}
         </div>
-        <p className="text-center text-xs md:text-sm text-muted-foreground font-medium">Veja o fluxo completo em 1 minuto: do link de coleta à resposta com IA.</p>
+        <p className="px-2 pt-3 pb-2 text-center text-xs text-zinc-100 font-medium">Veja o fluxo completo em 1 minuto: do link de coleta à resposta com IA.</p>
       </Reveal>
     </section>
   );
@@ -373,7 +382,7 @@ const AgitationSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVi
           isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
         )}>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight leading-tight">
-            Sua reputação se decide em três momentos. <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-1">O Proova cuida dos três.</span>
+            Sua reputação se decide em três momentos. <span className="text-orange-700 dark:text-orange-400 italic pr-1">O Proova cuida dos três.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-muted-foreground dark:text-zinc-400 text-sm md:text-base font-medium">Ninguém perde clientes de uma vez. Perde um elogio que ficou no balcão, uma decepção que ninguém ouviu, uma crítica que ficou sem resposta. Cada lacuna dessas é uma vitrine que trabalha contra você.</p>
         </header>
@@ -422,18 +431,18 @@ AgitationSection.displayName = "AgitationSection";
 const PillarsSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisible }, ref) => {
   return (
     <section id="metodologia" ref={ref} className="w-full py-20 md:py-24 bg-background border-y overflow-hidden">
-      <div className="container px-4 mx-auto">
+      <div className="max-w-6xl px-5 mx-auto grid lg:grid-cols-[2fr_3fr] lg:gap-16 items-start">
         <header className={cn(
-          "text-center space-y-4 mb-14 transition-all duration-1000",
+          "text-center lg:text-left space-y-4 mb-14 transition-all duration-1000",
           isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
         )}>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Pronto para usar em 3 passos <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">sem instalar nada.</span>
+            Pronto para usar em 3 passos <span className="text-orange-700 dark:text-orange-400 italic pr-2">sem instalar nada.</span>
           </h2>
         </header>
         
-        <div className="max-w-4xl mx-auto relative px-4 md:px-0">
-          <div className="relative space-y-12 md:space-y-16">
+        <div className="max-w-4xl mx-auto relative px-0">
+          <div className="relative space-y-9">
             <div aria-hidden className="absolute left-[21px] md:left-[26px] top-6 bottom-6 w-px bg-border" />
             <div aria-hidden className={cn("absolute left-[21px] md:left-[26px] top-6 bottom-6 w-px origin-top bg-gradient-to-b from-primary to-primary/0 transition-transform duration-[1800ms] ease-out", isVisible ? "scale-y-100" : "scale-y-0")} />
             {[
@@ -442,7 +451,7 @@ const PillarsSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
               { number: '03', title: 'Responda ao Google com a IA fazendo o rascunho', desc: 'Informe sua empresa pelo Google Maps (sem senha) e receba as avaliações com resposta sugerida pela IA, no tom da sua empresa.' }
             ].map((step, idx) => (
               <div key={idx} className={cn(
-                "flex items-start gap-8 md:gap-16 relative transition-all duration-1000", 
+                "flex items-start gap-4 md:gap-7 relative transition-all duration-1000", 
                 isVisible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-10"
               )} style={{ transitionDelay: `${idx * 200}ms` }}>
                 <div className="flex flex-col items-center shrink-0 w-11 md:w-[52px]">
@@ -479,7 +488,7 @@ const VersatilitySection = forwardRef<HTMLElement, { isVisible: boolean }>(({ is
       <div className="container px-4 mx-auto max-w-5xl">
         <header className={cn("text-center space-y-3 mb-12 transition-all duration-700", isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6")}>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline leading-tight tracking-tight">
-            Um link para mandar a quem ainda está em dúvida: <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">sua página de confiança.</span>
+            Um link para mandar a quem ainda está em dúvida: <span className="text-orange-700 dark:text-orange-400 italic pr-2">sua página de confiança.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
             Coloque na bio do Instagram, no WhatsApp ou no site. O visitante vê depoimentos reais de quem já foi atendido e chama você com um toque.
@@ -552,15 +561,15 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
   ];
 
   return (
-    <section id="planos" ref={ref} className="w-full py-20 md:py-24 bg-background border-b">
+    <section id="planos" ref={ref} className="w-full py-20 md:py-24 bg-primary/5 border-b">
       <div className="container px-4 mx-auto max-w-6xl">
         <header className={cn("text-center space-y-3 mb-12 transition-all duration-700", isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6")}>
-          <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">Menos que <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">um cliente novo por mês.</span></h2>
+          <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">Menos que <span className="text-orange-700 dark:text-orange-400 italic pr-2">um cliente novo por mês.</span></h2>
           <p className="text-sm md:text-base text-muted-foreground font-medium">Se uma boa reputação trouxer um único cliente a mais, o plano já se pagou. E o risco é nosso: 7 dias de garantia com reembolso integral e cancelamento quando quiser.</p>
         </header>
-        <div className="grid gap-6 md:grid-cols-3 max-w-6xl mx-auto items-stretch">
+        <div className="grid gap-6 lg:grid-cols-3 max-lg:max-w-lg max-w-6xl mx-auto items-stretch">
           {plans.map((plan, idx) => (
-            <Reveal key={plan.id} delay={idx * 120} className="h-full"><TiltCard className="h-full rounded-2xl" max={11}><div style={{ transformStyle: "preserve-3d" }} className={cn("relative flex h-full flex-col rounded-2xl border border-b-[6px] p-6 md:p-8 bg-gradient-to-b from-card to-muted/60 transition-shadow duration-300 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.35),0_34px_60px_-28px_hsl(var(--primary)/0.45),0_14px_26px_-14px_rgb(0_0_0/0.35)] hover:shadow-[inset_0_1px_0_hsl(0_0%_100%/0.4),0_50px_80px_-30px_hsl(var(--primary)/0.6),0_20px_34px_-14px_rgb(0_0_0/0.45)]", plan.highlight ? "border-primary/60 border-b-primary ring-1 ring-primary/30" : "border-b-border")}>
+            <Reveal key={plan.id} delay={idx * 120} className="h-full"><TiltCard className="h-full rounded-2xl" max={2}><div style={{ transformStyle: "preserve-3d" }} className={cn("relative flex h-full flex-col rounded-3xl border p-6 xl:p-8 bg-background shadow-sm hover:shadow-lg transition-shadow", plan.highlight ? "border-primary ring-1 ring-primary" : "border-b-border")}>
               {plan.highlight && (
                 <span style={{ transform: "translateZ(50px)" }} className="absolute -top-3 left-6 rounded-full bg-primary px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest text-primary-foreground">Mais escolhido</span>
               )}
@@ -611,9 +620,9 @@ const FAQ_ITEMS = [
 
 const FaqSection = () => (
   <section id="perguntas" className="w-full py-16 md:py-20 bg-muted/20">
-    <div className="container max-w-2xl mx-auto px-4 space-y-8">
-      <header className="text-center">
-        <h2 className="text-2xl md:text-3xl font-extrabold font-headline tracking-tight">Perguntas <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-1">frequentes</span></h2>
+    <div className="max-w-6xl mx-auto px-5 grid lg:grid-cols-[1fr_2fr] gap-8 items-start">
+      <header className="text-center lg:text-left">
+        <h2 className="text-2xl md:text-3xl font-extrabold font-headline tracking-tight">Perguntas <span className="text-orange-700 dark:text-orange-400 italic pr-1">frequentes</span></h2>
       </header>
       <div className="space-y-2">
         {FAQ_ITEMS.map((item) => (
@@ -783,7 +792,7 @@ export default function Home() {
       <Navigation isScrolled={isScrolled} isMenuOpen={isMenuOpen} setIsMenuOpen={setIsMenuOpen} scrollToSection={scrollToSection} />
       <main className="flex-1 pt-20">
         <HeroSection isVisible={isHeroVisible} scrollToSection={scrollToSection} />
-        <HowItWorksVideo />
+
         <FactsStrip />
         <RatingSimulator />
         <HonestySection />
