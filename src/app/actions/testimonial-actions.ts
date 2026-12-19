@@ -31,7 +31,7 @@ export async function submitTestimonialAction(data: {
   photoUrl?: string;
   /** Autorização do cliente final para publicar o depoimento (obrigatória no envio público). */
   publishConsent?: boolean;
-  /** Notas de 1 a 3 (Inbox privado): autorização para uso interno, em estudo e melhoria do estabelecimento. Não é autorização de publicação. */
+  /** Notas de 1 a 3 (Inbox privado): autorização (opcional) para uso interno, em estudo e melhoria do estabelecimento. Não é autorização de publicação. */
   improvementConsent?: boolean;
   mediaConsent?: boolean;
 }) {
@@ -62,16 +62,11 @@ export async function submitTestimonialAction(data: {
       else throw new Error('Informe um WhatsApp com DDD ou um e-mail válido, ou deixe o campo em branco.');
     }
     
-    // Críticas (1 a 3 estrelas) não são publicadas: pedem autorização de uso interno para estudo e melhoria.
-    // (Aceita também publishConsent, que é o que uma página já aberta antes desta versão envia.)
+    // Críticas (1 a 3 estrelas) não são publicadas: a autorização de uso interno (estudo e melhoria) é opcional e vira um selo no Inbox.
+    // Já os depoimentos de 4 e 5 estrelas só são enviados com a autorização de publicação.
     const isCriticConsent = data.destination === 'private' || data.rating <= 3;
-    if (data.destination === 'public') {
-      if (isCriticConsent && data.improvementConsent !== true && data.publishConsent !== true) {
-        throw new Error('É necessário autorizar o uso do seu feedback para estudo e melhoria do estabelecimento.');
-      }
-      if (!isCriticConsent && data.publishConsent !== true) {
-        throw new Error('É necessário autorizar a publicação do depoimento para enviar.');
-      }
+    if (data.destination === 'public' && !isCriticConsent && data.publishConsent !== true) {
+      throw new Error('É necessário autorizar a publicação do depoimento para enviar.');
     }
 
     const bizRef = db.doc(`businesses/${data.businessId}`);
@@ -116,7 +111,7 @@ export async function submitTestimonialAction(data: {
       // Registro da autorização dada pelo cliente final (data e versão do texto exibido no formulário).
       consent: data.destination === 'public'
         ? (isShield
-            ? { improvement: true, publish: false, media: data.mediaConsent === true, textVersion: CONSENT_TEXT_VERSION, at: FieldValue.serverTimestamp() }
+            ? { improvement: data.improvementConsent === true, publish: false, media: data.mediaConsent === true, textVersion: CONSENT_TEXT_VERSION, at: FieldValue.serverTimestamp() }
             : { publish: true, media: data.mediaConsent === true, textVersion: CONSENT_TEXT_VERSION, at: FieldValue.serverTimestamp() })
         : null,
     };

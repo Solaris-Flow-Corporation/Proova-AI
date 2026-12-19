@@ -190,9 +190,8 @@ export default function CollectionClient({ slug }: { slug: string }) {
     
     if (userName.trim().length < 2) { toast({ variant: "destructive", title: "Informe seu primeiro nome", description: "O nome é obrigatório para enviar." }); return; }
     const critic = rating <= 3;
-    if (critic && !improveConsent) { toast({ variant: "destructive", title: "Autorização necessária", description: "Marque a autorização de uso do seu feedback para estudo e melhoria." }); return; }
     if (!critic && !publishConsent) { toast({ variant: "destructive", title: "Autorização necessária", description: "Marque a autorização para a publicação do seu depoimento." }); return; }
-    if ((videoBlob || photoBlob) && !mediaConsent) { toast({ variant: "destructive", title: "Autorização necessária", description: "Confirme a autorização de uso da foto/vídeo." }); return; }
+    if (!critic && (videoBlob || photoBlob) && !mediaConsent) { toast({ variant: "destructive", title: "Autorização necessária", description: "Confirme a autorização de uso da foto/vídeo." }); return; }
     
     if (!targetUserId) return;
     setIsSubmitting(true);
@@ -230,7 +229,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
       videoUrl: finalVideoUrl,
       photoUrl: finalPhotoUrl,
       publishConsent: !critic,
-      improvementConsent: critic,
+      improvementConsent: critic && improveConsent,
       mediaConsent: !!(videoBlob || photoBlob) && mediaConsent
     });
 
@@ -341,7 +340,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
   const shouldShowForm = rating > 0 || activeMode === 'text' || hasMedia;
   
   const isCritic = rating > 0 && rating <= 3;
-  const isFormValid = rating > 0 && userName.trim().length >= 2 && (isCritic ? improveConsent : publishConsent) && (!hasMedia || mediaConsent);
+  const isFormValid = rating > 0 && userName.trim().length >= 2 && (isCritic || publishConsent) && (isCritic || !hasMedia || mediaConsent);
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col items-center p-4 font-body text-foreground overflow-x-hidden">
@@ -485,7 +484,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
                   <label className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3 cursor-pointer">
                     <input type="checkbox" checked={improveConsent} onChange={(e) => setImproveConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" />
                     <span className="text-[11px] font-medium leading-snug">
-                      Autorizo {companyNameDisplay} a usar o meu feedback, de forma interna, para estudo e melhoria do atendimento e dos serviços. <b>Ele não será publicado.</b> Meu nome fica só com {vocab.aEmpresa}. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
+                      <span className="opacity-60">(opcional)</span> Autorizo {companyNameDisplay} a usar o meu feedback, de forma interna, para estudo e melhoria do atendimento e dos serviços. <b>Ele não será publicado.</b> Meu nome fica só com {vocab.aEmpresa}. Posso pedir a remoção a qualquer momento falando com {companyNameDisplay}. Veja a <Link href="/privacy" target="_blank" className="underline hover:text-primary">Política de Privacidade</Link>.
                     </span>
                   </label>
                 ) : (
