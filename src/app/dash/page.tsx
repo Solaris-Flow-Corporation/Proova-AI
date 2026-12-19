@@ -28,7 +28,7 @@ import {
   TrendingUp,
   Shield,
   Edit3,
-  ChevronRight,
+
   ArrowLeft,
   ArrowRight,
   Sun,
@@ -47,7 +47,6 @@ import {
   Megaphone,
   Search,
   Building2,
-  Navigation,
   AlertCircle,
   ImageIcon,
   Quote,
@@ -120,7 +119,6 @@ import { changeCompanySlug } from '@/lib/slug-client';
 import { vocabFor } from '@/lib/business';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { REVIEW_RETENTION_DAYS, REVIEW_RETENTION_MS } from '@/lib/reviews/types';
-import { saveGooglePlace } from '@/lib/google-place-client';
 import { normalizeBrWhatsapp, whatsappLink, maskBrPhone } from '@/lib/whatsapp';
 import { doc, collection, query, updateDoc, orderBy, limit, where, getDocs, startAfter, getCountFromServer, Timestamp, serverTimestamp, arrayUnion, deleteField } from 'firebase/firestore';
 import Link from 'next/link';
@@ -133,7 +131,6 @@ import { useTheme } from 'next-themes';
 import { jsPDF } from 'jspdf';
 import { toPng } from 'html-to-image';
 import { cn } from '@/lib/utils';
-import { getGooglePlaceDetails, searchGooglePlaces } from '@/app/actions/maps-actions';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useNotifications } from '@/hooks/use-notifications';
 import { PageSkeleton } from '@/components/page-skeleton';
@@ -172,11 +169,6 @@ export default function DashPage() {
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   // States para formulários e buscas
-  const [city, setCity] = useState('');
-  const [state, setState] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<any[]>([]);
-  const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
   const [companyNameEdit, setCompanyNameEdit] = useState('');
   const [companySlugEdit, setCompanySlugEdit] = useState('');
 
@@ -189,14 +181,14 @@ export default function DashPage() {
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   // Empresa ativa: userData = perfil da pessoa (plano, lembretes) + campos da empresa (nome, link, Google, contadores).
-  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
+  const { userData: person, business, businessId, loading: userDataLoading, needsSetup } = useActiveBusiness();
   const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
   const bizDocRef = useMemo(() => (db && businessId ? doc(db, 'businesses', businessId) : null), [db, businessId]);
   useEffect(() => {
-    if (!hasNoBusiness) return;
+    if (!needsSetup) return;
     const afterPayment = dashboardEntry(window.location.search) === 'payment';
     router.replace(afterPayment ? '/settings?aba=empresa&pago=1' : '/settings?aba=empresa');
-  }, [hasNoBusiness, router]);
+  }, [needsSetup, router]);
 
   // Contas ainda em um teste antigo: se venceu, o servidor marca como expirada.
   const trialSyncedRef = useRef(false);
@@ -222,26 +214,13 @@ export default function DashPage() {
     showWelcome(entry, person?.membershipStatus, userData?.onboardingDone);
   const tourSteps: TourStep[] = useMemo(() => [
     { title: 'Bem-vindo ao Proova AI! 👋', text: 'Em menos de 1 minuto você vai conhecer o painel e saber por onde começar. Dá pra pular quando quiser.' },
-    { target: 'menu', title: 'Menu de navegação', text: 'Aqui ficam a localização, o Google Maps, o link de coleta, o Link in Bio, o cartaz de balcão, a identidade da marca e as configurações da conta.' },
-    { target: 'setup', title: 'Complete sua configuração', text: 'Informe a localização e o link do Google Maps para a coleta e o redirecionamento de avaliações funcionarem. Este aviso some quando terminar.' },
+    { target: 'menu', title: 'Menu de navegação', text: 'Aqui ficam o link de coleta, o Link in Bio, o cartaz de balcão, a identidade da marca e as configurações da conta.' },
+    { title: 'Dados da empresa', text: 'Para editar sua localização ou vincular o Google Maps, abra Configurações no menu.' },
     { target: 'metrics', title: 'Seus números', text: 'Acompanhe os elogios coletados e a sua nota. Use o filtro de período para ver a evolução.' },
     { target: 'reviews', title: 'Avaliações & IA', text: 'Os depoimentos e avaliações chegam aqui. Gere uma resposta com IA, copie e responda em segundos.' },
     { target: 'reviews', title: `Avaliações do Google: ${REVIEW_RETENTION_DAYS} dias ⏳`, text: `As avaliações do Google ficam visíveis aqui por ${REVIEW_RETENTION_DAYS} dias e depois são apagadas automaticamente. Responda dentro desse prazo. Elas aparecem só para você e não vão para a página pública nem para os cards. Já os depoimentos coletados pelo seu link não expiram.` },
     { title: 'Tudo pronto! 🚀', text: `Depois de configurar, compartilhe seu link de coleta com os ${vocab.clientes} e veja a prova social crescer. Para rever este tour, abra o painel com ?tour=1 no endereço.` },
   ], [vocab]);
-  // Mini-tour da tela de localização: só na primeira vez (cidade ainda não definida).
-  const [locationTourClosed, setLocationTourClosed] = useState(false);
-  const showLocationTour = !locationTourClosed && (activeHash === 'localizacao' || activeHash === 'google-maps')
-    && !!userData && !(userData as any).city && !(userData as any).locationTourDone;
-  const locationTourSteps: TourStep[] = useMemo(() => [
-    { target: 'loc-fields', title: '1. Cidade e UF', text: 'Informe a cidade e o estado do seu negócio. Isso melhora a busca da sua empresa no Google.' },
-    { target: 'loc-search', title: '2. Encontre sua empresa', text: `Pesquise o nome da ${vocab.empresa} e toque no resultado correto. É esse vínculo que permite coletar e redirecionar avaliações para o seu perfil do Google.` },
-    { target: 'loc-save', title: '3. Salve a localização', text: 'Com tudo conferido, salve. Você pode editar essas informações quando quiser.' },
-  ], [vocab]);
-  const finishLocationTour = () => {
-    setLocationTourClosed(true);
-    if (user && db) updateDoc(doc(db, 'users', user.uid), { locationTourDone: true }).catch(() => {});
-  };
   const finishTour = () => {
     setTourClosed(true);
     window.history.replaceState(window.history.state, '', '/dash');
@@ -265,13 +244,15 @@ export default function DashPage() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '');
+      if (hash === 'localizacao' || hash === 'google-maps') {
+        if (!userDataLoading && !needsSetup) {
+          router.replace(hash === 'localizacao' ? '/settings?aba=empresa' : '/settings?aba=google');
+        }
+        return;
+      }
       setActiveHash(hash);
       
       if (userData) {
-        if (hash === 'localizacao' || hash === 'google-maps') {
-          setCity(userData.city || '');
-          setState(userData.state || '');
-        }
         if (hash === 'identidade') {
           setCompanyNameEdit(userData.companyName || '');
           setCompanySlugEdit(userData.companySlug || '');
@@ -282,7 +263,7 @@ export default function DashPage() {
     window.addEventListener('hashchange', handleHashChange);
     handleHashChange();
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [userData]);
+  }, [userData, userDataLoading, needsSetup, router]);
 
   const clearHash = () => {
     window.history.replaceState(null, '', window.location.pathname);
@@ -436,15 +417,15 @@ export default function DashPage() {
   // Setup Progress Logic
   const setupSteps = useMemo(() => {
     const allSteps = [];
-    allSteps.push({ id: 'location', label: 'Localização', completed: !!userData?.city, unlocked: true, action: () => window.location.hash = 'localizacao' });
+    allSteps.push({ id: 'location', label: 'Localização', completed: !!userData?.city, unlocked: true, action: () => router.push('/settings?aba=empresa') });
     if (!isDigitalBusiness) {
       const prev = allSteps[allSteps.length - 1];
-      allSteps.push({ id: 'google', label: 'Google Maps', completed: !!userData?.googleMapsUrl, unlocked: prev.completed, action: () => window.location.hash = 'google-maps' });
+      allSteps.push({ id: 'google', label: 'Google Maps', completed: !!userData?.googleMapsUrl, unlocked: prev.completed, action: () => router.push('/settings?aba=google') });
     }
     const last = allSteps[allSteps.length - 1];
     allSteps.push({ id: 'collect', label: 'Coleta Ativa', completed: (userData?.testimonialsCount || 0) > 0, unlocked: last.completed, action: () => window.location.hash = 'link-coleta' });
     return allSteps;
-  }, [userData, isDigitalBusiness]);
+  }, [userData, isDigitalBusiness, router]);
 
   const completedStepsCount = setupSteps.filter(s => s.completed).length;
   const progressPercentage = (completedStepsCount / setupSteps.length) * 100;
@@ -512,56 +493,6 @@ export default function DashPage() {
     }
   };
 
-  const handleSearchPlaces = async () => {
-    if (!searchQuery.trim()) return;
-    setIsSearchingPlaces(true);
-    try {
-      const results = await searchGooglePlaces(searchQuery, city || userData?.city, state || userData?.state);
-      setSearchResults(results);
-    } catch (err) { shadcnToast({ variant: "destructive", title: "Erro na busca" }); } finally { setIsSearchingPlaces(false); }
-  };
-
-  const [manualLink, setManualLink] = useState('');
-  const [isSavingLink, setIsSavingLink] = useState(false);
-
-  const handleSelectPlace = async (place: any) => {
-    if (!user) return;
-    if (place?.isMock) {
-      shadcnToast({ variant: "destructive", title: "Busca do Google indisponível", description: "Use a opção de colar o link da sua empresa logo abaixo." });
-      return;
-    }
-    try {
-      await saveGooglePlace(user, {
-        placeId: place.place_id,
-        ...(city.trim() && state.trim().length === 2 ? { city: city.trim(), state: state.trim() } : {}),
-      }, businessId);
-      shadcnToast({ title: "Google vinculado!", description: "Empresa vinculada com sucesso." });
-      setSearchResults([]);
-      clearHash();
-    } catch (err: any) {
-      console.error('[google-place]', err);
-      shadcnToast({ variant: "destructive", title: "Erro ao salvar", description: err?.message });
-    }
-  };
-
-  const handleSaveManualLink = async () => {
-    if (!user || !manualLink.trim() || isSavingLink) return;
-    setIsSavingLink(true);
-    try {
-      const saved = await saveGooglePlace(user, {
-        url: manualLink.trim(),
-        ...(city.trim() && state.trim().length === 2 ? { city: city.trim(), state: state.trim() } : {}),
-      }, businessId);
-      shadcnToast({ title: "Link salvo!", description: saved.googlePlaceId ? "Empresa identificada: o botão de avaliação e a busca automática já funcionam." : "O botão de avaliação no Google já usa este link. A busca automática de avaliações precisa da empresa selecionada na busca." });
-      setManualLink('');
-      clearHash();
-    } catch (err: any) {
-      shadcnToast({ variant: "destructive", title: "Não foi possível salvar o link", description: err?.message });
-    } finally {
-      setIsSavingLink(false);
-    }
-  };
-
   const [waInput, setWaInput] = useState('');
   const [isSavingWa, setIsSavingWa] = useState(false);
   const handleSaveWhatsapp = async () => {
@@ -598,15 +529,6 @@ export default function DashPage() {
       patchLoadedTestimonial(id, { aiReplyDraft: undefined });
     }
     catch { shadcnToast({ variant: "destructive", title: "Erro ao descartar" }); }
-  };
-
-  const handleUpdateLocation = async () => {
-    if (!db || !user || !city || !state) return;
-    try {
-      await updateDoc(doc(db, 'businesses', businessId!), { city, state });
-      shadcnToast({ title: "Localização Atualizada" });
-      clearHash();
-    } catch (err) { shadcnToast({ variant: "destructive", title: "Erro ao salvar" }); }
   };
 
   const handleUpdateBusinessInfo = async () => {
@@ -692,7 +614,7 @@ export default function DashPage() {
     return { count: firestoreCount + apiSuggestions.length, label: `Últimos ${period} dias` };
   }, [approvedTestimonials, period, userData, apiSuggestions, periodTestimonialsCount]);
 
-  if (authLoading || userDataLoading || !userData) return <PageSkeleton />;
+  if (needsSetup || authLoading || userDataLoading || !userData) return <PageSkeleton />;
 
   const collectionLink = `${baseUrl}/c/${userData?.companySlug}`;
   const publicPageLink = `${baseUrl}/pp/${userData?.companySlug}`;
@@ -700,7 +622,6 @@ export default function DashPage() {
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
       {showTour && <OnboardingTour steps={tourSteps} onFinish={finishTour} />}
-      {showLocationTour && <OnboardingTour steps={locationTourSteps} onFinish={finishLocationTour} />}
       {currentAnnouncement && !isAnnouncementDismissed && !activeHash && (
         <div className={cn(
           "w-full py-3 flex items-center relative overflow-hidden transition-all duration-500 z-[130] border-b border-white/10",
@@ -763,8 +684,6 @@ export default function DashPage() {
                   {activeHash === 'link-coleta' && 'Link de Coleta'}
                   {activeHash === 'bio' && 'Link in Bio'}
                   {activeHash === 'qr' && 'Cartaz de Balcão'}
-                  {activeHash === 'google-maps' && 'Perfil Comercial'}
-                  {activeHash === 'localizacao' && 'Localização'}
                   {activeHash === 'identidade' && 'Identidade de Marca'}
                 </h1>
                 <p className="text-muted-foreground text-sm font-medium">Configuração Estratégica Proova</p>
@@ -842,61 +761,6 @@ export default function DashPage() {
                       <LinkShareBox url={collectionLink} label="Link de coleta" shareMessage="Conta pra gente como foi seu atendimento:" onCopy={copyToClipboard} onShare={markLinkShared} />
                       <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Imprima e deixe no balcão ou na recepção. O {vocab.cliente} aponta a câmera do celular e avalia em segundos.</p>
                     </div>
-                  </div>
-                )}
-
-                {(activeHash === 'google-maps' || activeHash === 'localizacao') && (
-                  <div className="max-w-2xl mx-auto space-y-8">
-                     <div data-tour="loc-fields" className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                           <Label className="text-[10px] font-black uppercase opacity-60">Cidade Atual</Label>
-                           <Input value={city} onChange={(e) => setCity(e.target.value)} className="h-12 rounded-xl" />
-                        </div>
-                        <div className="space-y-2">
-                           <Label className="text-[10px] font-black uppercase opacity-60">UF</Label>
-                           <Input value={state} maxLength={2} onChange={(e) => setState(e.target.value.toUpperCase())} className="h-12 rounded-xl text-center font-black" />
-                        </div>
-                     </div>
-                     <Button data-tour="loc-save" className="w-full h-14 rounded-xl font-bold" onClick={handleUpdateLocation}>Atualizar Localização</Button>
-                     
-                     <div data-tour="loc-search" className="pt-8 border-t space-y-6">
-                        <Label className="text-[10px] font-black uppercase opacity-60">Vincular Empresa no Google</Label>
-                        <div className="relative">
-                           <Input placeholder={`Pesquise o nome da ${vocab.empresa}...`} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSearchPlaces()} className="h-14 pl-12 rounded-2xl bg-muted/20 border-transparent" />
-                           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/40" />
-                           <Button size="sm" variant="ghost" onClick={handleSearchPlaces} disabled={isSearchingPlaces} className="absolute right-2 top-2 h-10 rounded-xl text-primary">
-                             {isSearchingPlaces ? <Loader2 className="animate-spin" /> : <Navigation className="w-5 h-5" />}
-                           </Button>
-                        </div>
-                        <div className="space-y-2">
-                           {searchResults.map((p) => (
-                             <div key={p.place_id} onClick={() => handleSelectPlace(p)} className="p-4 rounded-xl bg-muted/10 border-2 border-transparent hover:border-primary/20 cursor-pointer transition-all flex items-center justify-between group">
-                                <div className="min-w-0"><p className="font-bold text-sm uppercase break-words">{p.name}</p><p className="text-[10px] text-muted-foreground break-words">{p.address}</p></div>
-                                <ChevronRight className="w-4 h-4 shrink-0 opacity-20 group-hover:opacity-100" />
-                             </div>
-                           ))}
-                        </div>
-
-                        <div className="space-y-3 rounded-2xl border border-dashed border-primary/20 bg-primary/5 p-4">
-                          <p className="text-xs font-black uppercase tracking-tight">Não encontrou sua empresa?</p>
-                          <p className="text-[11px] text-muted-foreground font-medium leading-relaxed">
-                            Se o estabelecimento é novo e ainda não aparece na busca, cole aqui o link de avaliação do seu perfil no Google
-                            (no Google Meu Negócio, use "Pedir avaliações" e copie o link).
-                          </p>
-                          <div className="flex flex-col sm:flex-row gap-2">
-                            <Input
-                              placeholder="https://g.page/r/... ou https://maps.app.goo.gl/..."
-                              value={manualLink}
-                              onChange={(e) => setManualLink(e.target.value)}
-                              onKeyDown={(e) => e.key === 'Enter' && handleSaveManualLink()}
-                              className="h-12 rounded-xl bg-background text-sm font-medium"
-                            />
-                            <Button onClick={handleSaveManualLink} disabled={isSavingLink || !manualLink.trim()} className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] shrink-0">
-                              {isSavingLink ? <Loader2 className="animate-spin w-4 h-4" /> : 'Salvar link'}
-                            </Button>
-                          </div>
-                        </div>
-                     </div>
                   </div>
                 )}
 
