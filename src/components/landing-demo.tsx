@@ -44,10 +44,10 @@ export function HeroNotifications() {
 /** Números que a gente pode afirmar (do próprio produto), com contagem animada. */
 export function FactsStrip() {
   const facts = [
-    { node: <><CountUp to={1} /> toque</>, label: 'para criar a conta com o Google' },
-    { node: <><CountUp to={1} /> min</>, label: 'para o cliente avaliar' },
+    { node: <><CountUp to={1} /> link</>, label: 'para enviar pelo WhatsApp ou compartilhar por QR Code' },
+    { node: <><CountUp to={5} /> min</>, label: 'para explorar a demo do seu segmento' },
     { node: <><CountUp to={7} /> dias</>, label: 'de garantia, com reembolso integral' },
-    { node: <CountUp to={100} suffix="%" />, label: 'das notas do seu link entram na média, até as críticas' },
+    { node: <CountUp to={100} suffix="%" />, label: 'das notas do link contam na média do painel' },
   ];
   return (
     <section aria-label="Resumo" className="w-full pb-14 md:pb-20">
@@ -76,11 +76,11 @@ export function RatingSimulator() {
     <section id="simulador" className="w-full py-20 md:py-24 bg-muted/30 border-y">
       <div className="container px-4 mx-auto max-w-5xl">
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Teste na prática</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Simulação</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Toque nas estrelas e veja <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">o que acontece com a avaliação.</span>
+            Escolha uma nota e veja <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">o que chega à sua equipe.</span>
           </h2>
-          <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">É assim que o seu cliente avalia, e é isto que o Proova faz com cada nota. Em todas, o cliente pode avaliar também no Google.</p>
+          <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">Experimente dar duas estrelas e depois cinco. Em ambos os casos, o cliente pode escolher avaliar também no Google.</p>
         </Reveal>
 
         <div className="grid gap-6 md:grid-cols-2 items-stretch">
@@ -122,33 +122,33 @@ export function RatingSimulator() {
                     <div className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
                       <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-600"><Bell className="w-5 h-5 animate-pop" /></div>
                       <div>
-                        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-600">Alerta no seu celular</p>
+                        <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-600">Exemplo de aviso no Inbox</p>
                         <p className="text-sm font-bold leading-snug">Nova crítica de {shown} estrela{shown > 1 ? 's' : ''}</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <Inbox className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed"><b>Chega direto a você</b>, no Inbox privado, para resolver com o cliente. Não aparece na sua página pública.</p>
+                      <p className="text-sm font-medium leading-relaxed"><b>A crítica fica no Inbox privado.</b> Sua equipe pode ler o relato e decidir como resolver o problema.</p>
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <MessageCircle className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed">Responda em 1 toque pelo WhatsApp, com mensagem pronta. E o convite para avaliar no Google continua disponível para ele, de qualquer nota.</p>
+                      <p className="text-sm font-medium leading-relaxed">Se o cliente deixar o WhatsApp, revise a mensagem sugerida antes de enviar. Ele continua livre para avaliar no Google.</p>
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="rounded-2xl border bg-background p-4 shadow-sm">
                       <Stars n={shown} />
-                      <p className="mt-2 text-sm font-semibold leading-snug">"Atendimento excelente, voltarei com certeza!"</p>
-                      <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliente · depoimento autorizado</p>
+                      <p className="mt-2 text-sm font-semibold leading-snug">“Expliquei o que precisava e a equipe me mostrou duas opções dentro do meu orçamento.”</p>
+                      <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Exemplo fictício para a simulação</p>
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <ShieldCheck className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed"><b>Pode virar prova social</b>: você escolhe exibir na sua página pública, com a autorização do cliente.</p>
+                      <p className="text-sm font-medium leading-relaxed"><b>Com a autorização do cliente,</b> você pode destacar esse relato na sua página pública.</p>
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <ExternalLink className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed">O cliente é convidado a deixar a avaliação também no Google, como qualquer outro.</p>
+                      <p className="text-sm font-medium leading-relaxed">Publicar no Google é uma escolha do cliente. O Proova não faz isso por ele.</p>
                     </div>
                   </>
                 )}
@@ -166,7 +166,7 @@ export function HonestySection() {
   const cards = [
     { icon: Users, title: 'Convite para todos', desc: 'Depois de enviar o depoimento, todo cliente, de qualquer nota, vê o convite opcional para avaliar no Google. Não filtramos por nota.' },
     { icon: Gift, title: 'Sem incentivo por avaliação', desc: 'Não oferecemos prêmio, desconto ou sorteio em troca de avaliar. O Google proíbe avaliações pagas ou incentivadas.' },
-    { icon: BadgeCheck, title: 'Só avaliações reais', desc: 'A IA sugere respostas às avaliações, nunca as escreve em nome do cliente. Depoimento só vai ao ar com a autorização dele.' },
+    { icon: BadgeCheck, title: 'A opinião é do cliente', desc: 'A IA ajuda sua equipe a responder. Quem escreve a avaliação é o cliente.' },
     { icon: Inbox, title: 'Críticas são ouvidas', desc: 'Notas de 1 a 3 chegam ao seu Inbox para você resolver com o cliente. Isso não impede ninguém de avaliar, e a média do painel inclui todas.' },
   ];
   return (
@@ -176,10 +176,10 @@ export function HonestySection() {
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Avaliação honesta</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Prova social que <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">se sustenta.</span>
+            Quem decide a nota <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">é o cliente.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
-            O Google proíbe pedir avaliação só de quem está satisfeito e avaliações pagas. A FTC, autoridade de defesa do consumidor dos EUA, proíbe avaliações falsas e compradas. O Proova AI foi feito para trabalhar dentro dessas regras.
+            O convite para avaliar no Google aparece para todos. Na sua página do Proova, você escolhe quais depoimentos autorizados quer destacar.
           </p>
         </Reveal>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -211,10 +211,10 @@ export function HonestySection() {
 /** Cenas do dia a dia por segmento: o visitante se enxerga usando. */
 export function SegmentsSection() {
   const items = [
-    { icon: HeartPulse, tag: 'Clínicas', title: 'Depois da consulta, um link simples e respeitoso.', desc: 'Quem foi bem atendido conta como foi. Quem ficou com dúvida ou desconforto fala direto com a equipe, antes de levar o assunto para fora.' },
-    { icon: BedDouble, tag: 'Hotéis e pousadas', title: 'O hóspede encantado conta antes do check-out.', desc: 'Quem teve um problema com o chuveiro fala com você enquanto ainda dá para resolver, e não só depois, numa avaliação pública.' },
-    { icon: UtensilsCrossed, tag: 'Restaurantes', title: 'A mesa 12 adorou o prato? O QR Code na mesa faz o resto.', desc: 'Elogio vira depoimento no ato. Atendimento lento vira alerta no seu celular, na hora, e não uma surpresa na semana seguinte.' },
-    { icon: Scissors, tag: 'Salões e estética', title: 'A cliente sai linda. O link chega ainda com o cabelo novo.', desc: 'O melhor momento para um depoimento é o da melhor autoestima. Um toque no WhatsApp e a prova social está a caminho.' },
+    { icon: HeartPulse, tag: 'Clínicas', title: 'Como foi a espera pela consulta?', desc: 'Envie o link depois da visita e pergunte sobre a recepção e o tempo de espera, sem pedir informações de saúde.' },
+    { icon: BedDouble, tag: 'Hotéis e pousadas', title: 'O que faria o hóspede voltar?', desc: 'Compartilhe o link no check-out. Um comentário sobre o silêncio do quarto pode ajudar quem viaja a trabalho a escolher onde ficar.' },
+    { icon: UtensilsCrossed, tag: 'Restaurantes', title: 'O pedido demorou a chegar?', desc: 'Deixe o QR Code junto à conta. Se alguém relatar uma demora, leve o caso para a equipe do turno.' },
+    { icon: Scissors, tag: 'Salões e estética', title: 'Como ficou o corte no dia seguinte?', desc: 'Pergunte pelo WhatsApp. Com autorização, destaque o relato na página que você envia a quem pede um orçamento.' },
   ];
   return (
     <section id="para-quem" className="w-full py-20 md:py-24 bg-muted/20 border-b">
@@ -224,7 +224,7 @@ export function SegmentsSection() {
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
             Veja o Proova no <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">seu dia a dia.</span>
           </h2>
-          <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">O vocabulário, os depoimentos e os exemplos se adaptam ao seu segmento. Escolha o seu na demo e veja.</p>
+          <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">Na demo, escolha o tipo de negócio mais próximo do seu e explore um painel com dados de exemplo.</p>
         </Reveal>
         <div className="grid gap-4 sm:grid-cols-2">
           {items.map((it, idx) => (
