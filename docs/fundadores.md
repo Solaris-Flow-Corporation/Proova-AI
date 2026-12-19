@@ -6,9 +6,9 @@ Crie ofertas recorrentes separadas na Cakto. Configure o preço também nas reno
 
 | Oferta | Preço | URL completa em pay.cakto.com.br | ID exclusivo de data.offer.id |
 |---|---|---|---|
-| Starter | R$ 19,90 ao mês | CAKTO_FOUNDER_STARTER_CHECKOUT | CAKTO_FOUNDER_STARTER_ID |
-| Mensal | R$ 49,90 ao mês | CAKTO_FOUNDER_MONTHLY_CHECKOUT | CAKTO_FOUNDER_MONTHLY_ID |
-| Anual | R$ 499,00 ao ano | CAKTO_FOUNDER_YEARLY_CHECKOUT | CAKTO_FOUNDER_YEARLY_ID |
+| Starter | R$ 19,99 ao mês | CAKTO_FOUNDER_STARTER_CHECKOUT | CAKTO_FOUNDER_STARTER_ID |
+| Mensal | R$ 49,49 ao mês | CAKTO_FOUNDER_MONTHLY_CHECKOUT | CAKTO_FOUNDER_MONTHLY_ID |
+| Anual | R$ 494,99 ao ano | CAKTO_FOUNDER_YEARLY_CHECKOUT | CAKTO_FOUNDER_YEARLY_ID |
 
 Use variáveis de servidor na Vercel. Mantenha CAKTO_FOUNDERS_ENABLED=false até validar. Preserve CAKTO_WEBHOOK_SECRET, Firebase Admin, os três NEXT_PUBLIC_CHECKOUT_* e os CAKTO_*_IDS normais. Não misture os IDs das ofertas com os dos produtos. Mantenha os IDs promocionais depois do encerramento para identificar renovações e estornos.
 

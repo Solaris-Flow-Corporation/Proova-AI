@@ -5,7 +5,7 @@ import type { User } from 'firebase/auth';
 import { useUser } from '@/firebase';
 import { PLAN_PRICE } from '@/lib/pp-plans';
 
-export const promotional = {starter:'R$ 19,90', monthly:'R$ 49,90', yearly:'R$ 499,00'};
+export const promotional = {starter:'R$ 19,99', monthly:'R$ 49,49', yearly:'R$ 494,99'};
 export const selection = {starter:'starter', monthly:'gold', yearly:'enterprise'} as const;
 type State = {enabled:boolean; available:boolean; count?:number; error?:boolean; badge?:string|null};
 const off: State = {enabled:false, available:false};
