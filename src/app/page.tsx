@@ -61,7 +61,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Aurora, Reveal, ScrollProgress, TiltCard } from "@/components/landing-fx";
-import { FactsStrip, HeroNotifications, HonestySection, RatingSimulator, SegmentsSection } from "@/components/landing-demo";
+import { FactsStrip, HonestySection, RatingSimulator, SegmentsSection } from "@/components/landing-demo";
 import { DemoStart } from "@/components/demo-start";
 import { PLAN_PRICE } from "@/lib/pp-plans";
 import { OperatorLine } from '@/components/operator-line';
@@ -202,21 +202,18 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
         <div className="max-w-4xl mx-auto text-center space-y-6">
           <header>
             <div className={cn(
-              "inline-flex items-center text-primary px-4 py-1.5 text-[9px] font-black uppercase tracking-[0.2em] transition-all duration-1000 bg-primary/5 rounded-full border border-primary/10 mb-6",
+              "inline-flex items-center text-primary px-4 py-1.5 text-xs font-bold tracking-wide transition-all duration-1000 bg-primary/5 rounded-full border border-primary/10 mb-6",
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
             )}>
-              Para clínicas, hotéis, restaurantes e salões que vivem de confiança
+              Lançamento · Seja um dos 100 usuários fundadores
             </div>
 
             <h1 className={cn(
               "text-3xl font-extrabold tracking-tight sm:text-4xl md:text-6xl font-headline leading-[1.1] transition-all duration-1000",
               isVisible ? "animate-in fade-in slide-in-from-left-20 opacity-100" : "opacity-0"
             )}>
-              Seu próximo cliente vai ler o que dizem de você{" "}
-              <span className="inline-block relative bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">
-                antes de ligar.
-              </span>
-              <br className="hidden sm:block" /> Faça isso trabalhar a seu favor.
+              Peça avaliações pelo WhatsApp.{" "}
+              <span className="block text-primary">Responda no Google com ajuda da IA.</span>
             </h1>
           </header>
 
@@ -224,34 +221,29 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
             "max-w-2xl mx-auto text-muted-foreground text-sm md:text-xl font-medium leading-relaxed transition-all duration-1000 delay-300",
             isVisible ? "animate-in fade-in slide-in-from-right-20 opacity-100" : "opacity-0"
           )}>
-            Com um link de 1 minuto, seus clientes contam como foi. Quem amou vira prova social. Quem se decepcionou fala com você antes de ir embora. E cada avaliação do Google ganha uma resposta profissional já pronta. Tudo real, de qualquer nota.
+            Envie um link após o atendimento. Seus clientes podem avaliar sem baixar um app. As críticas enviadas pelo link chegam ao seu Inbox privado. Você revisa as respostas sugeridas pela IA antes de publicá-las no Google.
           </p>
 
           <div className={cn(
             "flex flex-col sm:flex-row items-center justify-center gap-3 pt-4 transition-all duration-1000 delay-500",
             isVisible ? "animate-in fade-in slide-in-from-bottom-5 opacity-100" : "opacity-0"
           )}>
-            <GoogleButton cta="hero" label="Continuar com Google" className="relative overflow-hidden w-full sm:w-auto h-14 px-8 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-3 shadow-2xl shadow-primary/30 transition-all hover:scale-105 hover:shadow-primary/50 active:scale-95 bg-white text-zinc-900 border border-zinc-300 hover:bg-zinc-100" />
-            <Button type="button" variant="outline" onClick={() => scrollToSection('como-funciona')} className="w-full sm:w-auto h-14 px-8 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-2">
-              <Play className="w-4 h-4 fill-current" /> Ver como funciona
+            <Button type="button" onClick={() => scrollToSection('planos')} className="w-full sm:w-auto h-14 px-7 rounded-2xl font-bold gap-2">
+              Ver planos a partir de {PLAN_PRICE.starter}/mês
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Button>
+            <DemoStart className="w-full sm:w-auto h-14 px-7 rounded-2xl font-bold gap-2" label="Testar a demo de 5 minutos" />
           </div>
 
-          <div className="pt-1">
-            <DemoStart className="w-full sm:w-auto h-12 px-6 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-2" label="Testar a demo de 5 minutos" />
-          </div>
-
-          <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-[11px] md:text-xs font-bold text-muted-foreground">
-            {["Cadastro em 1 toque", "Garantia de 7 dias", "Sem avaliação comprada ou filtrada"].map((t) => (
-              <li key={t} className="inline-flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-primary" />{t}</li>
-            ))}
-          </ul>
-
-          <p className="text-[10px] md:text-xs text-muted-foreground font-medium">
-            Ao continuar, você aceita os <Link href="/terms" className="underline hover:text-primary">Termos de Uso</Link> e a <Link href="/privacy" className="underline hover:text-primary">Política de Privacidade</Link>. Prefere e-mail? <Link href="/signup" data-cta="hero-email" className="underline hover:text-primary">Criar conta com e-mail</Link>
+          <p className="text-sm text-muted-foreground">
+            Garantia de 7 dias com reembolso integral
           </p>
-
-          <HeroNotifications />
+          <div className="flex flex-wrap justify-center items-center gap-x-6 gap-y-3 text-sm">
+            <button type="button" onClick={() => scrollToSection('como-funciona')} className="inline-flex items-center gap-2 hover:underline">
+              <Play className="w-4 h-4" aria-hidden="true" /> Ver vídeo de 1 minuto
+            </button>
+            <Link href="/signup" data-cta="hero-email" className="underline hover:text-primary">Criar conta com e-mail</Link>
+          </div>
         </div>
       </div>
     </section>
@@ -533,7 +525,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
       description: "Todos os recursos, sem fidelidade.",
       highlight: true,
       benefits: [
-        "Respostas por IA (até 1000 por mês) e resposta automática",
+        "Até 1000 respostas por IA por mês. Resposta automática a depoimentos no Proova. No Google, você revisa e publica.",
         "Busca automática das avaliações do Google",
         "Social Cards Studio (em breve)",
         "Métricas e relatório semanal",
