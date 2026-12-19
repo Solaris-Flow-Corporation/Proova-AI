@@ -57,10 +57,10 @@ export function useCampaign(user?: User | null, poll = true, ready = true, catal
 export function FounderBanner({state}: {state:State}) {
   if (state.count === 100) return <p className="my-4 text-center text-sm">100 de 100 vagas de fundador preenchidas. Novas assinaturas seguem os preços regulares.</p>;
   if (!state.enabled || state.count == null) return null;
-  return <div className="mx-auto my-5 max-w-xl rounded-2xl border border-orange-500/40 bg-orange-500/10 p-4 text-center text-sm">
+  return <div className="mx-auto my-5 max-w-xl rounded-2xl border border-orange-500/40 bg-orange-500/10 [.proova-landing_&]:border-primary/40 [.proova-landing_&]:bg-primary/10 p-4 text-center text-sm">
     <strong>{state.count} de 100 vagas preenchidas</strong>
-    <div className="my-2 h-2 overflow-hidden rounded-full bg-orange-500/20" aria-hidden="true">
-      <div className="h-full bg-orange-600" style={{width:state.count+'%'}} />
+    <div className="my-2 h-2 overflow-hidden rounded-full bg-orange-500/20 [.proova-landing_&]:bg-primary/20" aria-hidden="true">
+      <div className="h-full bg-orange-600 [.proova-landing_&]:bg-primary" style={{width:state.count+'%'}} />
     </div>
     {state.available ? 'Até 45% de desconto. O preço de fundador vale enquanto a mesma assinatura permanecer ativa.' :
       'As vagas restantes estão em checkout. Tente novamente em alguns minutos.'}

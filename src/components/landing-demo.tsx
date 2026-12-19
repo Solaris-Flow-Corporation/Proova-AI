@@ -55,7 +55,7 @@ export function FactsStrip() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-2xl border bg-border shadow-lg shadow-primary/5">
           {facts.map((f, idx) => (
             <Reveal key={f.label} delay={idx * 90} className="bg-card p-5 md:p-6 text-center">
-              <div className="text-2xl md:text-4xl font-black font-headline tracking-tight text-[hsl(var(--lp-orange))]">{f.node}</div>
+              <div className="text-2xl md:text-4xl font-black font-headline tracking-tight text-primary">{f.node}</div>
               <p className="mt-1 text-[10px] md:text-xs font-bold uppercase tracking-wider text-muted-foreground">{f.label}</p>
             </Reveal>
           ))}
@@ -78,7 +78,7 @@ export function RatingSimulator() {
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Simulação</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Escolha uma nota e veja <span className="inline-block lp-ink italic pr-2">o que chega à sua equipe.</span>
+            Escolha uma nota e veja <span className="inline-block text-primary italic pr-2">o que chega à sua equipe.</span>
           </h2>
           <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">Experimente dar duas estrelas e depois cinco. Em ambos os casos, o cliente pode escolher avaliar também no Google.</p>
         </Reveal>
@@ -177,7 +177,7 @@ export function HonestySection() {
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Avaliação honesta</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Quem decide a nota <span className="inline-block lp-ink italic pr-2">é o cliente.</span>
+            Quem decide a nota <span className="inline-block text-primary italic pr-2">é o cliente.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
             O convite para avaliar no Google aparece para todos. Na sua página do Proova, você escolhe quais depoimentos autorizados quer destacar.
@@ -200,8 +200,8 @@ export function HonestySection() {
         </div>
         <p className="mt-8 text-center text-[11px] md:text-xs text-muted-foreground font-medium leading-relaxed">
           As regras mudam e cada empresa é responsável pelo uso. Confira as políticas oficiais:{' '}
-          <a className="underline hover:text-accent-foreground" href="https://support.google.com/contributionpolicy/answer/7400114" target="_blank" rel="noopener noreferrer">Google Maps</a>{' '}e{' '}
-          <a className="underline hover:text-accent-foreground" href="https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers" target="_blank" rel="noopener noreferrer">FTC (EUA)</a>.
+          <a className="underline hover:text-primary" href="https://support.google.com/contributionpolicy/answer/7400114" target="_blank" rel="noopener noreferrer">Google Maps</a>{' '}e{' '}
+          <a className="underline hover:text-primary" href="https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers" target="_blank" rel="noopener noreferrer">FTC (EUA)</a>.
           Não é aconselhamento jurídico.
         </p>
       </div>
@@ -223,7 +223,7 @@ export function SegmentsSection() {
         <Reveal className="text-center space-y-3 mb-10 md:mb-14">
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground">Para quem vive de confiança</p>
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Veja o Proova no <span className="inline-block lp-ink italic pr-2">seu dia a dia.</span>
+            Veja o Proova no <span className="inline-block text-primary italic pr-2">seu dia a dia.</span>
           </h2>
           <p className="max-w-xl mx-auto text-sm md:text-base text-muted-foreground font-medium">Na demo, escolha o tipo de negócio mais próximo do seu e explore um painel com dados de exemplo.</p>
         </Reveal>
