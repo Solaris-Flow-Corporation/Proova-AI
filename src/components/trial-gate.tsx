@@ -23,8 +23,8 @@ const LOCKED = ['/dash', '/metrics', '/settings', '/ppeditor', '/private', '/soc
 
 const COPY = {
   no_plan: {
-    title: 'Falta só escolher seu plano',
-    text: 'Sua conta foi criada. O Proova AI é um serviço pago: para usar o painel e colocar o seu link de coleta e a página pública no ar, ative um plano. Seus dados ficam guardados na conta.',
+    title: 'Nenhum plano ativo',
+    text: 'Seu cadastro está salvo. Escolha um plano para começar a usar o Proova AI. O acesso será liberado após a confirmação do pagamento.',
   },
   trial_ended: {
     title: 'Seu teste terminou',
@@ -99,7 +99,7 @@ export function TrialGate({children}: {children: React.ReactNode}) {
   const reason = lockReason(u);
   if (!reason) return <>{children}</>;
   const copy = COPY[reason];
-  if (pathname === '/dash' && reason === 'no_plan') return <UnpaidDashboard email={u.email} />;
+  if (pathname === '/dash' && reason === 'no_plan') return <NoPlanGate email={u.email} />;
   return <GateScreen copy={copy} email={u.email} pathname={pathname} />;
 }
 
@@ -224,31 +224,13 @@ function GateScreen({ copy, email, pathname }: { copy: { title: string; text: st
 }
 
 /** A seta de voltar não é um retorno da Cakto. Nenhuma URL libera o painel pago. */
-function UnpaidDashboard({email}: {email?: string}) {
+function NoPlanGate({email}: {email?: string}) {
   const router = useRouter();
   const params = useSearchParams();
   const entry = dashboardEntry(params.toString());
   useEffect(() => {
     if (entry !== 'plans' && entry !== 'payment') router.replace(chosenRoute('/pricing'));
   }, [entry, router]);
-  if (entry === 'plans') {
-    return <main className="min-h-screen bg-background px-5 py-12">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-headline text-3xl font-bold">Painel de controle</h1>
-          <span className="rounded-full bg-muted px-4 py-2 text-sm font-semibold">Sem plano ativo</span>
-        </header>
-        <section className="space-y-5 rounded-3xl border bg-card p-6 sm:p-9">
-          <h2 className="text-xl font-bold">Sua conta está pronta</h2>
-          <p>Escolha um plano para começar a coletar avaliações. Seus dados de cadastro estão salvos.</p>
-          <div className="flex flex-wrap items-center gap-5">
-            <Button asChild><Link href="/pricing">Ver planos <ArrowRight className="h-4 w-4" /></Link></Button>
-            <Link href="/support" className="text-sm underline">Falar com o suporte</Link>
-          </div>
-        </section>
-      </div>
-    </main>;
-  }
-  if (entry === 'payment') return <GateScreen copy={COPY.no_plan} email={email} pathname="/dash" />;
+  if (entry === 'plans' || entry === 'payment') return <GateScreen key={entry} copy={COPY.no_plan} email={email} pathname="/dash" />;
   return <div role="status" className="grid min-h-screen place-items-center">Carregando planos…</div>;
 }
