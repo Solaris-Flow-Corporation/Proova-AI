@@ -94,7 +94,7 @@
   }
   #landing-root .lp-reveal[data-seen="false"] { opacity: 0; }
   #landing-root .lp-track[data-seen="true"] { animation: lp-draw 1.25s var(--lp-ease); }
-  #landing-root .lp-reveal[data-seen]:focus-within { opacity: 1; animation: none; }
+  #landing-root .lp-reveal[data-seen="false"]:focus-within { opacity: 1; animation: none; }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
