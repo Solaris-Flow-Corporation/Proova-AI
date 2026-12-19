@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
+import { OperatorLine } from '@/components/operator-line';
 import Image from 'next/image';
 import { 
   BookOpen, 
@@ -258,6 +259,7 @@ export default function ManualPage() {
             <Link href="/terms" className="text-[8px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Termos</Link>
             <Link href="/privacy" className="text-[8px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">Privacidade</Link>
           </div>
+          <div className="pt-3"><OperatorLine /></div>
         </div>
       </footer>
     </div>

@@ -4,6 +4,7 @@ import { trialDaysLeft } from '@/lib/trial';
 import { trackEvent } from '@/lib/track';
 import React, { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
+import { OperatorLine } from '@/components/operator-line';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -504,6 +505,7 @@ export default function PricingPage() {
              <Link href="/terms" className="text-[8px] font-bold uppercase text-muted-foreground hover:text-primary transition-colors">Termos</Link>
              <Link href="/privacy" className="text-[8px] font-bold uppercase text-muted-foreground hover:text-primary transition-colors">Privacidade</Link>
           </div>
+          <div className="pt-2"><OperatorLine /></div>
         </div>
       </footer>
     </div>

@@ -64,6 +64,7 @@ import { Aurora, Reveal, ScrollProgress, TiltCard } from "@/components/landing-f
 import { FactsStrip, HeroNotifications, HonestySection, RatingSimulator, SegmentsSection } from "@/components/landing-demo";
 import { DemoStart } from "@/components/demo-start";
 import { PLAN_PRICE } from "@/lib/pp-plans";
+import { OperatorLine } from '@/components/operator-line';
 
 // --- SUB-COMPONENTS ---
 
@@ -653,6 +654,7 @@ const Footer = () => {
             <Link href="/privacy" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-2"><Lock className="w-4 h-4" /> Política de Privacidade</Link>
           </div>
           <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.3em] opacity-40">© 2026 PROOVA TECHNOLOGY - GESTÃO DE REPUTAÇÃO E IA</p>
+          <OperatorLine />
         </nav>
       </div>
     </footer>
