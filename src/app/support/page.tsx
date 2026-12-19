@@ -345,7 +345,8 @@ export default function SupportPage() {
           const r = tk ? await supportAiAction(tk, { message: userMsg, history, userName: firstName, plan: membershipLabel }) : null;
           if (r && r.ok) {
             botResponse = r.response;
-            offerTicket = !activeTicket;
+            // Só oferece o chamado quando a IA diz que não consegue resolver.
+            offerTicket = r.needsHuman && !activeTicket;
             reason = r.reason;
           } else {
             botResponse = (r && !r.ok ? r.error : 'Não consegui responder agora.');
