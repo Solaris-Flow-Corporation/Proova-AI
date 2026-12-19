@@ -107,7 +107,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
           <ThemeToggle className="border-none bg-transparent shadow-none hover:bg-transparent" />
           
           <div className="hidden sm:flex items-center gap-6">
-            <Link href="/login" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors">Acesso Membro</Link>
+            <Link href="/login" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors">Acesso Membro</Link>
             <GoogleButton cta="nav" label="Entrar com Google" className="font-black uppercase tracking-widest shadow-lg px-4 h-9 text-[9px] rounded-xl gap-2 bg-white text-zinc-900 border border-zinc-300 hover:bg-zinc-100" />
           </div>
 
@@ -147,7 +147,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
                       <SheetCloseUI asChild key={item.id}>
                         <button 
                           onClick={() => scrollToSection(item.id)}
-                          className="w-full flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest hover:text-accent-foreground transition-colors py-3.5 text-left"
+                          className="w-full flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest hover:text-primary transition-colors py-3.5 text-left"
                         >
                           <div className="p-2 rounded-lg bg-primary/5 text-primary">
                             <item.icon className="w-4 h-4" />
@@ -172,7 +172,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
                             key={link.href}
                             href={link.href}
                             onClick={() => setIsMenuOpen(false)}
-                            className="text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground hover:text-accent-foreground transition-colors py-2 px-1"
+                            className="text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors py-2 px-1"
                           >
                             {link.label}
                           </Link>
@@ -211,7 +211,7 @@ const HeroSection = ({ scrollToSection }: { scrollToSection: (id: string) => voi
 
             <h1 className="text-[clamp(2rem,8.5vw,3.5rem)] lg:text-[clamp(2.7rem,4.25vw,3.5rem)] font-extrabold tracking-tight font-headline leading-[1.06] text-balance">
               Recebeu um elogio?{" "}
-              <span className="block lp-ink">Leve essa recomendação ao próximo cliente.</span>
+              <span className="block text-primary">Leve essa recomendação ao próximo cliente.</span>
             </h1>
           </header>
 
@@ -234,7 +234,7 @@ const HeroSection = ({ scrollToSection }: { scrollToSection: (id: string) => voi
             <button type="button" onClick={() => scrollToSection('como-funciona')} className="inline-flex items-center gap-2 hover:underline">
               <Play className="w-4 h-4" aria-hidden="true" /> Ver vídeo de 1 minuto
             </button>
-            <Link href="/signup" data-cta="hero-email" className="underline hover:text-accent-foreground">Criar conta com e-mail</Link>
+            <Link href="/signup" data-cta="hero-email" className="underline hover:text-primary">Criar conta com e-mail</Link>
           </div>
         </div>
         <Reveal delay={120} className="lp-screen relative mx-auto w-full min-w-0 max-w-2xl">
@@ -370,7 +370,7 @@ function AgitationSection() {
       <div className="container px-4 mx-auto text-center space-y-16">
         <Reveal as="header" className="space-y-4">
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight leading-tight">
-            Depois do atendimento, <span className="lp-ink italic pr-1">a conversa continua.</span>
+            Depois do atendimento, <span className="text-primary italic pr-1">a conversa continua.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-muted-foreground dark:text-zinc-400 text-sm md:text-base font-medium">Um elogio pode ajudar na próxima venda. Uma crítica pode mostrar onde sua equipe precisa agir. Veja como aproveitar cada resposta.</p>
         </Reveal>
@@ -418,7 +418,7 @@ function PillarsSection() {
       <div className="max-w-6xl px-5 mx-auto grid lg:grid-cols-[2fr_3fr] lg:gap-16 items-start">
         <Reveal as="header" className="text-center lg:text-left space-y-4 mb-14">
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">
-            Do primeiro pedido <span className="lp-ink italic pr-2">à primeira resposta.</span>
+            Do primeiro pedido <span className="text-primary italic pr-2">à primeira resposta.</span>
           </h2>
         </Reveal>
         
@@ -465,7 +465,7 @@ function VersatilitySection() {
       <div className="container px-4 mx-auto max-w-5xl">
         <Reveal as="header" className="text-center space-y-3 mb-12">
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline leading-tight tracking-tight">
-            Vai enviar um orçamento? <span className="lp-ink italic pr-2">Inclua os depoimentos.</span>
+            Vai enviar um orçamento? <span className="text-primary italic pr-2">Inclua os depoimentos.</span>
           </h2>
           <p className="max-w-2xl mx-auto text-sm md:text-base text-muted-foreground font-medium">
             Escolha relatos que respondam às dúvidas mais comuns sobre prazo, atendimento ou qualidade. Compartilhe a mesma página na bio do Instagram e no seu site.
@@ -542,7 +542,7 @@ function PricingSection() {
     <section id="planos" className="w-full py-20 md:py-24 bg-primary/5 border-b">
       <div className="container px-4 mx-auto max-w-6xl">
         <Reveal as="header" className="text-center space-y-3 mb-12">
-          <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">Qual plano combina com <span className="lp-ink italic pr-2">a sua rotina?</span></h2>
+          <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">Qual plano combina com <span className="text-primary italic pr-2">a sua rotina?</span></h2>
           <p className="text-sm md:text-base text-muted-foreground font-medium">Comece pelo Starter para reunir depoimentos. Se quiser buscar automaticamente novas avaliações do Google, escolha o Proova AI mensal ou anual.</p>
         </Reveal>
         <FounderBanner state={campaign} />
@@ -600,7 +600,7 @@ const FaqSection = ({active}: {active:boolean}) => (
   <section id="perguntas" className="w-full py-16 md:py-20 bg-muted/20">
     <div className="max-w-6xl mx-auto px-5 grid lg:grid-cols-[1fr_2fr] gap-8 items-start">
       <header className="text-center lg:text-left">
-        <h2 className="text-2xl md:text-3xl font-extrabold font-headline tracking-tight">Perguntas <span className="lp-ink italic pr-1">frequentes</span></h2>
+        <h2 className="text-2xl md:text-3xl font-extrabold font-headline tracking-tight">Perguntas <span className="text-primary italic pr-1">frequentes</span></h2>
       </header>
       <div className="space-y-2">
         {FAQ_ITEMS.filter(item => active || !item.q.includes("fundadores")).map((item) => (
@@ -627,10 +627,10 @@ const Footer = () => {
         </div>
         <nav className="space-y-8">
           <div className="flex flex-wrap justify-center gap-8 md:gap-12">
-            <Link href="/pricing" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors">Planos SaaS</Link>
-            <Link href="/login" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors">Login Membro</Link>
-            <Link href="/terms" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors flex items-center gap-2"><Scale className="w-4 h-4" /> Termos de Uso</Link>
-            <Link href="/privacy" className="text-[10px] font-black uppercase tracking-widest hover:text-accent-foreground transition-colors flex items-center gap-2"><Lock className="w-4 h-4" /> Política de Privacidade</Link>
+            <Link href="/pricing" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors">Planos SaaS</Link>
+            <Link href="/login" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors">Login Membro</Link>
+            <Link href="/terms" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-2"><Scale className="w-4 h-4" /> Termos de Uso</Link>
+            <Link href="/privacy" className="text-[10px] font-black uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-2"><Lock className="w-4 h-4" /> Política de Privacidade</Link>
           </div>
           <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.3em]">© 2026 PROOVA TECHNOLOGY - GESTÃO DE REPUTAÇÃO E IA</p>
           <OperatorLine />
@@ -733,13 +733,13 @@ export default function Home() {
         <FaqSection active={!!state?.enabled} />
         
         <section id="cta-final-section" className="relative w-full py-20 md:py-28 bg-stone-950 text-white overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-r from-amber-950/40 via-stone-950 to-primary/10" />
+          <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-stone-950 to-primary/10" />
           <div aria-hidden className="pointer-events-none absolute -top-20 right-10 h-72 w-72 rounded-full bg-primary/25 blur-[100px] animate-orb-slow" />
-          <div aria-hidden className="pointer-events-none absolute -bottom-24 left-10 h-64 w-64 rounded-full bg-amber-500/15 blur-[100px] animate-orb-slow [animation-delay:-8s]" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-24 left-10 h-64 w-64 rounded-full bg-primary/15 blur-[100px] animate-orb-slow [animation-delay:-8s]" />
           <div className="container relative z-10 px-4 mx-auto text-center space-y-10">
             <Reveal as="header" className="space-y-4">
               <h2 className="text-3xl md:text-5xl font-extrabold font-headline tracking-tight leading-tight">
-                No próximo atendimento, <span className="text-orange-400 italic">peça uma avaliação.</span>
+                No próximo atendimento, <span className="text-primary italic">peça uma avaliação.</span>
               </h2>
               <p className="max-w-lg mx-auto text-sm md:text-lg font-medium text-white/80">
                 Comece com um cliente. Envie seu link pelo WhatsApp e pergunte como foi a experiência. A primeira resposta já pode mostrar o que vale repetir ou melhorar.

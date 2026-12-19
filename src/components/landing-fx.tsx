@@ -139,7 +139,7 @@ export function ScrollProgress() {
   }, []);
   return (
     <div aria-hidden className="fixed top-0 left-0 right-0 h-[3px] z-[110] pointer-events-none">
-      <div className="h-full origin-left bg-gradient-to-r from-primary via-amber-300 to-primary" style={{ transform: `scaleX(${p})` }} />
+      <div className="h-full origin-left bg-primary" style={{ transform: `scaleX(${p})` }} />
     </div>
   );
 }
@@ -155,8 +155,8 @@ export function VideoBackdrop() {
               d={`M-10 ${90 - i * 9} C200 ${-130 + i * 9}, 375 ${165 - i * 4}, 610 ${-20 + i * 7}`} />
           ))}
         </g>
-        <path fill="#ffe768" opacity=".24" d="M0 330C180 570 370 280 600 444V480H0Z" />
-        <path fill="#fff2cb" opacity=".24" d="M0 435C200 360 310 574 600 352V480H0Z" />
+        <path fill="white" opacity=".14" d="M0 330C180 570 370 280 600 444V480H0Z" />
+        <path fill="white" opacity=".22" d="M0 435C200 360 310 574 600 352V480H0Z" />
         <g stroke="white" strokeWidth="1" opacity=".38">
           {Array.from({ length: 9 }, (_, i) => (
             <path key={i} d={`M-10 ${421 + i * 8} C130 320, 380 ${585 - i * 6}, 610 ${337 + i * 14}`} />
