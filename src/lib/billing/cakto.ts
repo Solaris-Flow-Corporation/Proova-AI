@@ -12,6 +12,17 @@ function ids(env: string | undefined): string[] {
   return (env || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 }
 
+export const founderKeys = {starter: 'STARTER', gold: 'MONTHLY', enterprise: 'YEARLY'} as const;
+
+export function founderPlan(data: Json, env: Record<string, string | undefined> = process.env): Plan | null {
+  // O mesmo produto pode ter ofertas convencionais e promocionais.
+  const id = String(data.offer?.id ?? '').trim();
+  if (!id) return null;
+  const matches = (Object.keys(founderKeys) as Plan[]).filter(plan =>
+    env['CAKTO_FOUNDER_' + founderKeys[plan] + '_ID']?.trim() === id);
+  return matches.length === 1 ? matches[0] : null;
+}
+
 /** Todos os identificadores do que foi comprado (produto, oferta, link de checkout). */
 function purchaseKeys(data: Json): string[] {
   const keys = [data.product?.id, data.product?.short_id, data.offer?.id, String(data.checkoutUrl || '').split('/').pop()];
@@ -25,6 +36,8 @@ function purchaseKeys(data: Json): string[] {
  * 2) Se não houver ID configurado, pelo nome do produto/oferta.
  */
 export function resolvePlan(data: Json, env: Record<string, string | undefined> = process.env): Plan | null {
+  const founder = founderPlan(data, env);
+  if (founder) return founder;
   const keys = purchaseKeys(data);
   const lists: Array<[Plan, string[]]> = [
     ['starter', ids(env.CAKTO_STARTER_IDS)],

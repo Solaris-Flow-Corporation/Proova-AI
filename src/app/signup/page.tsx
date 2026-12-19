@@ -1,4 +1,5 @@
 'use client';
+import { chosenRoute } from '@/components/founders';
 
 import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
 import { createBusiness, BUSINESS_TYPES } from '@/lib/business';
@@ -77,7 +78,7 @@ export default function SignupPage() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      router.replace('/dash');
+      router.replace(chosenRoute('/dash'));
     }
   }, [user, authLoading, router]);
 
@@ -183,7 +184,8 @@ export default function SignupPage() {
     try {
       const { isNew, userData, user } = await continueWithGoogle(auth, db);
       toast({ title: isNew ? 'Bem-vindo!' : 'Bem-vindo de volta!', description: isNew ? 'Conta criada. Escolha seu plano para começar.' : undefined });
-      router.push(await postLoginPath(db, user, isNew, userData));
+      const next = await postLoginPath(db, user, isNew, userData);
+      router.push(next.startsWith('/private') ? next : chosenRoute(next));
     } catch (error: any) {
       if (!isGoogleCancel(error)) {
         console.error(error);
@@ -273,7 +275,7 @@ export default function SignupPage() {
       
       trackEvent('signup_done');
       toast({ title: "Conta Criada!", description: "Bem-vindo à nova era da prova social." });
-      router.push('/pricing');
+      router.push(chosenRoute('/pricing'));
     } catch (error: any) {
       const friendly: Record<string, string> = {
         'auth/email-already-in-use': "Este e-mail já possui uma conta. Faça login ou redefina a senha.",

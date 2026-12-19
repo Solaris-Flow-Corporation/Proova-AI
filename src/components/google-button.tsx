@@ -1,4 +1,5 @@
 'use client';
+import { chosenRoute } from '@/components/founders';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -39,7 +40,7 @@ export function GoogleButton({
     if (loading || !auth || !db) return;
     trackEvent('signup_click', `google-${cta}`);
 
-    if (auth.currentUser) { router.push('/dash'); return; }
+    if (auth.currentUser) { router.push(chosenRoute('/dash')); return; }
 
     if (isInAppBrowser()) {
       try { await navigator.clipboard.writeText(window.location.origin); } catch { /* ignore */ }
@@ -54,7 +55,8 @@ export function GoogleButton({
     try {
       const { isNew, userData, user } = await continueWithGoogle(auth, db);
       toast({ title: isNew ? 'Conta criada!' : 'Bem-vindo de volta!', description: isNew ? 'Escolha seu plano para começar.' : undefined });
-      router.push(await postLoginPath(db, user, isNew, userData));
+      const next = await postLoginPath(db, user, isNew, userData);
+      router.push(next.startsWith('/private') ? next : chosenRoute(next));
     } catch (e: any) {
       if (!isGoogleCancel(e)) {
         console.error('[google]', e?.code || e);

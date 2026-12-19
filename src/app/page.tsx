@@ -63,6 +63,8 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { Reveal, ScrollProgress, TiltCard } from "@/components/landing-fx";
 import { FactsStrip, HonestySection, RatingSimulator, SegmentsSection } from "@/components/landing-demo";
 import { DemoStart } from "@/components/demo-start";
+import { useContext } from 'react';
+import { Campaign, FounderBanner, OfferPrice, promotional, selection, rememberPlan, chosenRoute, useCampaign } from '@/components/founders';
 import { PLAN_PRICE } from "@/lib/pp-plans";
 import { OperatorLine } from '@/components/operator-line';
 
@@ -195,6 +197,7 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
 };
 
 const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrollToSection: (id: string) => void }) => {
+  const campaign = useContext(Campaign);
   return (
     <section className="relative isolate w-full border-b border-border/60 bg-background">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_45%,hsl(var(--primary)/0.14),transparent_55%)]" />
@@ -207,7 +210,7 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
             )}>
               <Sparkles aria-hidden="true" className="w-4 h-4 shrink-0" />
-              Lançamento · Seja um dos 100 usuários fundadores
+              {campaign.available ? 'Lançamento · Seja um dos 100 usuários fundadores' : 'Proova AI · Avaliações para negócios locais'}
             </div>
 
             <h1 className={cn(
@@ -231,7 +234,7 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
             isVisible ? "animate-in fade-in slide-in-from-bottom-5 opacity-100" : "opacity-0"
           )}>
             <Button type="button" onClick={() => scrollToSection('planos')} className="w-full sm:w-auto min-h-12 h-auto py-3 px-3 whitespace-normal rounded-xl text-xs sm:text-sm bg-orange-700 hover:bg-orange-800 text-white shadow-lg shadow-orange-900/10 font-bold gap-2">
-              Ver planos a partir de {PLAN_PRICE.starter}/mês
+              Ver planos a partir de {campaign.available ? promotional.starter : PLAN_PRICE.starter}/mês
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Button>
             <DemoStart className="w-full sm:w-auto h-12 px-4 rounded-xl border-foreground/20 font-bold gap-2" label="Testar demo grátis de 5 min" />
@@ -509,11 +512,13 @@ const VersatilitySection = forwardRef<HTMLElement, { isVisible: boolean }>(({ is
 VersatilitySection.displayName = "VersatilitySection";
 
 const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisible }, ref) => {
+  const campaign = useContext(Campaign);
+  const prices = campaign.available ? promotional : PLAN_PRICE;
   const plans = [
     {
       id: 'starter',
       name: "Starter",
-      price: PLAN_PRICE.starter,
+      price: prices.starter,
       period: "/mês",
       description: "Para uma empresa que quer começar a coletar avaliações.",
       highlight: false,
@@ -528,7 +533,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
     {
       id: 'monthly',
       name: "Proova AI mensal",
-      price: PLAN_PRICE.monthly,
+      price: prices.monthly,
       period: "/mês",
       description: "Para acompanhar avaliações do Google e gerenciar até 5 empresas.",
       highlight: true,
@@ -546,14 +551,14 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
     {
       id: 'yearly',
       name: "Proova AI anual",
-      price: PLAN_PRICE.yearly,
+      price: prices.yearly,
       period: "/ano",
-      description: "Os recursos do plano completo por cerca de R$ 75,00 ao mês, em cobrança anual.",
+      description: campaign.available ? "Equivale a R$ 41,58/mês, com cobrança anual." : "Os recursos do plano completo por cerca de R$ 75,00 ao mês, em cobrança anual.",
       highlight: false,
       benefits: [
         "Tudo do plano mensal",
         "Cobrança recorrente anual",
-        "Economia de R$ 179,89 em relação a 12 mensalidades",
+        campaign.available ? "Economia de R$ 99,80 em relação a 12 mensalidades" : "Economia de R$ 179,89 em relação a 12 mensalidades",
         "Preço travado por 12 meses",
       ],
     },
@@ -566,6 +571,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
           <h2 className="text-3xl md:text-4xl font-extrabold font-headline tracking-tight">Qual plano combina com <span className="text-orange-700 dark:text-orange-400 italic pr-2">a sua rotina?</span></h2>
           <p className="text-sm md:text-base text-muted-foreground font-medium">Comece pelo Starter para reunir depoimentos. Se quiser buscar automaticamente novas avaliações do Google, escolha o Proova AI mensal ou anual.</p>
         </header>
+        <FounderBanner state={campaign} />
         <div className="grid gap-6 lg:grid-cols-3 max-lg:max-w-lg max-w-6xl mx-auto items-stretch">
           {plans.map((plan, idx) => (
             <Reveal key={plan.id} delay={idx * 120} className="h-full"><TiltCard className="h-full rounded-2xl" max={2}><div style={{ transformStyle: "preserve-3d" }} className={cn("relative flex h-full flex-col rounded-3xl border p-6 xl:p-8 bg-background shadow-sm hover:shadow-lg transition-shadow", plan.highlight ? "border-primary ring-1 ring-primary" : "border-b-border")}>
@@ -574,6 +580,7 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
               )}
               <h3 style={{ transform: "translateZ(26px)" }} className="text-lg font-bold font-headline">{plan.name}</h3>
               <p className="mt-1 text-xs text-muted-foreground font-medium min-h-[2.5rem]">{plan.description}</p>
+              {campaign.available && <OfferPrice plan={plan.id} />}
               <p style={{ transform: "translateZ(44px)" }} className="mt-4 flex items-baseline gap-1 drop-shadow-[0_8px_10px_rgb(0_0_0/0.15)]">
                 <span className="text-4xl font-extrabold tracking-tight">{plan.price}</span>
                 <span className="text-sm text-muted-foreground font-medium">{plan.period}</span>
@@ -586,13 +593,14 @@ const PricingSection = forwardRef<HTMLElement, { isVisible: boolean }>(({ isVisi
                   </li>
                 ))}
               </ul>
-              <div style={{ transform: "translateZ(34px)" }} className="mt-8 block">
-                <GoogleButton cta={`plano-${plan.id}`} label="Entrar com Google" logo={false} variant={plan.highlight ? "default" : "outline"} className="w-full h-12 rounded-xl text-xs font-bold uppercase tracking-wide gap-2" />
+              <div style={{ transform: "translateZ(34px)" }} className="mt-8 block" onClickCapture={() => rememberPlan(selection[plan.id as keyof typeof selection], campaign.available)}>
+                <GoogleButton cta={`plano-${plan.id}`} label={campaign.available ? 'Quero ser fundador' : 'Entrar com Google'} logo={campaign.available} variant={plan.highlight ? "default" : "outline"} className="w-full h-12 rounded-xl text-xs font-bold uppercase tracking-wide gap-2" />
+                <Link className="block text-center text-xs underline mt-3" href="/signup">Criar conta com e-mail</Link>
               </div>
             </div></TiltCard></Reveal>
           ))}
         </div>
-        <p className="mt-6 text-center text-xs text-muted-foreground font-medium">Após entrar, selecione o plano e use o mesmo e-mail no pagamento. Você tem 7 dias para pedir o reembolso integral.</p>
+        <p className="mt-6 text-center text-xs text-muted-foreground font-medium">Entre pelo Google ou cadastre seu e-mail. Confirme o plano e use o mesmo e-mail no pagamento. Você tem 7 dias para pedir o reembolso integral.</p>
       </div>
     </section>
   );
@@ -601,7 +609,7 @@ PricingSection.displayName = "PricingSection";
 
 const FAQ_ITEMS = [
   { q: "Posso experimentar antes de pagar?", a: "Sim. Use a demo gratuita de 5 minutos para explorar o painel com dados de exemplo. Para usar o Proova com sua empresa, escolha um plano pago." },
-  { q: "O que significa ser um dos 100 usuários fundadores?", a: "Estamos lançando o Proova AI e queremos reunir os primeiros 100 assinantes. Quem entrar nessa fase pode enviar sugestões para contato@useproovaai.com.br. Valem os preços e recursos do plano escolhido." },
+  { q: "O que significa ser um dos 100 usuários fundadores?", a: "Estamos lançando o Proova AI e queremos reunir os primeiros 100 assinantes. Quem entrar nessa fase pode enviar sugestões para contato@useproovaai.com.br. O preço promocional vale enquanto a mesma assinatura permanecer ativa. Cancelar ou mudar de plano encerra a condição. As vagas contam apenas após aprovação do pagamento." },
   { q: "Qual é a diferença entre o Starter e o plano completo?", a: "O Starter atende uma empresa e inclui até 10 respostas por IA ao mês. O completo atende até 5 empresas, inclui até 1.000 respostas por IA ao mês e busca novas avaliações do Google automaticamente." },
   { q: "Meu cliente precisa instalar um app?", a: "Não. Ele abre o link ou lê o QR Code, escolhe uma nota e escreve o comentário pelo navegador, sem criar conta no Proova." },
   { q: "Uma avaliação no Proova aparece automaticamente no Google?", a: "Não. Depois de enviar o depoimento, qualquer cliente pode escolher avaliar também no Google, independentemente da nota." },
@@ -615,14 +623,14 @@ const FAQ_ITEMS = [
   { q: "Posso cancelar quando quiser?", a: "Sim. A assinatura se renova a cada mês ou ano, conforme o plano. Cancele sem multa pela Cakto ou pelo e-mail contato@useproovaai.com.br. O acesso pago termina quando o cancelamento é processado." },
 ];
 
-const FaqSection = () => (
+const FaqSection = ({active}: {active:boolean}) => (
   <section id="perguntas" className="w-full py-16 md:py-20 bg-muted/20">
     <div className="max-w-6xl mx-auto px-5 grid lg:grid-cols-[1fr_2fr] gap-8 items-start">
       <header className="text-center lg:text-left">
         <h2 className="text-2xl md:text-3xl font-extrabold font-headline tracking-tight">Perguntas <span className="text-orange-700 dark:text-orange-400 italic pr-1">frequentes</span></h2>
       </header>
       <div className="space-y-2">
-        {FAQ_ITEMS.map((item) => (
+        {FAQ_ITEMS.filter(item => active || !item.q.includes("fundadores")).map((item) => (
           <details key={item.q} className="group rounded-xl border bg-card px-4 py-3 transition-colors hover:border-primary/30 open:border-primary/40 open:shadow-md">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs md:text-sm font-bold">
               {item.q}
@@ -661,6 +669,7 @@ const Footer = () => {
 
 export default function Home() {
   const { user, loading } = useUser();
+  const {state} = useCampaign();
   const router = useRouter();
 
   const [isHeroVisible, setIsHeroVisible] = useState(false);
@@ -705,7 +714,7 @@ export default function Home() {
       iframe.style.transform = 'scale(0.9)';
       iframe.style.left = '8px';
     }
-    iframe.allowTransparency = 'true';
+    iframe.setAttribute('allowtransparency', 'true');
     document.body.appendChild(iframe);
 
     // Cleanup: Remove o widget ao navegar para outra página
@@ -766,7 +775,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!loading && user) router.replace('/dash');
+    if (!loading && user) router.replace(chosenRoute('/dash'));
   }, [user, loading, router]);
 
   const scrollToSection = (id: string) => {
@@ -787,7 +796,7 @@ export default function Home() {
     <div id="landing-root" className="flex flex-col min-h-screen bg-background text-foreground font-body overflow-x-hidden">
       <ScrollProgress />
       <Navigation isScrolled={isScrolled} isMenuOpen={isMenuOpen} setIsMenuOpen={setIsMenuOpen} scrollToSection={scrollToSection} />
-      <main className="flex-1 pt-20">
+      <Campaign.Provider value={state ?? {enabled:false,available:false}}><main className="flex-1 pt-20">
         <HeroSection isVisible={isHeroVisible} scrollToSection={scrollToSection} />
 
         <FactsStrip />
@@ -798,7 +807,7 @@ export default function Home() {
         <SegmentsSection />
         <VersatilitySection ref={versatilityRef} isVisible={isVersatilityVisible} />
         <PricingSection ref={pricingRef} isVisible={isPricingVisible} />
-        <FaqSection />
+        <FaqSection active={!!state?.enabled} />
         
         <section id="cta-final-section" className="relative w-full py-20 md:py-28 bg-[hsl(220_8%_6%)] text-white overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-[hsl(220_8%_4%)] via-[hsl(220_8%_6%)]/80 to-primary/10" />
@@ -814,10 +823,10 @@ export default function Home() {
               </p>
             </header>
             <GoogleButton cta="cta-final" label="Continuar com Google" size="lg" className="w-full sm:w-auto h-14 md:h-16 px-10 rounded-xl text-sm md:text-base font-bold gap-3 shadow-2xl shadow-primary/30 hover:scale-105 hover:shadow-primary/50 active:scale-95 transition-all bg-white text-black hover:bg-white/90 border-none" />
-            <p className="text-xs md:text-sm font-bold text-white/70">Planos a partir de {PLAN_PRICE.starter}/mês • 7 dias de garantia com reembolso integral</p>
+            <p className="text-xs md:text-sm font-bold text-white/70">Planos a partir de {state?.available ? promotional.starter : PLAN_PRICE.starter}/mês • 7 dias de garantia com reembolso integral</p>
           </div>
         </section>
-      </main>
+      </main></Campaign.Provider>
       <Footer />
       <div className={cn("fixed inset-x-0 bottom-0 z-[60] md:hidden border-t bg-background/95 backdrop-blur px-4 py-3 transition-transform duration-300", showSticky ? "translate-y-0" : "translate-y-full")}>
         <GoogleButton cta="barra-mobile" label="Continuar com Google" className="w-full h-12 rounded-xl text-[11px] font-black uppercase tracking-widest gap-3 bg-white text-zinc-900 border border-zinc-300 hover:bg-zinc-100" />

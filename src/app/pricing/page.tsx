@@ -2,6 +2,7 @@
 
 import { trialDaysLeft } from '@/lib/trial';
 import { trackEvent } from '@/lib/track';
+import { choice, rememberPlan, promotional, FounderBanner, OfferPrice, useCampaign } from '@/components/founders';
 import React, { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { OperatorLine } from '@/components/operator-line';
@@ -94,6 +95,11 @@ const COMPARE_ROWS: { label: string; premium?: string | boolean; pro?: string | 
 
 export default function PricingPage() {
   const { user, loading: authLoading } = useUser();
+  const {state, retry} = useCampaign(user);
+  const [busy,setBusy] = useState(false);
+  const [notice,setNotice] = useState('');
+  const [preferred,setPreferred] = useState<string | null>(null);
+  const [expectedDeal,setExpectedDeal] = useState(false);
   const auth = useAuth();
   const db = useFirestore();
   const router = useRouter();
@@ -109,7 +115,13 @@ export default function PricingPage() {
   useEffect(() => {
     try {
       const p = new URLSearchParams(window.location.search).get('plan');
-      if (p === 'gold' || p === 'pro') setExpandedPlan(p);
+      const saved = choice();
+      const id = (p === 'pro' ? 'enterprise' : p) || saved?.plan;
+      if (id && ['starter','gold','enterprise'].includes(id)) {
+        setPreferred(id);
+        setExpandedPlan(id);
+        setExpectedDeal(!!saved?.promo);
+      }
     } catch {}
   }, []);
 
@@ -155,19 +167,63 @@ export default function PricingPage() {
     monthly: process.env.NEXT_PUBLIC_CHECKOUT_MONTHLY || '',
     yearly: process.env.NEXT_PUBLIC_CHECKOUT_YEARLY || '',
   };
-  const ctaFor = (active: boolean, url: string) => (active ? 'Plano Ativo' : url ? 'Garantir meu acesso' : 'Checkout em configuração');
+  const promo = !!state?.available;
+  const prices = {
+    starter: promo || state?.badge === 'starter' ? promotional.starter : PLAN_PRICE.starter,
+    monthly: promo || state?.badge === 'gold' ? promotional.monthly : PLAN_PRICE.monthly,
+    yearly: promo || state?.badge === 'enterprise' ? promotional.yearly : PLAN_PRICE.yearly,
+  };
+  async function checkout(plan: {id:string; checkoutUrl:string}) {
+    if (busy || !state || state.error) return;
+    if (promo && (!user || user.isAnonymous)) {
+      rememberPlan(plan.id, true);
+      router.push('/signup');
+      return;
+    }
+    if (!promo && expectedDeal && !window.confirm('O desconto não está disponível. Deseja seguir com o preço normal exibido?')) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      let url = plan.checkoutUrl;
+      if (promo && user) {
+        const response = await fetch('/api/founders', {
+          method:'POST', signal:AbortSignal.timeout(15000),
+          headers:{'Content-Type':'application/json',Authorization:'Bearer ' + await user.getIdToken()},
+          body:JSON.stringify({plan:plan.id}),
+        });
+        if (!response.ok) {
+          if (response.status === 409) {
+            setExpectedDeal(true);
+            retry();
+            setNotice('A oferta mudou. Confira o preço atualizado antes de continuar.');
+          } else setNotice('Não foi possível reservar. Confira seu login e tente novamente.');
+          return;
+        }
+        url = (await response.json()).url;
+      }
+      if (!url) throw Error();
+      trackEvent('checkout_click', 'planos-' + plan.id);
+      try {
+        sessionStorage.removeItem('proova-choice');
+        sessionStorage.setItem('proova_checkout', String(Date.now()));
+      } catch {}
+      window.location.assign(url);
+    } catch { setNotice('Não foi possível abrir o checkout. Tente novamente.'); }
+    finally { setBusy(false); }
+  }
+  const ctaFor = (active: boolean, url: string) => (active ? 'Plano Ativo' : promo ? (!user || user.isAnonymous ? 'Criar conta para continuar' : 'Ir ao checkout de fundador') : url ? 'Garantir meu acesso' : 'Checkout em configuração');
 
   const plans = [
     {
       id: 'starter',
       name: "Starter",
-      price: PLAN_PRICE.starter,
+      price: prices.starter,
       period: "/mês",
       description: "Para começar e testar",
       icon: Rocket,
       highlight: false,
       cta: ctaFor(status === 'starter', CHECKOUT.starter),
-      disabled: status === 'starter' || !CHECKOUT.starter,
+      disabled: status === 'starter' || !promo && !CHECKOUT.starter,
       checkoutUrl: CHECKOUT.starter,
       benefits: [
         `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.premium} por mês`,
@@ -182,13 +238,13 @@ export default function PricingPage() {
     {
       id: 'gold',
       name: "Proova AI mensal",
-      price: PLAN_PRICE.monthly,
+      price: prices.monthly,
       period: "/mês",
       description: "Todos os recursos, sem fidelidade",
       icon: Star,
       highlight: true,
       cta: ctaFor(status === 'gold', CHECKOUT.monthly),
-      disabled: status === 'gold' || !CHECKOUT.monthly,
+      disabled: status === 'gold' || !promo && !CHECKOUT.monthly,
       checkoutUrl: CHECKOUT.monthly,
       benefits: [
         `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.pro} por mês, com resposta automática assim que o depoimento chega`,
@@ -209,13 +265,13 @@ export default function PricingPage() {
     {
       id: 'enterprise',
       name: "Proova AI anual",
-      price: PLAN_PRICE.yearly,
+      price: prices.yearly,
       period: "/ano",
-      description: "Os mesmos recursos, 2 meses grátis (equivale a R$ 75,00/mês)",
+      description: promo || state?.badge === "enterprise" ? "R$ 499,00 por ano. Equivale a R$ 41,58/mês." : "Os mesmos recursos, 2 meses grátis (equivale a R$ 75,00/mês)",
       icon: Zap,
       highlight: false,
       cta: ctaFor(status === 'enterprise' || status === 'pro', CHECKOUT.yearly),
-      disabled: status === 'enterprise' || status === 'pro' || !CHECKOUT.yearly,
+      disabled: status === 'enterprise' || status === 'pro' || !promo && !CHECKOUT.yearly,
       checkoutUrl: CHECKOUT.yearly,
       benefits: ["Tudo do plano mensal, pagando uma vez por ano com 2 meses grátis", `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.pro} por mês, com resposta automática assim que o depoimento chega`,
         "Busca automática das novas avaliações do Google",
@@ -282,10 +338,10 @@ export default function PricingPage() {
              <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">Autoridade.</span>
            </h1>
            <p className="text-muted-foreground font-medium text-xs md:text-lg max-w-xl mx-auto leading-relaxed px-4">
-             A reputação da sua marca é o seu maior ativo. Invista nas ferramentas certas para dominar o seu mercado local.
+             {preferred ? 'O plano que você escolheu aparece primeiro. Confira o valor e continue para a Cakto.' : 'Escolha o plano para sua empresa.'}
            </p>
            {(status === 'base' || status === 'lead') && user && (
-             <p className="mx-auto max-w-xl rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">Sua conta foi criada. Escolha seu plano para começar. Pague com o e-mail desta conta ({(effectiveUserData as any)?.email || 'o e-mail do cadastro'}) para ativar na hora. Garantia de 7 dias com reembolso integral.</p>
+             <p className="mx-auto max-w-xl rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">Confira o plano e o valor antes de pagar. Pague com o e-mail desta conta ({(effectiveUserData as any)?.email || 'o e-mail do cadastro'}) para vincular a assinatura. Garantia de 7 dias com reembolso integral.</p>
            )}
            {status === 'expired' && (
              <p className="mx-auto max-w-xl rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">Seu plano não está ativo: o painel, o link de coleta e a página pública estão fora do ar. Assine Premium ou PRO para reativar tudo na hora; seus dados estão salvos.</p>
@@ -295,10 +351,14 @@ export default function PricingPage() {
            )}
         </section>
 
+        {state && <FounderBanner state={state} />}
+        {state?.error && <button onClick={retry} className="underline">Não foi possível verificar preços. Tentar novamente</button>}
+        {expectedDeal && state && !state.error && !promo && <p role="alert">Desconto indisponível para esta conta. Confira os preços normais antes de pagar.</p>}
+        {notice && <p role="alert">{notice}</p>}
         <section className="space-y-4">
-          {plans.map((plan) => {
+          {plans.slice().sort((a,b) => Number(b.id === preferred) - Number(a.id === preferred)).map((plan) => {
             const isExpanded = expandedPlan === plan.id;
-            const isCurrent = status === plan.id || (plan.id === 'pro' && status === 'enterprise');
+            const isCurrent = status === plan.id || (plan.id === 'enterprise' && status === 'pro');
 
             return (
               <Collapsible
@@ -352,7 +412,8 @@ export default function PricingPage() {
 
                         <div className="flex items-center justify-between sm:justify-end gap-6 md:gap-10 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-none border-white/10">
                           <div className="text-left sm:text-right">
-                            <p className="text-lg md:text-2xl font-black leading-none">{plan.price}</p>
+                            {(promo || state?.badge === plan.id) && <OfferPrice plan={plan.id === 'enterprise' ? 'yearly' : plan.id === 'gold' ? 'monthly' : 'starter'} />}
+                            <p className="text-lg md:text-2xl font-black leading-none">{state && !state.error ? plan.price : '…'}</p>
                             <p className="text-[8px] md:text-[10px] font-bold uppercase opacity-60">{plan.period}</p>
                           </div>
                           <div className={cn(
@@ -388,10 +449,8 @@ export default function PricingPage() {
 
                       <div className="pt-4">
                         <Button 
-                          onClick={() => {
-                            if (plan.checkoutUrl) { trackEvent('checkout_click', `planos-${plan.id}`); try { sessionStorage.setItem('proova_checkout', String(Date.now())); } catch {} window.open(plan.checkoutUrl, '_blank'); }
-                          }}
-                          disabled={plan.disabled}
+                          onClick={() => void checkout(plan)}
+                          disabled={plan.disabled || busy || !state || state.error}
                           className={cn(
                             "w-full h-14 md:h-16 rounded-2xl text-[9px] sm:text-sm font-black uppercase tracking-tight sm:tracking-widest shadow-2xl transition-all active:scale-95 gap-3",
                             plan.highlight 
@@ -399,14 +458,15 @@ export default function PricingPage() {
                               : "bg-primary text-white hover:bg-primary/90"
                           )}
                         >
-                          {plan.cta} <ArrowRight className="w-4 h-4 md:w-5 md:h-5" />
+                          {busy ? 'Aguarde…' : plan.cta} <ArrowRight className="w-4 h-4 md:w-5 md:h-5" />
                         </Button>
+                        {notice && <p className="mt-2 text-sm">{notice}</p>}
                         {!plan.disabled && (
                           <p className={cn(
                             "text-[7px] md:text-[8px] font-black uppercase tracking-[0.2em] text-center mt-4 opacity-50 px-2",
                             plan.highlight ? "text-white" : "text-muted-foreground"
                           )}>
-                             Pagamento Seguro via Cakto • Cancelamento instantâneo
+                             {promo ? 'Conclua em até 15 minutos com o e-mail da sua conta. Confira o valor na Cakto antes de pagar.' : 'Pagamento via Cakto • Cancelamento sem multa'}
                           </p>
                         )}
                       </div>

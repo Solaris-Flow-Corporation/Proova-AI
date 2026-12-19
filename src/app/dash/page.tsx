@@ -1,4 +1,5 @@
 'use client';
+import { FounderBadge } from '@/components/founders';
 
 import { isAccessLocked } from '@/lib/trial';
 import { trackEvent } from '@/lib/track';
@@ -952,6 +953,7 @@ export default function DashPage() {
             <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
+                <FounderBadge />
                 <p className="text-xs md:text-base text-muted-foreground font-medium">Gestão de autoridade e prova social digital</p>
               </div>
               <div className="self-start md:self-auto">
