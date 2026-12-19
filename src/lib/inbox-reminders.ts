@@ -71,6 +71,7 @@ export async function runStaleCriticReminders(deadlineMs: number) {
     if (Date.now() - last < MIN_GAP_H * HOUR) continue;
     const open = await db.collection(`businesses/${d.id}/private_feedbacks`).where('status', '==', 'new').limit(50).get();
     const stale = open.docs
+      .filter((f) => f.data().archived !== true) // arquivadas saíram do Inbox: não entram no lembrete
       .map((f) => ({ name: String(f.data().userName || 'Cliente').slice(0, 40), rating: Number(f.data().rating) || 0, h: (Date.now() - (f.data().createdAt?.toMillis?.() ?? Date.now())) / HOUR }))
       .filter((i) => i.h >= STALE_AFTER_H)
       .sort((a, b) => b.h - a.h);
