@@ -31,6 +31,7 @@ import {
   Download,
   Users,
   ChevronDown,
+  Archive,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -170,11 +171,11 @@ export default function PrivateInboxPage() {
   const [openDraft, setOpenDraft] = useState<string | null>(null);
   const [genId, setGenId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [hotId, setHotId] = useState<string | null>(null); // card cujo botão de excluir está em foco: ganha um tom avermelhado
+  const [hotId, setHotId] = useState<string | null>(null); // card cujo botão de arquivar está em foco: ganha um tom avermelhado
   const [pushState, setPushState] = useState<'hidden' | 'ask' | 'busy'>('hidden');
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Convidado da equipe: abre o Inbox de outra conta com ?business=ID_DA_EMPRESA (só críticas; sem curadoria, promover ou excluir).
+  // Convidado da equipe: abre o Inbox de outra conta com ?business=ID_DA_EMPRESA (só críticas; sem curadoria, publicar ou arquivar).
   // (?business=ID_DA_EMPRESA; sem o parâmetro vale a empresa ativa da própria conta.)
   const [bizParam, setBizParam] = useState<string | null>(null);
   const [paramReady, setParamReady] = useState(false);
@@ -224,7 +225,9 @@ export default function PrivateInboxPage() {
   }, [db, user, bizId]);
 
   const { data: pendingList, loading: pendingLoading } = useCollection(testimonialsPendingQuery);
-  const { data: feedbackList, loading: feedbackLoading } = useCollection(privateFeedbacksQuery);
+  const { data: rawFeedbacks, loading: feedbackLoading } = useCollection(privateFeedbacksQuery);
+  // Arquivados somem do Inbox (lista, contadores e filtros), mas continuam no banco e entram na nota média das métricas.
+  const feedbackList = useMemo(() => (rawFeedbacks ? rawFeedbacks.filter((f: any) => f.archived !== true) : rawFeedbacks), [rawFeedbacks]);
 
   // Resultados do Inbox nos últimos 30 dias (calculado no navegador a partir das críticas já carregadas).
   const inboxStats = useMemo(() => {
@@ -407,9 +410,10 @@ export default function PrivateInboxPage() {
     }
   };
 
+  // Arquivar (no lugar de excluir): o feedback sai do Inbox, mas continua guardado e contando na nota média das métricas.
   const handleDeleteFeedback = async (id: string) => {
     if (!db || !user) return;
-    if (!window.confirm('Excluir este feedback para sempre?')) return;
+    if (!window.confirm('Arquivar este feedback? Ele some do Inbox, mas continua contando na nota média.')) return;
     // O card dobra para trás enquanto a altura vai a zero: a lista fecha o buraco junto. Sem animação, apaga direto.
     const el = document.querySelector<HTMLElement>(`[data-fb-id="${CSS.escape(id)}"]`);
     let anim: Animation | null = null;
@@ -424,12 +428,12 @@ export default function PrivateInboxPage() {
       ], { duration: 520, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
     }
     try {
-      await Promise.all([deleteDoc(doc(db, 'businesses', bizId, 'private_feedbacks', id)), anim ? anim.finished.catch(() => {}) : Promise.resolve()]);
+      await Promise.all([updateDoc(doc(db, 'businesses', bizId, 'private_feedbacks', id), { archived: true, archivedAt: serverTimestamp() }), anim ? anim.finished.catch(() => {}) : Promise.resolve()]);
       setExpandedId((cur) => (cur === id ? null : cur));
-      toast({ title: 'Removido', description: 'O feedback foi excluído.' });
+      toast({ title: 'Arquivado', description: 'O feedback saiu do Inbox e continua contando na nota média.' });
     } catch {
       anim?.cancel();
-      toast({ variant: 'destructive', title: 'Erro ao remover' });
+      toast({ variant: 'destructive', title: 'Erro ao arquivar' });
     }
   };
 
@@ -670,7 +674,7 @@ export default function PrivateInboxPage() {
                         <ChevronDown className={cn('w-4 h-4 text-muted-foreground shrink-0 transition-transform', open && 'rotate-180')} />
                       </button>
                       {!isMember && (
-                        <Button type="button" variant="ghost" onClick={() => handleDeleteFeedback(f.id)} onPointerEnter={() => setHotId(f.id)} onPointerLeave={() => setHotId(null)} onFocus={() => setHotId(f.id)} onBlur={() => setHotId(null)} className="h-9 w-9 p-0 rounded-xl text-destructive hover:bg-destructive/10 shrink-0" aria-label="Excluir"><Trash2 className="w-4 h-4" /></Button>
+                        <Button type="button" variant="ghost" onClick={() => handleDeleteFeedback(f.id)} onPointerEnter={() => setHotId(f.id)} onPointerLeave={() => setHotId(null)} onFocus={() => setHotId(f.id)} onBlur={() => setHotId(null)} className="h-9 w-9 p-0 rounded-xl text-destructive hover:bg-destructive/10 shrink-0" aria-label="Arquivar" title="Arquivar"><Archive className="w-4 h-4" /></Button>
                       )}
                     </div>
 
