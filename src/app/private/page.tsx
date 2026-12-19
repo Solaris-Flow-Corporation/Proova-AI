@@ -30,6 +30,7 @@ import {
   Search,
   Download,
   Users,
+  ChevronDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -76,12 +77,22 @@ function contactOf(f: any): { phone: string | null; email: string | null; raw: s
 }
 
 /** Responsável e nota interna da crítica (só a equipe vê; o cliente nunca). Salva ao sair do campo. */
-function TeamPanel({ f, db, uid, people }: { f: any; db: any; uid: string; people: string[] }) {
+function TeamPanel({ f, db, uid, people, locked }: { f: any; db: any; uid: string; people: string[]; locked?: boolean }) {
   const [open, setOpen] = useState(false);
   const [assignee, setAssignee] = useState<string>(f.assignee || '');
   const [note, setNote] = useState<string>(f.internalNote || '');
   const save = (data: Record<string, any>) =>
     updateDoc(doc(db, 'businesses', uid, 'private_feedbacks', f.id), data).catch(() => toast({ variant: 'destructive', title: 'Não foi possível salvar' }));
+  // Depois de resolvida, a equipe e a nota ficam só para leitura (reabra para editar).
+  if (locked) {
+    return (
+      <div className="rounded-2xl border border-dashed border-muted-foreground/20 bg-muted/30 p-3 space-y-1.5">
+        <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground"><Users className="w-3.5 h-3.5" /> Equipe{f.assignee ? ` · ${f.assignee}` : ''}</p>
+        {f.internalNote ? <p className="text-xs font-medium whitespace-pre-wrap break-words">{f.internalNote}</p> : <p className="text-[11px] text-muted-foreground">Sem nota interna.</p>}
+        <p className="text-[10px] text-muted-foreground">Resolvida: para alterar a equipe ou a nota, reabra o feedback.</p>
+      </div>
+    );
+  }
   return (
     <div className="rounded-2xl border border-dashed border-primary/20 bg-primary/5 p-3 space-y-2">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary">
@@ -158,6 +169,7 @@ export default function PrivateInboxPage() {
   const [tab, setTab] = useState('critics');
   const [openDraft, setOpenDraft] = useState<string | null>(null);
   const [genId, setGenId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [pushState, setPushState] = useState<'hidden' | 'ask' | 'busy'>('hidden');
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -355,7 +367,7 @@ export default function PrivateInboxPage() {
     setIsProcessing(f.id);
     try {
       const nowResolved = !isResolved(f);
-      await updateDoc(doc(db, 'businesses', bizId, 'private_feedbacks', f.id), nowResolved ? { status: 'resolved', resolvedAt: serverTimestamp() } : { status: 'new', resolvedAt: null });
+      await updateDoc(doc(db, 'businesses', bizId, 'private_feedbacks', f.id), nowResolved ? { status: 'resolved', resolvedAt: serverTimestamp(), resolvedBy: String(f.assignee || user.displayName || user.email?.split('@')[0] || '').slice(0, 60) || null } : { status: 'new', resolvedAt: null, resolvedBy: null });
       toast({ title: nowResolved ? 'Marcado como resolvido' : 'Reaberto', description: nowResolved ? `Boa! Esse ${vocab.cliente} foi atendido.` : 'O feedback voltou para as novas.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao atualizar' });
@@ -447,7 +459,7 @@ export default function PrivateInboxPage() {
       { target: 'i-curation', title: 'Curadoria', text: 'Avaliações de 4 e 5 estrelas que vieram só com a nota ficam aqui. Você aprova antes de elas aparecerem no mural público.' },
       { target: 'i-filters', title: 'Novas, resolvidas e urgentes', text: `Veja o que ainda precisa de resposta. "Mais urgentes" coloca no topo notas baixas, ${vocab.clientes} com contato e críticas paradas há mais tempo.` },
       { target: 'i-search', title: 'Busque, filtre e exporte', text: 'Procure por nome, texto ou motivo, filtre por nota ou responsável e baixe tudo em CSV para o Excel.' },
-      { target: 'i-card', title: 'Cada crítica', text: 'O selo mostra há quanto tempo está aberta. Em "Equipe" você define o responsável e deixa uma nota interna. Responda em 1 toque pelo WhatsApp ou e-mail, copie a sugestão da IA e marque como resolvido.' },
+      { target: 'i-card', title: 'Cada crítica', text: 'Cada crítica é um card compacto: nome, estrelas e se já foi resolvida (e por quem). Toque no card para abrir o texto, os motivos, o contato, a mensagem com IA e os botões de resolver, reabrir e publicar. Depois de resolvida, a equipe fica travada.' },
       { target: 'i-help', title: 'Pronto! 🎉', text: 'Para rever este tour quando quiser, toque no ? ao lado do título do Inbox.' },
     ],
     [vocab],
@@ -618,111 +630,118 @@ export default function PrivateInboxPage() {
                 const resolved = isResolved(f);
                 const first = String(f.userName || '').split(' ')[0] || 'Cliente';
                 const msg = f.aiReplyDraft || defaultMessage(f.userName);
+                const open = expandedId === f.id;
+                const resolver = String(f.resolvedBy || f.assignee || '').trim();
+                const hoursOpen = date ? (Date.now() - date.getTime()) / 3600000 : 0;
+                const hot = !resolved && (f.rating <= 1 || hoursOpen >= 72);
                 return (
-                  <Card key={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-[1.75rem] md:rounded-[2rem] border-none shadow-sm overflow-hidden p-4 sm:p-5 md:p-7 space-y-4 bg-surface break-words', resolved && 'opacity-70')}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className={cn('h-9 w-9 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl flex items-center justify-center font-black text-[10px] sm:text-xs uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').substring(0, 2)}</div>
-                        <div className="min-w-0">
-                          <p className="font-bold text-[13px] sm:text-sm truncate">{f.userName}</p>
-                          <p className="text-[9px] sm:text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="w-2.5 h-2.5 shrink-0" />{timeAgo(date)}{date ? ` · ${date.toLocaleDateString('pt-BR')}` : ''}</p>
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <div className="flex gap-0.5">{[1, 2, 3, 4, 5].map((s) => <Star key={s} className={cn('w-3 h-3 sm:w-3.5 sm:h-3.5', s <= f.rating ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground/20')} />)}</div>
-                        {!resolved && (() => {
-                          const h = date ? (Date.now() - date.getTime()) / 3600000 : 0;
-                          const hot = f.rating <= 1 || h >= 72;
-                          return h >= 24 || f.rating <= 1 ? (
-                            <Badge className={cn('border-none text-[8px] sm:text-[9px] font-black uppercase h-4 sm:h-5 px-1.5', hot ? 'bg-destructive/15 text-destructive' : 'bg-amber-500/15 text-amber-600')}>
-                              {hot ? 'Urgente · ' : ''}aberta há {h < 48 ? `${Math.max(1, Math.floor(h))} h` : `${Math.floor(h / 24)} dias`}
-                            </Badge>
-                          ) : null;
-                        })()}
-                        {resolved && <Badge className="bg-green-500/15 text-green-600 border-none text-[9px] font-black uppercase h-5 gap-1"><CheckCircle2 className="w-3 h-3" />Resolvido</Badge>}
-                      </div>
-                    </div>
-
-                    {user && <TeamPanel f={f} db={db} uid={bizId} people={people} />}
-                    {categoriesOf(f).length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">{categoriesOf(f).map((c) => <span key={c} className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-muted-foreground">{categoryLabel(c)}</span>)}</div>
-                    )}
-
-                    {f.text?.trim() ? (
-                      <div className="p-4 rounded-2xl bg-muted/30 border border-muted"><p className="text-sm leading-relaxed font-medium italic break-words">"{f.text}"</p></div>
-                    ) : (
-                      <p className="text-xs text-muted-foreground italic">O {vocab.cliente} deu a nota, mas não escreveu comentário.</p>
-                    )}
-
-                    {(f.videoUrl || f.photoUrl) && (
-                      <div className="flex flex-wrap gap-2 text-[11px] font-bold">
-                        {f.videoUrl && <a href={f.videoUrl} target="_blank" rel="noopener noreferrer" className="underline text-primary">Ver vídeo enviado</a>}
-                        {f.photoUrl && <a href={f.photoUrl} target="_blank" rel="noopener noreferrer" className="underline text-primary">Ver foto enviada</a>}
-                      </div>
-                    )}
-
-                    {/* Contato do cliente */}
-                    {c.raw || c.email ? (
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-                        {c.phone && <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/10 text-green-700 dark:text-green-400 px-3 py-1.5"><Phone className="w-3.5 h-3.5" />+{c.phone}</span>}
-                        {c.email && <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 text-primary px-3 py-1.5 min-w-0"><Mail className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{c.email}</span></span>}
-                        <button type="button" onClick={() => copyText(c.phone ? `+${c.phone}` : c.email || '', 'Contato copiado!')} className="text-muted-foreground hover:text-foreground p-1.5" aria-label="Copiar contato"><Copy className="w-3.5 h-3.5" /></button>
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-muted-foreground">O {vocab.cliente} não deixou contato. Se ele pedir retorno depois do envio, você será avisado.</p>
-                    )}
-
-                    {/* Sugestão da IA (sob demanda) */}
-                    {f.aiReplyDraft ? (
-                      <div className="rounded-2xl border border-primary/15 bg-primary/5">
-                        <button type="button" onClick={() => setOpenDraft(openDraft === f.id ? null : f.id)} className="w-full flex items-center gap-2 px-4 py-3 text-[11px] font-black uppercase tracking-wide text-primary">
-                          <Bot className="w-4 h-4" /> Mensagem sugerida para o WhatsApp <span className="ml-auto text-muted-foreground">{openDraft === f.id ? 'Ocultar' : 'Ver'}</span>
-                        </button>
-                        {openDraft === f.id && (
-                          <div className="px-4 pb-4 space-y-3">
-                            <p className="text-sm leading-relaxed whitespace-pre-wrap">{f.aiReplyDraft}</p>
-                            <div className="flex flex-wrap gap-2">
-                              <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => copyText(f.aiReplyDraft, 'Mensagem copiada!')}><Copy className="w-3 h-3" /> Copiar</Button>
-                              {!isMember && (
-                                <Button type="button" size="sm" variant="outline" disabled={!!genId} className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => handleGenerateReply(f)}>
-                                  {genId === f.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Gerar outra
-                                </Button>
-                              )}
-                            </div>
+                  <Card key={f.id} data-tour={idx === 0 ? 'i-card' : undefined} className={cn('rounded-2xl border-none shadow-sm overflow-hidden bg-surface break-words transition-opacity', resolved && !open && 'opacity-75')}>
+                    {/* Cabeçalho compacto: toque para abrir */}
+                    <div className="flex items-center gap-2 p-3 sm:p-4">
+                      <button type="button" onClick={() => setExpandedId(open ? null : f.id)} aria-expanded={open} className="flex flex-1 min-w-0 items-center gap-3 text-left">
+                        <div className={cn('h-10 w-10 rounded-full flex items-center justify-center font-black text-sm uppercase shrink-0', f.rating <= 2 ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-600')}>{String(f.userName || 'C').trim().charAt(0) || 'C'}</div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <p className="font-bold text-[13px] sm:text-sm truncate">{f.userName || 'Cliente'}</p>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex gap-0.5 shrink-0">{[1, 2, 3, 4, 5].map((st) => <Star key={st} className={cn('w-3 h-3', st <= f.rating ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground/20')} />)}</div>
+                            {resolved ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-green-600 min-w-0"><CheckCircle2 className="w-3 h-3 shrink-0" /><span className="truncate">Resolvido{resolver ? ` por ${resolver}` : ''}</span></span>
+                            ) : (
+                              <span className={cn('text-[10px] font-black uppercase tracking-wide truncate', hot ? 'text-destructive' : 'text-muted-foreground')}>{hot ? 'Urgente · ' : ''}Não resolvido</span>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    ) : !isMember && isPaid ? (
-                      <Button type="button" variant="outline" disabled={!!genId} onClick={() => handleGenerateReply(f)} className="w-full h-11 rounded-2xl border-primary/25 text-primary font-black uppercase tracking-wide text-[11px] gap-2">
-                        {genId === f.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {genId === f.id ? 'Gerando mensagem…' : 'Gerar mensagem com IA'}
-                      </Button>
-                    ) : null}
-
-                    {/* Ações */}
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      {c.phone ? (
-                        <a href={`https://wa.me/${c.phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer"
-                          className="col-span-2 h-12 rounded-xl bg-green-600 hover:bg-green-700 text-white font-black uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
-                          <MessageCircle className="w-4 h-4" /> Responder no WhatsApp
-                        </a>
-                      ) : c.email ? (
-                        <a href={`mailto:${c.email}?subject=${encodeURIComponent(`Sobre o seu feedback — ${company}`)}&body=${encodeURIComponent(msg)}`}
-                          className="col-span-2 h-12 rounded-xl bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
-                          <Mail className="w-4 h-4" /> Responder por e-mail
-                        </a>
-                      ) : null}
-                      <Button variant={resolved ? 'outline' : 'default'} onClick={() => handleToggleResolved(f)} disabled={!!isProcessing}
-                        className={cn('h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-2', !resolved && !c.phone && !c.email && 'col-span-2')}>
-                        {isProcessing === f.id ? <Loader2 className="animate-spin w-4 h-4" /> : resolved ? <Undo2 className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                        {resolved ? 'Reabrir' : 'Marcar resolvido'}
-                      </Button>
+                        </div>
+                        <ChevronDown className={cn('w-4 h-4 text-muted-foreground shrink-0 transition-transform', open && 'rotate-180')} />
+                      </button>
                       {!isMember && (
-                      <div className="flex gap-2">
-                        <Button variant="outline" onClick={() => handlePromoteToPublic(f)} disabled={!!isProcessing} className="flex-1 h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-1.5"><Globe className="w-3.5 h-3.5" /> Publicar</Button>
-                        <Button variant="ghost" onClick={() => handleDeleteFeedback(f.id)} className="h-11 w-11 rounded-xl text-destructive hover:bg-destructive/10" aria-label="Excluir"><Trash2 className="w-4 h-4" /></Button>
-                      </div>
+                        <Button type="button" variant="ghost" onClick={() => handleDeleteFeedback(f.id)} className="h-9 w-9 p-0 rounded-xl text-destructive hover:bg-destructive/10 shrink-0" aria-label="Excluir"><Trash2 className="w-4 h-4" /></Button>
                       )}
                     </div>
+
+                    {open && (
+                      <div className="px-3 sm:px-4 pb-4 space-y-4 border-t pt-4 animate-in fade-in duration-200">
+                        <p className="text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="w-2.5 h-2.5 shrink-0" />{timeAgo(date)}{date ? ` · ${date.toLocaleDateString('pt-BR')}` : ''}</p>
+
+                        {f.text?.trim() ? (
+                          <div className="p-4 rounded-2xl bg-muted/30 border border-muted"><p className="text-sm leading-relaxed font-medium italic break-words">"{f.text}"</p></div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground italic">O {vocab.cliente} deu a nota, mas não escreveu comentário.</p>
+                        )}
+
+                        {categoriesOf(f).length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">{categoriesOf(f).map((c2) => <span key={c2} className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-muted-foreground">{categoryLabel(c2)}</span>)}</div>
+                        )}
+
+                        {(f.videoUrl || f.photoUrl) && (
+                          <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                            {f.videoUrl && <a href={f.videoUrl} target="_blank" rel="noopener noreferrer" className="underline text-primary">Ver vídeo enviado</a>}
+                            {f.photoUrl && <a href={f.photoUrl} target="_blank" rel="noopener noreferrer" className="underline text-primary">Ver foto enviada</a>}
+                          </div>
+                        )}
+
+                        {/* Contato do cliente */}
+                        {c.raw || c.email ? (
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                            {c.phone && <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/10 text-green-700 dark:text-green-400 px-3 py-1.5"><Phone className="w-3.5 h-3.5" />+{c.phone}</span>}
+                            {c.email && <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 text-primary px-3 py-1.5 min-w-0"><Mail className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{c.email}</span></span>}
+                            <button type="button" onClick={() => copyText(c.phone ? `+${c.phone}` : c.email || '', 'Contato copiado!')} className="text-muted-foreground hover:text-foreground p-1.5" aria-label="Copiar contato"><Copy className="w-3.5 h-3.5" /></button>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">O {vocab.cliente} não deixou contato. Se ele pedir retorno depois do envio, você será avisado.</p>
+                        )}
+
+                        {user && <TeamPanel f={f} db={db} uid={bizId} people={people} locked={resolved} />}
+
+                        {/* Sugestão da IA (sob demanda) */}
+                        {f.aiReplyDraft ? (
+                          <div className="rounded-2xl border border-primary/15 bg-primary/5">
+                            <button type="button" onClick={() => setOpenDraft(openDraft === f.id ? null : f.id)} className="w-full flex items-center gap-2 px-4 py-3 text-[11px] font-black uppercase tracking-wide text-primary">
+                              <Bot className="w-4 h-4" /> Mensagem sugerida para o WhatsApp <span className="ml-auto text-muted-foreground">{openDraft === f.id ? 'Ocultar' : 'Ver'}</span>
+                            </button>
+                            {openDraft === f.id && (
+                              <div className="px-4 pb-4 space-y-3">
+                                <p className="text-sm leading-relaxed whitespace-pre-wrap">{f.aiReplyDraft}</p>
+                                <div className="flex flex-wrap gap-2">
+                                  <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => copyText(f.aiReplyDraft, 'Mensagem copiada!')}><Copy className="w-3 h-3" /> Copiar</Button>
+                                  {!isMember && (
+                                    <Button type="button" size="sm" variant="outline" disabled={!!genId} className="h-8 rounded-lg text-[11px] font-black gap-1.5" onClick={() => handleGenerateReply(f)}>
+                                      {genId === f.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Gerar outra
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : !isMember && isPaid ? (
+                          <Button type="button" variant="outline" disabled={!!genId} onClick={() => handleGenerateReply(f)} className="w-full h-11 rounded-2xl border-primary/25 text-primary font-black uppercase tracking-wide text-[11px] gap-2">
+                            {genId === f.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {genId === f.id ? 'Gerando mensagem…' : 'Gerar mensagem com IA'}
+                          </Button>
+                        ) : null}
+
+                        {/* Ações */}
+                        <div className="grid grid-cols-2 gap-2">
+                          {c.phone ? (
+                            <a href={`https://wa.me/${c.phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer"
+                              className="col-span-2 h-12 rounded-xl bg-green-600 hover:bg-green-700 text-white font-black uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                              <MessageCircle className="w-4 h-4" /> Responder no WhatsApp
+                            </a>
+                          ) : c.email ? (
+                            <a href={`mailto:${c.email}?subject=${encodeURIComponent(`Sobre o seu feedback — ${company}`)}&body=${encodeURIComponent(msg)}`}
+                              className="col-span-2 h-12 rounded-xl bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                              <Mail className="w-4 h-4" /> Responder por e-mail
+                            </a>
+                          ) : null}
+                          <Button variant={resolved ? 'outline' : 'default'} onClick={() => handleToggleResolved(f)} disabled={!!isProcessing}
+                            className={cn('h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-2', isMember && 'col-span-2')}>
+                            {isProcessing === f.id ? <Loader2 className="animate-spin w-4 h-4" /> : resolved ? <Undo2 className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                            {resolved ? 'Reabrir' : 'Marcar resolvido'}
+                          </Button>
+                          {!isMember && (
+                            <Button variant="outline" onClick={() => handlePromoteToPublic(f)} disabled={!!isProcessing} className="h-10 sm:h-11 rounded-xl font-black uppercase tracking-wide text-[9px] sm:text-[10px] gap-1.5"><Globe className="w-3.5 h-3.5" /> Publicar</Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </Card>
                 );
               })
