@@ -207,8 +207,12 @@ export default function MetricsPage() {
       return period === 'all' || date >= cutoff;
     });
     const rated = [...filtered, ...privateFiltered];
-    const sum = rated.reduce((acc, t: any) => acc + (t.rating || 0), 0);
-    const avg = rated.length > 0 ? (sum / rated.length).toFixed(1) : "0.0";
+    // Feedbacks do Inbox apagados pela retenção (mais de 24 meses) continuam na nota do período "todo o período".
+    const purged: Record<string, number> = period === 'all' ? ((userData as any)?.purgedRatings || {}) : {};
+    const purgedCount = [1, 2, 3, 4, 5].reduce((a, n) => a + (Number(purged[n]) || 0), 0);
+    const purgedSum = [1, 2, 3, 4, 5].reduce((a, n) => a + n * (Number(purged[n]) || 0), 0);
+    const sum = rated.reduce((acc, t: any) => acc + (t.rating || 0), 0) + purgedSum;
+    const avg = rated.length + purgedCount > 0 ? (sum / (rated.length + purgedCount)).toFixed(1) : "0.0";
 
     const lastNDays = Array.from({ length: days > 30 ? 30 : days }, (_, i) => {
       const d = new Date();
@@ -232,6 +236,7 @@ export default function MetricsPage() {
       acc[r] = (acc[r] || 0) + 1;
       return acc;
     }, {});
+    [1, 2, 3, 4, 5].forEach((n) => { if (purged[n]) ratings[n] = (ratings[n] || 0) + Number(purged[n]); });
 
     const pieData = [
       { name: '5 Estrelas', value: ratings[5] || 0, color: 'hsl(var(--primary))' },
@@ -246,7 +251,7 @@ export default function MetricsPage() {
       chartData,
       pieData
     };
-  }, [rawTestimonials, rawPrivate, period]);
+  }, [rawTestimonials, rawPrivate, period, userData]);
 
   const ppConversionRate = useMemo(() => {
     const visits = userData?.ppVisitCount || 0;
