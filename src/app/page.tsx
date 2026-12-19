@@ -249,7 +249,6 @@ const HeroSection = ({ isVisible, scrollToSection }: { isVisible: boolean; scrol
         </div>
         <div className="relative mx-auto w-full min-w-0 max-w-2xl">
           <div aria-hidden="true" className="absolute inset-0 rounded-[2rem] bg-gradient-to-tr from-orange-700 via-orange-500 to-amber-300" />
-          <div aria-hidden="true" className="absolute inset-0 rounded-[2rem] bg-[radial-gradient(circle,#ffffff66_1px,transparent_1px)] [background-size:14px_14px]" />
           <div className="relative px-3 py-6 sm:px-6 sm:py-12 lg:py-16">
             <HowItWorksVideo />
           </div>
