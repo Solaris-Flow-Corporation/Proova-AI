@@ -1,4 +1,5 @@
 'use client';
+import { useExistingSession } from '@/hooks/use-existing-session';
 import { chosenRoute } from '@/components/founders';
 
 import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
@@ -76,11 +77,7 @@ export default function SignupPage() {
   const emailValid = EMAIL_RE.test(email.trim());
   const strength = passwordStrength(password);
 
-  useEffect(() => {
-    if (!authLoading && user) {
-      router.replace(chosenRoute('/dash'));
-    }
-  }, [user, authLoading, router]);
+  useExistingSession(user);
 
   // Verifica o nome comercial enquanto o cliente digita (com uma pequena pausa),
   // para ele descobrir no Passo 2 e não só no final do cadastro.
@@ -256,7 +253,13 @@ export default function SignupPage() {
       };
 
       batch.set(doc(db, "users", newUser.uid), userData);
-      await batch.commit();
+      try {
+        await batch.commit();
+      } catch (error) {
+        // A autenticação já aconteceu. Não deixe a tela presa aguardando um perfil inexistente.
+        await auth.signOut();
+        throw error;
+      }
 
       // WhatsApp de suporte: vai para a coleção global restrita (só servidor e equipe). Falha não bloqueia o cadastro.
       try {
@@ -265,17 +268,19 @@ export default function SignupPage() {
       } catch (e) { console.error('[support-contact]', e); }
 
       // A empresa é criada pelo servidor (reserva o link e respeita o limite do plano).
-      const created = await createBusiness(await newUser.getIdToken(), { companyName: company.trim(), companySlug: slug, businessType });
+      const created = await newUser.getIdToken()
+        .then(token => createBusiness(token, { companyName: company.trim(), companySlug: slug, businessType }))
+        .catch(() => ({error:'network'}));
       if ('error' in created) {
         trackEvent('signup_done');
         toast({ variant: "destructive", title: "Conta criada, falta a empresa", description: created.error === 'slug_taken' ? "Esse nome acabou de ser usado. Escolha outro nas configurações." : "Cadastre sua empresa nas configurações." });
-        router.push('/settings?aba=empresa');
+        router.replace(chosenRoute('/pricing'));
         return;
       }
       
       trackEvent('signup_done');
       toast({ title: "Conta Criada!", description: "Bem-vindo à nova era da prova social." });
-      router.push(chosenRoute('/pricing'));
+      router.replace(chosenRoute('/pricing'));
     } catch (error: any) {
       const friendly: Record<string, string> = {
         'auth/email-already-in-use': "Este e-mail já possui uma conta. Faça login ou redefina a senha.",

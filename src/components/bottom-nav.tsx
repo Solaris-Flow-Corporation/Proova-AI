@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Globe, Headphones, Inbox, LayoutGrid, Link2 } from 'lucide-react';
+import { lockReason } from '@/lib/trial';
+import { firstSubscription } from '@/lib/dashboard-entry';
 import { useActiveBusiness } from '@/hooks/use-business';
 
 /**
@@ -24,8 +26,11 @@ const SHOW_ON = ['/dash', '/private', '/metrics', '/pricing', '/settings', '/soc
 export function BottomNav() {
   const pathname = usePathname() || '';
   const router = useRouter();
-  const { user, business } = useActiveBusiness();
-  const visible = !!user && SHOW_ON.some((p) => pathname === p || pathname.startsWith(p + '/'));
+  const { user, business, userData, loading } = useActiveBusiness();
+  const onboarding = (pathname === '/pricing' || pathname === '/dash') &&
+    (loading || !userData || userData.id !== user?.uid ||
+      (pathname === '/pricing' ? firstSubscription(userData) : lockReason(userData) === 'no_plan'));
+  const visible = !!user && !onboarding && SHOW_ON.some((p) => pathname === p || pathname.startsWith(p + '/'));
   // O painel (/dash) troca de tela pelo #hash: acompanha para marcar o item certo.
   const [hash, setHash] = useState('');
   useEffect(() => {

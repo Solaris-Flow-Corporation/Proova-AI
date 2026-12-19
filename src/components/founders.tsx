@@ -1,13 +1,13 @@
 'use client';
 
 import { createContext, useCallback, useEffect, useState } from 'react';
+import { readCampaign, type CampaignState as State } from '@/lib/read-campaign';
 import type { User } from 'firebase/auth';
 import { useUser } from '@/firebase';
 import { PLAN_PRICE } from '@/lib/pp-plans';
 
 export const promotional = {starter:'R$ 19,99', monthly:'R$ 49,49', yearly:'R$ 494,99'};
 export const selection = {starter:'starter', monthly:'gold', yearly:'enterprise'} as const;
-type State = {enabled:boolean; available:boolean; count?:number; error?:boolean; badge?:string|null};
 const off: State = {enabled:false, available:false};
 export const Campaign = createContext<State>(off);
 
@@ -28,31 +28,29 @@ export function chosenRoute(fallback: string) {
   return value ? '/pricing?plan=' + value.plan : fallback;
 }
 
-export function useCampaign(user?: User | null, poll = true) {
+export function useCampaign(user?: User | null, poll = true, ready = true, catalogOnly = false) {
   const [state,setState] = useState<State | null>(null);
   const [version,refresh] = useState(0);
   const retry = useCallback(() => refresh(n => n+1), []);
   useEffect(() => {
-    let live = true;
+    setState(null);
+    if (!ready) return;
+    const controller = new AbortController();
     let busy = false;
     async function read() {
       if (busy) return;
       busy = true;
       try {
-        const token = user && !user.isAnonymous ? await user.getIdToken() : null;
-        const response = await fetch('/api/founders', {cache:'no-store', 
-          headers:token ? {Authorization:'Bearer ' + token} : {}});
-        if (!response.ok) throw Error();
-        const data = await response.json();
-        if (live) setState(data);
-      } catch { if (live) setState({...off, error:true}); }
-      finally { busy = false; }
+        const data = await readCampaign(user, catalogOnly, controller.signal);
+        if (!controller.signal.aborted) setState(data);
+      } catch {
+        if (!controller.signal.aborted) setState({...off, error:true});
+      } finally { busy = false; }
     }
-    setState(null);
     void read();
     const timer = poll ? setInterval(() => { if (!document.hidden) void read(); }, 60000) : undefined;
-    return () => { live = false; clearInterval(timer); };
-  }, [user, poll, version]);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [user, poll, version, ready, catalogOnly]);
   return {state, retry};
 }
 

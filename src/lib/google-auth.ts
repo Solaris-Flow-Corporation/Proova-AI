@@ -48,7 +48,10 @@ export function isGoogleCancel(e: any): boolean {
 export async function continueWithGoogle(auth: Auth, db: Firestore): Promise<GoogleAuthResult> {
   const result = await signInWithPopup(auth, new GoogleAuthProvider());
   const ref = doc(db, 'users', result.user.uid);
-  const snap = await getDoc(ref);
+  const snap = await getDoc(ref).catch(async error => {
+    await auth.signOut();
+    throw error;
+  });
   if (snap.exists()) return { user: result.user, isNew: false, userData: snap.data() };
 
   const data = {
@@ -61,7 +64,12 @@ export async function continueWithGoogle(auth: Auth, db: Firestore): Promise<Goo
     termsAcceptedAt: serverTimestamp(),
     attribution: getAttribution(),
   };
-  await setDoc(ref, data);
+  try {
+    await setDoc(ref, data);
+  } catch (error) {
+    await auth.signOut();
+    throw error;
+  }
   trackEvent('signup_done');
   return { user: result.user, isNew: true, userData: data };
 }

@@ -84,6 +84,7 @@ import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { dashboardEntry, paymentReturn } from '@/lib/dashboard-entry';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { saveGooglePlace } from '@/lib/google-place-client';
 import { normalizeBrWhatsapp, formatBrWhatsapp, maskBrPhone } from '@/lib/whatsapp';
@@ -481,6 +482,10 @@ export default function SettingsPage() {
         throw new Error(msg);
       }
       await switchBusiness(r.id).catch(() => {});
+      if (dashboardEntry(window.location.search) === 'payment') {
+        router.replace(paymentReturn);
+        return;
+      }
       setNewBizName(''); setNewBizOpen(false);
       toast({ title: "Empresa criada!", description: "Agora complete os dados dela abaixo." });
     } catch (err: any) {
@@ -508,7 +513,7 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {tour.open && (typeof window === 'undefined' || dashboardEntry(window.location.search) !== 'payment') && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
       <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
           <button 

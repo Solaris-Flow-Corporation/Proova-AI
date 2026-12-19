@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { Lock, ArrowRight, Headphones, Loader2, ShieldCheck } from 'lucide-react';
 import { signOut } from 'firebase/auth';
+import { dashboardEntry } from '@/lib/dashboard-entry';
+import { chosenRoute } from '@/components/founders';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { upgradePilotWithGoogle } from '@/lib/pilot';
@@ -42,13 +44,19 @@ const COPY = {
  * Sem plano pago ativo, o dono não usa o painel: conta nova (nunca assinou), teste antigo vencido
  * ou plano cancelado/reembolsado. Os dados ficam salvos; as páginas públicas também saem do ar.
  */
-export function TrialGate() {
+export function TrialGate({children}: {children: React.ReactNode}) {
+  const router = useRouter();
   const pathname = usePathname() || '';
   const { user } = useUser();
   const db = useFirestore();
   const ref = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  const { data } = useDoc(ref);
-  const u = data as any;
+  const { data, loading } = useDoc(ref);
+  const u = user && data?.id === user.uid ? data : null;
+  const ownerPage = /^\/(dash|settings)(\/|$)/.test(pathname);
+  const needsPlan = ownerPage && pathname !== '/dash' && !!u && !loading && lockReason(u) === 'no_plan';
+  useEffect(() => {
+    if (needsPlan) router.replace(chosenRoute('/pricing'));
+  }, [needsPlan, router]);
 
   // Piloto: relógio para travar a tela no instante em que os 5 minutos acabam.
   const [, setTick] = useState(0);
@@ -66,21 +74,32 @@ export function TrialGate() {
     user.getIdToken(true).then((t: string) => fetch('/api/pilot/convert', { method: 'POST', headers: { Authorization: `Bearer ${t}` } })).catch(() => {});
   }, [pilotNeedsConvert, user]);
 
-  if (!u) return null;
-  if (pilotNeedsConvert) return null;
+  // Não montar o painel nem o tour de Configurações sem confirmar acesso.
+  if (ownerPage && user && !loading && !u) {
+    return <div role="status" className="grid min-h-screen place-content-center gap-4 text-center">
+      <p>Carregando seu perfil…</p>
+      <Link className="underline" href="/pricing">Ver planos</Link>
+    </div>;
+  }
+  if (needsPlan || (ownerPage && (user === undefined || (user && (loading || !u || pilotNeedsConvert))))) {
+    return <div role="status" className="grid min-h-screen place-items-center">Carregando sua conta…</div>;
+  }
+  if (!u) return <>{children}</>;
+  if (pilotNeedsConvert) return <>{children}</>;
   if (isPilot && user?.isAnonymous) {
     // Piloto acabou: trava qualquer tela (menos os textos legais). Piloto ativo: só a tela de planos exige conta real.
     const ended = lockReason(u) === 'pilot_ended';
     const legal = pathname.startsWith('/terms') || pathname.startsWith('/privacy');
     if (!legal && (ended || pathname.startsWith('/pricing'))) return <PilotUpgradeScreen ended={ended} />;
-    return null;
+    return <>{children}</>;
   }
   // Convidado da equipe abrindo o Inbox de outra conta: o acesso é decidido pelas regras do banco, não pelo plano dele.
-  try { const o = new URLSearchParams(window.location.search).get('business'); if (pathname.startsWith('/private') && o) return null; } catch { /* ignore */ }
-  if (!LOCKED.some((p) => pathname === p || pathname.startsWith(p + '/'))) return null;
+  try { const o = new URLSearchParams(window.location.search).get('business'); if (pathname.startsWith('/private') && o) return <>{children}</>; } catch { /* ignore */ }
+  if (!LOCKED.some((p) => pathname === p || pathname.startsWith(p + '/'))) return <>{children}</>;
   const reason = lockReason(u);
-  if (!reason) return null;
+  if (!reason) return <>{children}</>;
   const copy = COPY[reason];
+  if (pathname === '/dash' && reason === 'no_plan') return <UnpaidDashboard email={u.email} />;
   return <GateScreen copy={copy} email={u.email} pathname={pathname} />;
 }
 
@@ -149,14 +168,14 @@ function PilotUpgradeScreen({ ended }: { ended: boolean }) {
 
 /** Chegou do pagamento (?pago=1 ou clicou no checkout há pouco)? Então espera o webhook em vez de mostrar o bloqueio. */
 function usePaying(pathname: string) {
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState(() => typeof window !== 'undefined' && dashboardEntry(window.location.search) === 'payment');
   const [waited, setWaited] = useState(false);
   useEffect(() => {
-    let flag = false;
+    const entry = dashboardEntry(window.location.search);
+    let flag = entry === 'payment';
     try {
-      const fromUrl = new URLSearchParams(window.location.search).get('pago') === '1';
       const ts = Number(sessionStorage.getItem('proova_checkout') || 0);
-      flag = fromUrl || (!!ts && Date.now() - ts < 2 * 3600_000);
+      flag = flag || (entry !== 'plans' && !!ts && Date.now() - ts < 2 * 3600_000);
     } catch { /* ignore */ }
     setPaying(flag);
     if (!flag) return;
@@ -202,4 +221,34 @@ function GateScreen({ copy, email, pathname }: { copy: { title: string; text: st
       </div>
     </div>
   );
+}
+
+/** A seta de voltar não é um retorno da Cakto. Nenhuma URL libera o painel pago. */
+function UnpaidDashboard({email}: {email?: string}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const entry = dashboardEntry(params.toString());
+  useEffect(() => {
+    if (entry !== 'plans' && entry !== 'payment') router.replace(chosenRoute('/pricing'));
+  }, [entry, router]);
+  if (entry === 'plans') {
+    return <main className="min-h-screen bg-background px-5 py-12">
+      <div className="mx-auto max-w-4xl space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-headline text-3xl font-bold">Painel de controle</h1>
+          <span className="rounded-full bg-muted px-4 py-2 text-sm font-semibold">Sem plano ativo</span>
+        </header>
+        <section className="space-y-5 rounded-3xl border bg-card p-6 sm:p-9">
+          <h2 className="text-xl font-bold">Sua conta está pronta</h2>
+          <p>Escolha um plano para começar a coletar avaliações. Seus dados de cadastro estão salvos.</p>
+          <div className="flex flex-wrap items-center gap-5">
+            <Button asChild><Link href="/pricing">Ver planos <ArrowRight className="h-4 w-4" /></Link></Button>
+            <Link href="/support" className="text-sm underline">Falar com o suporte</Link>
+          </div>
+        </section>
+      </div>
+    </main>;
+  }
+  if (entry === 'payment') return <GateScreen copy={COPY.no_plan} email={email} pathname="/dash" />;
+  return <div role="status" className="grid min-h-screen place-items-center">Carregando planos…</div>;
 }

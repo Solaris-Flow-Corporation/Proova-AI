@@ -2,7 +2,7 @@
 
 import { GoogleButton } from "@/components/google-button";
 import { useEffect, useState, useRef, forwardRef, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useExistingSession } from '@/hooks/use-existing-session';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import Image from "next/image";
@@ -64,7 +64,7 @@ import { Reveal, ScrollProgress, TiltCard } from "@/components/landing-fx";
 import { FactsStrip, HonestySection, RatingSimulator, SegmentsSection } from "@/components/landing-demo";
 import { DemoStart } from "@/components/demo-start";
 import { useContext } from 'react';
-import { Campaign, FounderBanner, OfferPrice, promotional, selection, rememberPlan, chosenRoute, useCampaign } from '@/components/founders';
+import { Campaign, FounderBanner, OfferPrice, promotional, selection, rememberPlan, useCampaign } from '@/components/founders';
 import { PLAN_PRICE } from "@/lib/pp-plans";
 import { OperatorLine } from '@/components/operator-line';
 
@@ -670,7 +670,7 @@ const Footer = () => {
 export default function Home() {
   const { user, loading } = useUser();
   const {state} = useCampaign();
-  const router = useRouter();
+  useExistingSession(user);
 
   const [isHeroVisible, setIsHeroVisible] = useState(false);
   const [isAgitationVisible, setIsAgitationVisible] = useState(false);
@@ -774,9 +774,7 @@ export default function Home() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!loading && user) router.replace(chosenRoute('/dash'));
-  }, [user, loading, router]);
+
 
   const scrollToSection = (id: string) => {
     const element = document.getElementById(id);
