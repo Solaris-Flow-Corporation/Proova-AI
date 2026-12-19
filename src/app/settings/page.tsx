@@ -148,7 +148,7 @@ export default function SettingsPage() {
     { target: 's-tabs', title: 'Três áreas', text: 'Perfil (seus dados e plano), Empresa (identidade e links) e Google (conexão com o Maps). Troque de área tocando nas abas.', onEnter: () => setSettingsTab('perfil') },
     { target: 's-plan', title: 'Seu plano', text: 'Veja o plano ativo e faça upgrade quando quiser. Se pagou com outro e-mail ou precisa da garantia de 7 dias, as opções aparecem logo abaixo.', onEnter: () => setSettingsTab('perfil') },
     { target: 's-business', title: 'Identidade comercial', text: 'Nome da empresa, link da página pública, setor, cidade e UF. Atenção: ao mudar o link (slug), os links e QR Codes já divulgados podem deixar de funcionar.', onEnter: () => setSettingsTab('negocio') },
-    { target: 's-google', title: 'Conexão com o Google', text: `Vincule o perfil ${vocab.daEmpresa} no Google Maps. É isso que leva os ${vocab.clientes} satisfeitos a avaliar você no Google e alimenta a busca automática de avaliações.`, onEnter: () => setSettingsTab('google') },
+    { target: 's-google', title: 'Conexão com o Google', text: `Vincule o perfil ${vocab.daEmpresa} no Google Maps. É isso que leva os ${vocab.clientes} a avaliar você no Google e alimenta a busca automática de avaliações.`, onEnter: () => setSettingsTab('google') },
     { target: 's-save', title: 'Salve suas alterações', text: 'Depois de editar, use este botão para guardar. Você pode rever este tour quando quiser em "Como funciona".' },
   ], [vocab]);
 
