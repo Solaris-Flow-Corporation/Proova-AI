@@ -72,6 +72,10 @@ export const metadata: Metadata = {
     description: "Colete avaliações reais, resolva críticas direto com o cliente e responda avaliações do Google com ajuda de Inteligência Artificial.",
     images: ['https://picsum.photos/seed/proova-og/1200/630'],
   },
+  // Verificação do site (perfil de empresa do ChatGPT): vira <meta name="business-profile-verification"> no <head> da página inicial.
+  other: {
+    'business-profile-verification': 'tItKQLmGX89aBn0zmhwkWQksNFV3T-xx_yFkVdpBUxU',
+  },
 };
 
 export const viewport: Viewport = {
