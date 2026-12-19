@@ -36,11 +36,18 @@ export function OnboardingTour({
   const [available, setAvailable] = useState<TourStep[]>(steps);
 
   useEffect(() => {
-    setMounted(true);
+    // Deixe a página aparecer e seus alvos se posicionarem antes do primeiro destaque.
+    const delay = /^\/(dash|settings)(\/|$)/.test(window.location.pathname) ? 900 : 0;
+    const timer = window.setTimeout(() => setMounted(true), delay);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
     setAvailable(
       steps.filter((s) => !s.target || s.onEnter || document.querySelector(`[data-tour="${s.target}"]`))
     );
-  }, [steps]);
+  }, [steps, mounted]);
 
   const step = available[index];
   const isLast = index === available.length - 1;

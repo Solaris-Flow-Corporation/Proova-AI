@@ -28,31 +28,38 @@ export function chosenRoute(fallback: string) {
   return value ? '/pricing?plan=' + value.plan : fallback;
 }
 
-export function useCampaign(user?: User | null, poll = true) {
+export function useCampaign(user?: User | null, poll = true, ready = true, catalogOnly = false) {
   const [state,setState] = useState<State | null>(null);
   const [version,refresh] = useState(0);
   const retry = useCallback(() => refresh(n => n+1), []);
   useEffect(() => {
+    setState(null);
+    if (!ready) return;
     let live = true;
     let busy = false;
     async function read() {
       if (busy) return;
       busy = true;
       try {
-        const token = user && !user.isAnonymous ? await user.getIdToken() : null;
-        const response = await fetch('/api/founders', {cache:'no-store', 
-          headers:token ? {Authorization:'Bearer ' + token} : {}});
-        if (!response.ok) throw Error();
-        const data = await response.json();
-        if (live) setState(data);
+        for (let attempt = 0; attempt < 3 && live; attempt++) {
+          const token = user && !user.isAnonymous ? await user.getIdToken(attempt > 0) : null;
+          const response = await fetch(catalogOnly ? '/api/founders?catalog=1' : '/api/founders', {cache:'no-store',
+            headers:token ? {Authorization:'Bearer ' + token} : {}});
+          if (response.ok) {
+            const data = await response.json();
+            if (live) setState(data);
+            return;
+          }
+          if (attempt === 2 || (response.status !== 401 && response.status !== 503)) throw Error();
+          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+        }
       } catch { if (live) setState({...off, error:true}); }
       finally { busy = false; }
     }
-    setState(null);
     void read();
     const timer = poll ? setInterval(() => { if (!document.hidden) void read(); }, 60000) : undefined;
     return () => { live = false; clearInterval(timer); };
-  }, [user, poll, version]);
+  }, [user, poll, version, ready, catalogOnly]);
   return {state, retry};
 }
 

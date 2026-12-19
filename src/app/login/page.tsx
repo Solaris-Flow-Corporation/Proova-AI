@@ -1,4 +1,6 @@
 'use client';
+import { useExistingSession } from '@/hooks/use-existing-session';
+import { chosenRoute } from '@/components/founders';
 
 import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
 import { isAccessLocked } from '@/lib/trial';
@@ -41,12 +43,7 @@ export default function LoginPage() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isPilotLoading, setIsPilotLoading] = useState(false);
 
-  useEffect(() => {
-    if (!authLoading && user) {
-      const convite = new URLSearchParams(window.location.search).get('convite');
-      router.replace(convite ? `/private?business=${encodeURIComponent(convite)}` : '/dash');
-    }
-  }, [user, authLoading, router]);
+  useExistingSession(user, true);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +67,8 @@ export default function LoginPage() {
         title: "Bem-vindo de volta!", 
         description: "Login realizado com sucesso." 
       });
-      router.push('/dash');
+      const invite = new URLSearchParams(window.location.search).get('convite');
+      router.replace(invite ? '/private?business=' + encodeURIComponent(invite) : chosenRoute('/dash'));
     } catch (error: any) {
       console.error(error);
       recordAttempt(LOGIN_LIMIT);
@@ -95,7 +93,8 @@ export default function LoginPage() {
     try {
       const { isNew, userData, user } = await continueWithGoogle(auth, db);
       toast({ title: isNew ? 'Conta criada!' : 'Bem-vindo de volta!', description: isNew ? 'Escolha seu plano para começar.' : 'Login realizado com sucesso.' });
-      router.push(await postLoginPath(db, user, isNew, userData, new URLSearchParams(window.location.search).get('convite')));
+      const next = await postLoginPath(db, user, isNew, userData, new URLSearchParams(window.location.search).get('convite'));
+      router.replace(next.startsWith('/private') ? next : chosenRoute(next));
     } catch (error: any) {
       if (!isGoogleCancel(error)) {
         console.error('Erro no Login Google:', error);

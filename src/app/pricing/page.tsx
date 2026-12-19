@@ -95,7 +95,6 @@ const COMPARE_ROWS: { label: string; premium?: string | boolean; pro?: string | 
 
 export default function PricingPage() {
   const { user, loading: authLoading } = useUser();
-  const {state, retry} = useCampaign(user);
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
   const [preferred,setPreferred] = useState<string | null>(null);
@@ -106,10 +105,19 @@ export default function PricingPage() {
   const { theme, setTheme } = useTheme();
 
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
-  const [cachedUserData, setCachedUserData] = useState<any>(null);
+  const [profileTimeout, setProfileTimeout] = useState(false);
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  const { data: userData } = useDoc(userDocRef);
+  const { data: userData, loading: profileLoading } = useDoc(userDocRef);
+  const effectiveUserData = user && userData?.id === user.uid ? userData : null;
+  const ready = !authLoading && (!user || (!profileLoading && !!effectiveUserData));
+  const {state, retry} = useCampaign(user, true, ready, effectiveUserData?.membershipStatus === 'base');
+  useEffect(() => {
+    setProfileTimeout(false);
+    if (ready) return;
+    const timer = setTimeout(() => setProfileTimeout(true), 15000);
+    return () => clearTimeout(timer);
+  }, [ready, user]);
 
   // Link compartilhável: /pricing?plan=gold|pro abre o plano já expandido.
   useEffect(() => {
@@ -125,20 +133,7 @@ export default function PricingPage() {
     } catch {}
   }, []);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && user) {
-      const cached = localStorage.getItem(`proova_user_profile_${user.uid}`);
-      if (cached) {
-        try {
-          setCachedUserData(JSON.parse(cached));
-        } catch (e) {
-          console.error("Erro ao ler cache:", e);
-        }
-      }
-    }
-  }, [user]);
 
-  const effectiveUserData = userData || cachedUserData;
 
   const status = useMemo(() => {
     if (!user) return 'guest';
@@ -157,7 +152,14 @@ export default function PricingPage() {
     return 'SEM PLANO';
   }, [status]);
 
-  if (authLoading || (user && !effectiveUserData)) {
+  if (!ready && profileTimeout) {
+    return <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+      <p role="alert">Não foi possível carregar seu cadastro. Verifique a conexão ou entre novamente.</p>
+      <Button onClick={() => window.location.reload()}>Tentar novamente</Button>
+      <Button variant="outline" onClick={() => signOut(auth).then(() => router.replace('/login'))}>Entrar novamente</Button>
+    </main>;
+  }
+  if (!ready) {
     return <LoadingScreen />;
   }
 

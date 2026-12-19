@@ -106,10 +106,9 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <FirebaseClientProvider>
-            {children}
+            <TrialGate>{children}</TrialGate>
             <AttributionCapture />
             <PageTracker />
-            <TrialGate />
             <BottomNav />
             <PilotBar />
             <LastSessionWriter />

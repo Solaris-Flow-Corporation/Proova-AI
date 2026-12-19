@@ -20,6 +20,10 @@ async function account(req: Request) {
 
 export async function GET(req: Request) {
   try {
+    // Preços públicos de uma conta sem plano não dependem do Admin SDK com campanha desligada.
+    if (new URL(req.url).searchParams.get('catalog') === '1' && !offers()) {
+      return reply({enabled:false, available:false, badge:null});
+    }
     const person = await account(req);
     if (req.headers.has('authorization') && !person) return reply({error:'login'},401);
     if (!person && !offers()) return reply({enabled:false, available:false, badge:null});
