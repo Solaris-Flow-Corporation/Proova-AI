@@ -13,6 +13,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: '/payment-success', destination: '/dash', permanent: false }];
   },
+  // Login com Google no domínio próprio: o handler do Firebase Auth continua hospedado no domínio padrão do projeto,
+  // e este proxy (rewrite, não redirect) o serve em www.useproovaai.com.br/__/auth/*.
+  async rewrites() {
+    return [
+      {
+        source: '/__/auth/:path*',
+        destination: 'https://studio-1166590320-ddf7e.firebaseapp.com/__/auth/:path*',
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
