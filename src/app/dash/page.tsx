@@ -223,7 +223,7 @@ export default function DashPage() {
     { target: 'menu', title: 'Menu lateral', text: 'Aqui ficam Métricas & ROI, Social Cards, planos e Configurações. Em Configurações, você pode vincular o Google Maps.' },
     { target: 'metrics', title: 'Seus números', text: 'Use o filtro de período para acompanhar os resultados da sua empresa.' },
     { target: 'reviews', title: 'Avaliações recentes e IA', text: `Revise as respostas sugeridas pela IA. As avaliações do Google ficam no painel por ${REVIEW_RETENTION_DAYS} dias. A publicação original continua no Google.` },
-    { target: 'review-refresh', title: 'Atualizar agora', text: 'O botão fica disponível 5 horas após a última busca manual ou automática desta empresa.' },
+    { target: 'review-refresh', title: 'Atualizar agora', text: 'Confirme a busca na janela que abrir. O intervalo é de 5 horas desde a última busca manual ou automática.' },
     { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque no ícone de informação ao lado de “Painel de Controle”.' },
   ], [vocab]);
   const finishTour = () => {
@@ -652,7 +652,7 @@ export default function DashPage() {
 
       <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} pendingCount={pendingTestimonialsCount} onHome={clearHash} onHash={(h) => { window.location.hash = h; }} />
 
-      <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full pt-20 md:pt-32 pb-12">
+      <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full pt-20 md:pt-32 !pb-[calc(6rem+env(safe-area-inset-bottom))]">
         {(trialLeft !== null || trialEnded) && (
           <Link href="/pricing" className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs md:text-sm font-bold">
             <span>{trialEnded ? 'Seu plano não está ativo: painel, link de coleta e página pública estão fora do ar. Assine um plano para reativar tudo.' : trialLeft === 0 ? 'Seu teste termina hoje. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.' : trialLeft !== null && trialLeft <= 3 ? `Faltam ${trialLeft} ${trialLeft === 1 ? 'dia' : 'dias'} de teste. Sem assinatura, o painel, o link de coleta e a página pública saem do ar.` : `Período de teste: ${trialLeft} dias restantes. Depois, só com assinatura: sem plano, o painel, o link de coleta e a página pública saem do ar.`}</span>
@@ -877,12 +877,12 @@ export default function DashPage() {
                    <Sparkles className="w-5 h-5 text-primary" />
                    <h2 className="text-sm md:text-lg font-black uppercase tracking-tight">Avaliações Recentes & IA</h2>
                 </div>
-                <p className="basis-full text-[10px] font-medium text-muted-foreground leading-snug">O painel exibe as avaliações do Google por {REVIEW_RETENTION_DAYS} dias. A publicação original fica no Google. Os depoimentos coletados pelo seu link não expiram.</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   {isPremiumUser && user && businessId && (userData?.googlePlaceId || userData?.googleMapsUrl) && (
                     <ReviewRefresh key={businessId} user={user} businessId={businessId} lastSync={(business?.lastReviewSyncAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0} />
                   )}
                 </div>
+                <p className="basis-full text-[10px] font-medium text-muted-foreground leading-snug">O painel exibe as avaliações do Google por {REVIEW_RETENTION_DAYS} dias. A publicação original fica no Google. Os depoimentos coletados pelo seu link não expiram.</p>
               </div>
 
               <div className="space-y-4">
@@ -894,8 +894,8 @@ export default function DashPage() {
                 )}
 
                 {!isLoadingApi && apiSuggestions.length === 0 && approvedTestimonials.length === 0 && (
-                  <Card className="p-8 sm:p-12 text-center border-2 border-dashed rounded-[2rem] opacity-30 bg-muted/20">
-                     <MessageSquare className="w-12 h-12 mx-auto mb-4" />
+                  <Card className="px-4 py-6 text-center border border-dashed rounded-[2rem] text-muted-foreground bg-muted/20">
+                     <MessageSquare className="size-8 mx-auto mb-2" />
                      <p className="text-xs font-bold uppercase tracking-widest">Aguardando as primeiras avaliações...</p>
                   </Card>
                 )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { RefreshCw } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
@@ -14,6 +14,7 @@ function localTime(ms: number) {
 }
 
 export function ReviewRefresh({ user, businessId, lastSync }: { user: User; businessId: string; lastSync: number }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [serverNextAt, setServerNextAt] = useState(0);
@@ -83,18 +84,39 @@ export function ReviewRefresh({ user, businessId, lastSync }: { user: User; busi
   }
 
   return (
-    <div data-tour="review-refresh" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <button type="button" onClick={refresh} disabled={checking || busy || !!nextAt}
-        aria-describedby="review-refresh-info"
-        className="flex min-h-9 items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-primary enabled:hover:underline disabled:opacity-60">
-        <RefreshCw aria-hidden="true" className={`size-3 ${busy ? 'animate-spin' : ''}`} />
+    <div data-tour="review-refresh">
+      <button type="button" onClick={() => dialog.current?.showModal()} disabled={checking || busy}
+        aria-haspopup="dialog"
+        className="flex min-h-10 items-center gap-2 rounded-xl bg-primary/10 px-3 text-xs font-bold text-primary enabled:hover:bg-primary/20 disabled:opacity-60">
+        <RefreshCw aria-hidden="true" className={`size-4 ${busy ? 'animate-spin' : ''}`} />
         {busy ? 'Atualizando…' : 'Atualizar agora'}
       </button>
-      <p id="review-refresh-info" role="status" className="text-xs text-muted-foreground">
-        O botão fica disponível 5 horas após a última busca manual ou automática da empresa.
-        {!!lastAt && <span className="block">Última busca em {localTime(lastAt)}.</span>}
-        {!!nextAt && <span className="block font-semibold">Próxima atualização manual em {localTime(serverNextAt)}.</span>}
-      </p>
+      <dialog ref={dialog} aria-labelledby="refresh-title" aria-describedby="refresh-info"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border bg-card p-5 text-card-foreground shadow-xl backdrop:bg-black/60">
+        <h3 id="refresh-title" className="text-lg font-bold">
+          {nextAt ? 'Aguarde para atualizar' : 'Buscar avaliações no Google?'}
+        </h3>
+        <p id="refresh-info" className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Você pode atualizar a cada 5 horas, contando da última busca manual ou automática da empresa.
+          O intervalo vale mesmo se não houver avaliações novas.
+        </p>
+        {!!lastAt && <p className="mt-3 text-sm">Última busca em {localTime(lastAt)}.</p>}
+        <p role="status" className="text-sm font-semibold">
+          {!!nextAt && <>Próxima atualização manual em {localTime(serverNextAt)}.</>}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <button type="button" className="min-h-11 rounded-xl border px-4 text-sm font-semibold"
+            onClick={() => dialog.current?.close()}>
+            {nextAt ? 'Fechar' : 'Cancelar'}
+          </button>
+          {!nextAt && (
+            <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground"
+              disabled={checking || busy} onClick={() => { dialog.current?.close(); void refresh(); }}>
+              Confirmar busca
+            </button>
+          )}
+        </div>
+      </dialog>
     </div>
   );
 }
