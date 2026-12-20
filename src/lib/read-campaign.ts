@@ -8,6 +8,12 @@ export type CampaignState = {
 
 type Session = { isAnonymous: boolean; getIdToken(refresh?: boolean): Promise<string> };
 
+function validateCampaign(data: any): CampaignState {
+  if (typeof data?.enabled !== 'boolean' || typeof data.available !== 'boolean' ||
+      (data.available && !data.enabled)) throw new Error('invalid campaign response');
+  return data;
+}
+
 // Repete somente a consulta. Reservas e pagamentos nunca passam por esta função.
 export async function readCampaign(
   user: Session | null | undefined,
@@ -38,10 +44,7 @@ export async function readCampaign(
         retryable = refresh || response.status === 408 || response.status === 429 || response.status >= 500;
         throw new Error('campaign HTTP ' + response.status);
       }
-      const data = await response.json();
-      if (typeof data?.enabled !== 'boolean' || typeof data.available !== 'boolean' ||
-          (data.available && !data.enabled)) throw new Error('invalid campaign response');
-      return data;
+      return validateCampaign(await response.json());
     } catch (error) {
       if (signal.aborted || !retryable || attempt >= delays.length) throw error;
     } finally {
@@ -49,5 +52,34 @@ export async function readCampaign(
       signal.removeEventListener('abort', cancel);
     }
     await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+  }
+}
+
+// Só para a landing pública. Se o GET falhar, o Next pode consultar o servidor
+// pela própria página. Não repetir reservas nem trocar a consulta autenticada.
+export async function readLandingCampaign(
+  signal: AbortSignal,
+  fallback: () => Promise<CampaignState>,
+  request: typeof fetch = fetch,
+): Promise<CampaignState> {
+  try {
+    return await readCampaign(null, true, signal, request, []);
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('campaign timeout')), 7000);
+    });
+    const data = await Promise.race([fallback(), timeout]);
+    if (signal.aborted) throw new Error('cancelled');
+    return validateCampaign(data);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return readCampaign(null, true, signal, request, [500]);
+  } finally {
+    clearTimeout(timer);
   }
 }

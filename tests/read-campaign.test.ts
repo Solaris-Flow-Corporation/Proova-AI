@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readCampaign } from '../src/lib/read-campaign';
+import { readCampaign, readLandingCampaign } from '../src/lib/read-campaign';
 
 const offer = {enabled:true, available:true, count:0, badge:null};
 
@@ -42,4 +42,33 @@ test('não libera preço em falha persistente e respeita cancelamento', async ()
   controller.abort();
   await assert.rejects(readCampaign(null,false,controller.signal,failing,[0]));
   assert.equal(attempts,4);
+});
+
+test('landing usa a consulta alternativa se o navegador bloquear a API', async () => {
+  const result = await readLandingCampaign(new AbortController().signal, async () => offer, async () => {
+    throw new TypeError('Failed to fetch');
+  });
+  assert.deepEqual(result, offer);
+});
+
+test('landing respeita campanha desativada, esgotada ou com vagas reservadas', async () => {
+  let calls = 0;
+  for (const state of [
+    { enabled: false, available: false },
+    { enabled: false, available: false, count: 100 },
+    { enabled: true, available: false, count: 99 },
+  ]) {
+    const result = await readLandingCampaign(new AbortController().signal, async () => {
+      calls++;
+      return offer;
+    }, async () => Response.json(state));
+    assert.deepEqual(result, state);
+  }
+  assert.equal(calls, 0);
+});
+
+test('landing não converte falha nas duas consultas em preço normal', async () => {
+  await assert.rejects(readLandingCampaign(new AbortController().signal, async () => {
+    throw new Error('unavailable');
+  }, async () => new Response(null, {status: 503})));
 });

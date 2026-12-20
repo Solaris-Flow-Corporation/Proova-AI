@@ -2,7 +2,7 @@
 
 import { trialDaysLeft } from '@/lib/trial';
 import { trackEvent } from '@/lib/track';
-import { choice, rememberPlan, promotional, FounderBanner, OfferPrice, useCampaign } from '@/components/founders';
+import { choice, rememberPlan, FounderBanner, OfferPrice, useCampaign } from '@/components/founders';
 import { plansBack, paymentReturn, dashboardEntry } from '@/lib/dashboard-entry';
 import React, { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -58,7 +58,8 @@ import {
 } from "@/components/ui/accordion";
 import { ThemeToggle } from '@/components/theme-toggle';
 import { LoadingScreen } from '@/components/loading-screen';
-import { ppCaps, AI_MONTHLY_LIMIT, PLAN_PRICE } from '@/lib/pp-plans';
+import { planPrices } from '@/lib/plan-prices';
+import { ppCaps, AI_MONTHLY_LIMIT } from '@/lib/pp-plans';
 
 const FREE = ppCaps('free');
 const PREMIUM = ppCaps('premium');
@@ -174,12 +175,8 @@ export default function PricingPage() {
     monthly: process.env.NEXT_PUBLIC_CHECKOUT_MONTHLY || '',
     yearly: process.env.NEXT_PUBLIC_CHECKOUT_YEARLY || '',
   };
-  const promo = !!state?.available;
-  const prices = {
-    starter: promo || state?.badge === 'starter' ? promotional.starter : PLAN_PRICE.starter,
-    monthly: promo || state?.badge === 'gold' ? promotional.monthly : PLAN_PRICE.monthly,
-    yearly: promo || state?.badge === 'enterprise' ? promotional.yearly : PLAN_PRICE.yearly,
-  };
+  const prices = planPrices(state);
+  const promo = !!prices?.promo;
   async function checkout(plan: {id:string; checkoutUrl:string}) {
     if (busy || !state || state.error) return;
     if (promo && (!user || user.isAnonymous)) {
@@ -224,7 +221,7 @@ export default function PricingPage() {
     {
       id: 'starter',
       name: "Starter",
-      price: prices.starter,
+      offer: prices?.starter,
       period: "/mês",
       description: "Para começar e testar",
       icon: Rocket,
@@ -245,7 +242,7 @@ export default function PricingPage() {
     {
       id: 'gold',
       name: "Proova AI mensal",
-      price: prices.monthly,
+      offer: prices?.monthly,
       period: "/mês",
       description: "Todos os recursos, sem fidelidade",
       icon: Star,
@@ -272,15 +269,15 @@ export default function PricingPage() {
     {
       id: 'enterprise',
       name: "Proova AI anual",
-      price: prices.yearly,
+      offer: prices?.yearly,
       period: "/ano",
-      description: promo || state?.badge === "enterprise" ? "R$ 494,99 por ano. Equivale a R$ 41,25/mês." : "Os mesmos recursos, 2 meses grátis (equivale a R$ 75,00/mês)",
+      description: prices?.yearly.original ? `${prices.yearly.price} por ano. Equivale a R$ 41,25/mês.` : "Os mesmos recursos, 2 meses grátis (equivale a R$ 75,00/mês)",
       icon: Zap,
       highlight: false,
       cta: ctaFor(status === 'enterprise' || status === 'pro', CHECKOUT.yearly),
       disabled: status === 'enterprise' || status === 'pro' || !promo && !CHECKOUT.yearly,
       checkoutUrl: CHECKOUT.yearly,
-      benefits: [promo || state?.badge === "enterprise" ? "Economia de R$ 98,89 em relação a 12 mensalidades de fundador" : "Tudo do plano mensal, pagando uma vez por ano com 2 meses grátis", `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.pro} por mês, com resposta automática assim que o depoimento chega`,
+      benefits: [prices?.yearly.original ? "Economia de R$ 98,89 em relação a 12 mensalidades de fundador" : "Tudo do plano mensal, pagando uma vez por ano com 2 meses grátis", `Respostas por IA (Gemini): até ${AI_MONTHLY_LIMIT.pro} por mês, com resposta automática assim que o depoimento chega`,
         "Busca automática das novas avaliações do Google",
         "Social Cards VIP (Post e Story)",
         "Métricas e relatório semanal por e-mail",
@@ -422,8 +419,8 @@ export default function PricingPage() {
 
                         <div className="flex items-center justify-between sm:justify-end gap-6 md:gap-10 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-none border-white/10">
                           <div className="text-left sm:text-right">
-                            {(promo || state?.badge === plan.id) && <OfferPrice plan={plan.id === 'enterprise' ? 'yearly' : plan.id === 'gold' ? 'monthly' : 'starter'} />}
-                            <p className="text-lg md:text-2xl font-black leading-none">{state && !state.error ? plan.price : '…'}</p>
+                            {plan.offer && <OfferPrice offer={plan.offer} />}
+                            <p className="text-lg md:text-2xl font-black leading-none">{plan.offer?.price ?? '…'}</p>
                             <p className="text-[8px] md:text-[10px] font-bold uppercase opacity-60">{plan.period}</p>
                           </div>
                           <div className={cn(
