@@ -65,9 +65,8 @@ import { Reveal, ScrollProgress, TiltCard, VideoBackdrop } from "@/components/la
 import { FactsStrip, HonestySection, RatingSimulator, SegmentsSection } from "@/components/landing-demo";
 import { DemoStart } from "@/components/demo-start";
 import { useContext } from 'react';
-import { Campaign, FounderBanner, OfferPrice, promotional, selection, rememberPlan, useCampaign } from '@/components/founders';
-import type { CampaignState } from '@/lib/read-campaign';
-import { PLAN_PRICE } from "@/lib/pp-plans";
+import { Campaign, FounderBanner, OfferPrice, rememberPlan, useCampaign } from '@/components/founders';
+import { planPrices, selection } from '@/lib/plan-prices';
 import { OperatorLine } from '@/components/operator-line';
 
 // --- SUB-COMPONENTS ---
@@ -198,15 +197,9 @@ const Navigation = ({ isScrolled, isMenuOpen, setIsMenuOpen, scrollToSection }: 
   );
 };
 
-// A ausência de confirmação não equivale ao encerramento da campanha.
-function landingPrices(campaign: CampaignState | null) {
-  if (!campaign || campaign.error) return null;
-  return campaign.available ? promotional : PLAN_PRICE;
-}
-
 const HeroSection = ({ scrollToSection }: { scrollToSection: (id: string) => void }) => {
   const campaign = useContext(Campaign);
-  const prices = landingPrices(campaign);
+  const prices = planPrices(campaign);
   return (
     <section className="lp-hero relative isolate w-full">
       <div className="relative mx-auto grid max-w-7xl items-center gap-9 px-5 py-9 sm:px-8 sm:py-14 lg:grid-cols-2 lg:gap-10 lg:py-20">
@@ -214,7 +207,7 @@ const HeroSection = ({ scrollToSection }: { scrollToSection: (id: string) => voi
           <header>
             <div className="lp-badge inline-flex items-center gap-2 px-3 py-2 text-[11px] sm:text-xs font-bold bg-primary/10 text-accent-foreground rounded-full border border-primary/20 mb-5">
               <Sparkles aria-hidden="true" className="w-4 h-4 shrink-0 text-primary" />
-              {campaign?.available ? 'Lançamento · Seja um dos 100 usuários fundadores' : 'Proova AI · Avaliações para negócios locais'}
+              {prices?.promo ? 'Lançamento · Seja um dos 100 usuários fundadores' : 'Proova AI · Avaliações para negócios locais'}
             </div>
 
             <h1 className="text-[clamp(2rem,8.5vw,3.5rem)] lg:text-[clamp(2.7rem,4.25vw,3.5rem)] font-extrabold tracking-tight font-headline leading-[1.06] text-balance">
@@ -229,7 +222,7 @@ const HeroSection = ({ scrollToSection }: { scrollToSection: (id: string) => voi
 
           <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
             <Button type="button" onClick={() => scrollToSection('planos')} className="w-full sm:w-auto min-h-12 h-auto py-3 px-3 whitespace-normal rounded-xl text-xs sm:text-sm lp-action font-bold gap-2">
-              {prices ? `Ver planos a partir de ${prices.starter}/mês` : 'Ver planos'}
+              {prices ? `Ver planos a partir de ${prices.starter.price}/mês` : 'Ver planos'}
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Button>
             <DemoStart className="w-full sm:w-auto h-12 px-4 rounded-xl border-foreground/20 font-bold gap-2" label="Testar demo grátis de 5 min" />
@@ -513,13 +506,13 @@ function VersatilitySection() {
 
 function PricingSection({ retry }: { retry: () => void }) {
   const campaign = useContext(Campaign);
-  const prices = landingPrices(campaign);
-  const promo = !!campaign?.available;
+  const prices = planPrices(campaign);
+  const promo = !!prices?.promo;
   const plans = [
     {
       id: 'starter',
       name: "Starter",
-      price: prices?.starter,
+      offer: prices?.starter,
       period: "/mês",
       description: "Para uma empresa que quer começar a coletar avaliações.",
       highlight: false,
@@ -534,7 +527,7 @@ function PricingSection({ retry }: { retry: () => void }) {
     {
       id: 'monthly',
       name: "Proova AI mensal",
-      price: prices?.monthly,
+      offer: prices?.monthly,
       period: "/mês",
       description: "Para acompanhar avaliações do Google e gerenciar até 5 empresas.",
       highlight: true,
@@ -552,7 +545,7 @@ function PricingSection({ retry }: { retry: () => void }) {
     {
       id: 'yearly',
       name: "Proova AI anual",
-      price: prices?.yearly,
+      offer: prices?.yearly,
       period: "/ano",
       description: !prices ? "Todos os recursos do plano mensal, com cobrança anual." : promo ? "Equivale a R$ 41,25/mês, com cobrança anual." : "Os recursos do plano completo por cerca de R$ 75,00 ao mês, em cobrança anual.",
       highlight: false,
@@ -589,15 +582,15 @@ function PricingSection({ retry }: { retry: () => void }) {
               <h3 style={{ transform: "translateZ(26px)" }} className="text-lg font-bold font-headline">{plan.name}</h3>
               <p className="mt-1 text-xs text-muted-foreground font-medium min-h-[2.5rem]">{plan.description}</p>
               <div style={{ transform: "translateZ(44px)" }} className="mt-3">
-                {promo && (
+                {plan.offer?.original && (
                   <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 [&>span:last-child]:text-xs">
-                    <span className="rounded-full bg-primary/15 px-2 py-1 text-[11px] font-bold text-accent-foreground">Lançamento</span>
-                    <OfferPrice plan={plan.id} />
+                    <span className="rounded-full bg-primary/15 px-2 py-1 text-[11px] font-bold text-accent-foreground">Fundador</span>
+                    <OfferPrice offer={plan.offer} />
                   </div>
                 )}
-                {plan.price ? (
+                {plan.offer ? (
                   <p className="flex flex-wrap items-baseline gap-1">
-                    <span className="text-4xl font-extrabold tracking-tight">{plan.price}</span>
+                    <span className="text-4xl font-extrabold tracking-tight">{plan.offer.price}</span>
                     <span className="text-sm text-muted-foreground font-medium">{plan.period}</span>
                   </p>
                 ) : campaign?.error ? (
@@ -696,7 +689,7 @@ const Footer = () => {
 export default function Home() {
   const { user, loading } = useUser();
   const {state, retry} = useCampaign();
-  const prices = landingPrices(state);
+  const prices = planPrices(state);
   useExistingSession(user);
 
   const [isScrolled, setIsScrolled] = useState(false);
@@ -800,7 +793,7 @@ export default function Home() {
               </p>
             </Reveal>
             <GoogleButton cta="cta-final" label="Continuar com Google" size="lg" className="w-full sm:w-auto h-14 md:h-16 px-10 rounded-xl text-sm md:text-base font-bold gap-3 shadow-2xl shadow-primary/30 hover:scale-105 hover:shadow-primary/50 active:scale-95 transition-all bg-white text-black hover:bg-white/90 border-none" />
-            <p className="text-xs md:text-sm font-bold text-white/70">{prices && `Planos a partir de ${prices.starter}/mês • `}7 dias de garantia com reembolso integral</p>
+            <p className="text-xs md:text-sm font-bold text-white/70">{prices && `Planos a partir de ${prices.starter.price}/mês • `}7 dias de garantia com reembolso integral</p>
           </div>
         </section>
       </main></Campaign.Provider>

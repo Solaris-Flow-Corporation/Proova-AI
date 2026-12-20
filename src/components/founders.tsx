@@ -5,10 +5,8 @@ import { publicCampaign } from '@/app/actions/public-campaign';
 import { readCampaign, readLandingCampaign, type CampaignState as State } from '@/lib/read-campaign';
 import type { User } from 'firebase/auth';
 import { useUser } from '@/firebase';
-import { PLAN_PRICE } from '@/lib/pp-plans';
+import type { PlanPrice } from '@/lib/plan-prices';
 
-export const promotional = {starter:'R$ 19,99', monthly:'R$ 49,49', yearly:'R$ 494,99'};
-export const selection = {starter:'starter', monthly:'gold', yearly:'enterprise'} as const;
 const off: State = {enabled:false, available:false};
 export const Campaign = createContext<State | null>(null);
 
@@ -87,7 +85,7 @@ export function FounderBadge() {
   return state?.badge ? <span className="inline-flex rounded-full bg-orange-500/15 px-3 py-1 text-xs font-bold text-orange-800 dark:text-orange-300">★ Fundador Proova AI</span> : null;
 }
 
-export function OfferPrice({plan}: {plan:string}) {
-  const id = plan as keyof typeof PLAN_PRICE;
-  return <span className="block text-sm font-medium"><s>{PLAN_PRICE[id]}</s> · {id === 'starter' ? '20%' : '45%'} de desconto</span>;
+export function OfferPrice({ offer }: { offer: PlanPrice }) {
+  if (!offer.original) return null;
+  return <span className="block text-sm font-medium"><s>{offer.original}</s> · {offer.discount}% de desconto</span>;
 }

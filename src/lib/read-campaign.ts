@@ -63,7 +63,7 @@ export async function readLandingCampaign(
   request: typeof fetch = fetch,
 ): Promise<CampaignState> {
   try {
-    return await readCampaign(null, false, signal, request, []);
+    return await readCampaign(null, true, signal, request, []);
   } catch (error) {
     if (signal.aborted) throw error;
   }
@@ -78,7 +78,7 @@ export async function readLandingCampaign(
     return validateCampaign(data);
   } catch (error) {
     if (signal.aborted) throw error;
-    return readCampaign(null, false, signal, request, [500]);
+    return readCampaign(null, true, signal, request, [500]);
   } finally {
     clearTimeout(timer);
   }
