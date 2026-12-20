@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
-import { Lock, ArrowRight, Headphones, Loader2, ShieldCheck } from 'lucide-react';
+import { LogOut, Lock, ArrowRight, Headphones, Loader2, ShieldCheck } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { dashboardEntry } from '@/lib/dashboard-entry';
 import { chosenRoute } from '@/components/founders';
@@ -202,6 +202,23 @@ function usePaying(pathname: string) {
 
 function GateScreen({ copy, email, pathname }: { copy: { title: string; text: string }; email?: string; pathname: string }) {
   const { paying, waited } = usePaying(pathname);
+  const auth = useAuth();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setLogoutFailed(false);
+    try {
+      await signOut(auth);
+      router.replace('/login');
+    } catch {
+      setSigningOut(false);
+      setLogoutFailed(true);
+    }
+  }
 
   if (paying && !waited) {
     return (
@@ -231,7 +248,21 @@ function GateScreen({ copy, email, pathname }: { copy: { title: string; text: st
             <Button className="w-full h-14 rounded-2xl font-black uppercase tracking-widest gap-2">Escolher meu plano <ArrowRight className="w-4 h-4" /></Button>
           </Link>
           <p className="text-[11px] text-muted-foreground font-bold">Garantia de 7 dias com reembolso integral. Pague com o e-mail desta conta ({email || 'o e-mail do cadastro'}) para ativar na hora.</p>
-          <Link href="/support" className="inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-primary"><Headphones className="w-4 h-4" /> Falar com o suporte</Link>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 text-xs font-bold text-muted-foreground">
+            <Link href="/support" className="inline-flex min-h-11 items-center gap-2 hover:text-primary">
+              <Headphones className="h-4 w-4" aria-hidden="true" /> Falar com o suporte
+            </Link>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className="inline-flex min-h-11 items-center gap-2 rounded-md hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              {signingOut ? 'Saindo…' : 'Sair da conta'}
+            </button>
+          </div>
+          {logoutFailed && <p role="alert" className="text-xs text-muted-foreground">Não foi possível sair. Tente novamente.</p>}
         </div>
       </div>
     </div>
