@@ -12,11 +12,11 @@ import { useActiveBusiness } from '@/hooks/use-business';
  * Aparece só nas telas do painel e só para quem está logado.
  */
 const TABS = [
-  { label: 'Inbox', href: '/private', hash: '', icon: Inbox },
-  { label: 'Coleta', href: '/dash', hash: 'link-coleta', icon: Link2 },
-  { label: 'Visão geral', href: '/dash', hash: '', icon: LayoutGrid },
-  { label: 'Pág. pública', href: '/dash', hash: 'bio', icon: Globe },
-  { label: 'Suporte', href: '/support', hash: '', icon: Headphones },
+  { tour: 'nav-inbox', label: 'Inbox', href: '/private', hash: '', icon: Inbox },
+  { tour: 'nav-collect', label: 'Coleta', href: '/dash', hash: 'link-coleta', icon: Link2 },
+  { tour: 'nav-overview', label: 'Visão geral', href: '/dash', hash: '', icon: LayoutGrid },
+  { tour: 'nav-public', label: 'Pág. pública', href: '/dash', hash: 'bio', icon: Globe },
+  { tour: 'nav-support', label: 'Suporte', href: '/support', hash: '', icon: Headphones },
 ] as const;
 const W = 100 / TABS.length;
 
@@ -89,7 +89,7 @@ export function BottomNav() {
             const Icon = t.icon;
             const showBadge = t.href === '/private' && inboxBadge > 0 && active !== i;
             return (
-              <button key={t.label} type="button" aria-label={t.label} aria-current={active === i ? 'page' : undefined}
+              <button key={t.label} data-tour={t.tour} type="button" aria-label={t.label} aria-current={active === i ? 'page' : undefined}
                 onClick={() => go(i)}
                 className={`pbn-tab${active === i ? ' is-active' : ''}`}>
                 <span className="pbn-icon relative">

@@ -206,23 +206,30 @@ export default function DashPage() {
 
   // Só a assinatura confirmada pelo servidor permite iniciar o tour de boas-vindas.
   const [entry, setEntry] = useState<ReturnType<typeof dashboardEntry>>('normal');
+  const [manualTour, setManualTour] = useState(false);
   const [tourClosed, setTourClosed] = useState(false);
   useEffect(() => {
     setEntry(dashboardEntry(window.location.search));
   }, []);
   const vocab = vocabFor((userData as any)?.businessType);
-  const showTour = !tourClosed && !activeHash && !!businessId && !person?.isDemo &&
-    showWelcome(entry, person?.membershipStatus, userData?.onboardingDone);
+  const showTour = !activeHash && !!businessId && (manualTour ||
+    (!tourClosed && !person?.isDemo && showWelcome(entry, person?.membershipStatus, userData?.onboardingDone)));
   const tourSteps: TourStep[] = useMemo(() => [
-    { title: 'Bem-vindo ao Proova AI! 👋', text: 'Em menos de 1 minuto você vai conhecer o painel e saber por onde começar. Dá pra pular quando quiser.' },
-    { target: 'menu', title: 'Menu de navegação', text: 'Aqui ficam o link de coleta, o Link in Bio, o cartaz de balcão, a identidade da marca e as configurações da conta.' },
-    { title: 'Dados da empresa', text: 'Para editar sua localização ou vincular o Google Maps, abra Configurações no menu.' },
-    { target: 'metrics', title: 'Seus números', text: 'Acompanhe os elogios coletados e a sua nota. Use o filtro de período para ver a evolução.' },
-    { target: 'reviews', title: 'Avaliações & IA', text: 'Os depoimentos e avaliações chegam aqui. Gere uma resposta com IA, copie e responda em segundos.' },
-    { target: 'reviews', title: `Avaliações do Google: ${REVIEW_RETENTION_DAYS} dias ⏳`, text: `As avaliações do Google ficam visíveis aqui por ${REVIEW_RETENTION_DAYS} dias e depois são apagadas automaticamente. Responda dentro desse prazo. Esse prazo vale apenas para a cópia no painel. A avaliação original continua no Google. Já os depoimentos coletados pelo seu link não expiram.` },
-    { title: 'Tudo pronto! 🚀', text: `Depois de configurar, compartilhe seu link de coleta com os ${vocab.clientes} e veja a prova social crescer. Para rever este tour, abra o painel com ?tour=1 no endereço.` },
+    { target: 'nav-overview', title: 'Visão geral', text: 'Este botão no menu inferior traz você de volta ao painel. Vamos conhecer os outros atalhos?' },
+    { target: 'nav-collect', title: 'Coleta', text: `Envie o link de avaliação aos seus ${vocab.clientes} pelo WhatsApp ou imprima o QR Code de balcão.` },
+    { target: 'nav-inbox', title: 'Inbox', text: 'Leia os relatos de 1 a 3 estrelas e responda a quem deixou contato. Todos podem avaliar também no Google.' },
+    { target: 'nav-public', title: 'Página pública', text: 'Copie o link da sua vitrine para a bio ou abra o editor para personalizar a página de depoimentos.' },
+    { target: 'nav-support', title: 'Suporte', text: 'Tire dúvidas sobre o Proova ou fale com a equipe de atendimento.' },
+    { target: 'menu', title: 'Menu lateral', text: 'Aqui ficam Métricas & ROI, Social Cards, planos e Configurações. Em Configurações, você pode vincular o Google Maps.' },
+    { target: 'metrics', title: 'Seus números', text: 'Use o filtro de período para acompanhar os resultados da sua empresa.' },
+    { target: 'reviews', title: 'Avaliações recentes e IA', text: `Revise as respostas sugeridas pela IA. As avaliações do Google ficam no painel por ${REVIEW_RETENTION_DAYS} dias. A publicação original continua no Google.` },
+    { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque em “Como funciona” no painel.' },
   ], [vocab]);
   const finishTour = () => {
+    if (manualTour) {
+      setManualTour(false);
+      return;
+    }
     setTourClosed(true);
     window.history.replaceState(window.history.state, '', '/dash');
     if (db && businessId) updateDoc(doc(db, 'businesses', businessId), { onboardingDone: true }).catch(() => {});
@@ -622,7 +629,7 @@ export default function DashPage() {
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {showTour && <OnboardingTour steps={tourSteps} onFinish={finishTour} />}
+      {showTour && <OnboardingTour immediate={manualTour} steps={tourSteps} onFinish={finishTour} />}
       {currentAnnouncement && !isAnnouncementDismissed && !activeHash && (
         <div className={cn(
           "w-full py-3 flex items-center relative overflow-hidden transition-all duration-500 z-[130] border-b border-white/10",
@@ -825,6 +832,9 @@ export default function DashPage() {
                 <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
                 <FounderBadge />
                 <p className="text-xs md:text-base text-muted-foreground font-medium">Gestão de autoridade e prova social digital</p>
+                <button type="button" onClick={() => setManualTour(true)} className="inline-flex min-h-9 items-center text-[10px] font-black uppercase tracking-widest text-primary hover:underline">
+                  Como funciona
+                </button>
               </div>
               <div className="self-start md:self-auto">
                 <Select value={period} onValueChange={(val: any) => setPeriod(val)}>
@@ -876,8 +886,8 @@ export default function DashPage() {
             </div>
 
             {/* Seção Principal: Avaliações Recentes & IA (O Coração do Produto) */}
-            <section className="space-y-6 pt-6" data-tour="reviews">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-2">
+            <section className="space-y-6 pt-6">
+              <div data-tour="reviews" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-2">
                 <div className="flex items-center gap-2">
                    <Sparkles className="w-5 h-5 text-primary" />
                    <h2 className="text-sm md:text-lg font-black uppercase tracking-tight">Avaliações Recentes & IA</h2>
