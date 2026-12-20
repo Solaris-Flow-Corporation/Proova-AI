@@ -7,16 +7,17 @@ import { Timestamp } from 'firebase-admin/firestore';
 
 export const maxDuration = 60;
 
-/** Chamado 1x por dia pelo Vercel Cron (Authorization: Bearer CRON_SECRET). */
+/** Chamado a cada hora pelo Vercel Cron (Authorization: Bearer CRON_SECRET). */
 export async function GET(req: Request) {
   const t0 = Date.now();
   const auth = req.headers.get('authorization') || '';
   if (!safeEqual(auth.replace(/^Bearer /, ''), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
-  const snap = await adminDb().collection('businesses').where('ownerPlan', 'in', [...AUTO_FETCH_PLANS]).get();
+  const snap = await adminDb().collection('businesses').where('ownerPlan', 'in', [...AUTO_FETCH_PLANS])
+    .select('googlePlaceId', 'ownerLocked', 'isDemo', 'lastReviewSyncAt', 'reviewsBackfilled').get();
   let started = 0, failed = 0, skipped = 0;
-  // Quem está há mais tempo sem atualizar vai primeiro (se o tempo acabar, o resto fica para o dia seguinte).
+  // Quem está há mais tempo sem atualizar vai primeiro (se o tempo acabar, o resto fica para o próximo ciclo).
   const queue = snap.docs
     .filter((d) => !!d.data().googlePlaceId && d.data().ownerLocked !== true && d.data().isDemo !== true)
     .filter((d) => {
@@ -39,6 +40,11 @@ export async function GET(req: Request) {
         console.error('[cron reviews]', doc.id, (e as Error).message);
       }
     }));
+  }
+
+  // A limpeza continua diária, às 11h UTC, para evitar 24 varreduras de retenção.
+  if (new Date(t0).getUTCHours() !== 11) {
+    return NextResponse.json({ ok: true, started, failed, skipped, purged: 0 });
   }
 
   // Retenção: apaga avaliações do Google com mais de 30 dias (de qualquer empresa que já sincronizou, mesmo sem plano ativo agora).

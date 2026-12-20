@@ -1,10 +1,10 @@
-import { nextSearchAt } from './refresh-window';
+import { nextSearchAt, reviewDay } from './refresh-window';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/firebase-admin';
 import { generateReply } from '@/ai/reply';
 import { reserveAiReplies, releaseAiReplies } from '@/lib/ai-quota';
-import { startApifyRun, fetchDatasetReviews } from './apify';
+import { ApifyRejectedError, startApifyRun, fetchDatasetReviews } from './apify';
 import { AUTO_FETCH_PLANS, REVIEW_RETENTION_MS } from './types';
 
 const MAX_NEW_PER_RUN = 20;
@@ -32,6 +32,8 @@ export async function startSyncForBusiness(businessId: string, placeId: string, 
   const webhookUrl = `${appUrl()}/api/webhooks/apify?biz=${encodeURIComponent(businessId)}&secret=${encodeURIComponent(secret)}`;
   const db = adminDb();
   const ref = db.doc(`businesses/${businessId}`);
+  // Documento privado, separado do perfil público. Buscas manuais não alteram a cota.
+  const quota = db.doc(`rate_limits/auto_reviews_${businessId}`);
   // O cron e o botão disputam a mesma reserva. A transação pode ser repetida pelo Firestore.
   const slot = await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
@@ -40,6 +42,11 @@ export async function startSyncForBusiness(businessId: string, placeId: string, 
     const lastAt = previous?.toMillis() ?? 0;
     const now = Date.now();
     if (now < nextSearchAt(lastAt, mode)) return { started: false as const, lastAt };
+    if (mode === 'automatic') {
+      const day = reviewDay(now);
+      if ((await tx.get(quota)).get('day') === day) return { started: false as const, lastAt };
+      tx.set(quota, { day, expireAt: new Date(now + 48 * 3600000) });
+    }
     tx.update(ref, { lastReviewSyncAt: Timestamp.fromMillis(now) });
     return { started: true as const, lastAt: now, previous };
   });
@@ -55,10 +62,13 @@ export async function startSyncForBusiness(businessId: string, placeId: string, 
     });
     runId = run.runId;
   } catch (error) {
+    // Em timeout ou erro 5xx, o Apify pode ter aceitado a execução. Evita repetir a cobrança.
+    if (mode === 'automatic' && !(error instanceof ApifyRejectedError)) throw error;
     // Restaura a busca anterior apenas se esta ainda for a reserva vigente.
     await db.runTransaction(async tx => {
       const current = (await tx.get(ref)).get('lastReviewSyncAt');
       if (current?.toMillis() === slot.lastAt) {
+        if (mode === 'automatic') tx.delete(quota);
         tx.update(ref, { lastReviewSyncAt: slot.previous ?? FieldValue.delete() });
       }
     });
