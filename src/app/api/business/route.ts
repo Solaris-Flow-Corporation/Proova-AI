@@ -52,7 +52,11 @@ export async function POST(req: Request) {
         ...planFieldsFor(user), // plano do dono, público: as páginas não leem users/
         createdAt: FieldValue.serverTimestamp(),
       });
-      if (!user.activeBusinessId) tx.set(userRef, { activeBusinessId: bizRef.id }, { merge: true });
+      if (mine.empty) {
+        tx.update(userRef, { activeBusinessId: bizRef.id, initialSetupDraft: FieldValue.delete() });
+      } else if (!user.activeBusinessId) {
+        tx.update(userRef, { activeBusinessId: bizRef.id });
+      }
     });
     return NextResponse.json({ id: bizRef.id });
   } catch (e: any) {
