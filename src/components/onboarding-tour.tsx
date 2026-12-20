@@ -23,9 +23,11 @@ const BUBBLE_W = 340;
 export function OnboardingTour({
   steps,
   onFinish,
+  immediate = false,
 }: {
   steps: TourStep[];
   onFinish: () => void;
+  immediate?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   const [index, setIndex] = useState(0);
@@ -37,10 +39,10 @@ export function OnboardingTour({
 
   useEffect(() => {
     // Deixe a página aparecer e seus alvos se posicionarem antes do primeiro destaque.
-    const delay = /^\/(dash|settings)(\/|$)/.test(window.location.pathname) ? 900 : 0;
+    const delay = !immediate && /^\/(dash|settings)(\/|$)/.test(window.location.pathname) ? 900 : 0;
     const timer = window.setTimeout(() => setMounted(true), delay);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [immediate]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -58,7 +60,9 @@ export function OnboardingTour({
     const el = document.querySelector(`[data-tour="${step.target}"]`) as HTMLElement | null;
     if (!el) return setRect(null);
     const r = el.getBoundingClientRect();
-    setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
+    // O ícone da aba ativa fica 16px acima da barra inferior.
+    const lift = el.matches('.pbn-tab.is-active') ? 16 : 0;
+    setRect({ top: r.top - lift, left: r.left, width: r.width, height: r.height + lift });
   }, [step]);
 
   // Rola até o alvo e mede (com novas tentativas quando o passo troca de aba/conteúdo).
@@ -68,6 +72,7 @@ export function OnboardingTour({
     const scrollToTarget = () => {
       if (!step.target) return;
       const el = document.querySelector(`[data-tour="${step.target}"]`) as HTMLElement | null;
+      if (el?.closest('.pbn-wrap')) return;
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     };
     scrollToTarget();
@@ -93,7 +98,12 @@ export function OnboardingTour({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onFinish();
-      if (e.key === 'ArrowRight' || e.key === 'Enter') next();
+      if (e.key === 'Enter') {
+        if (e.target instanceof Element && e.target.closest('[role="dialog"] button')) return;
+        e.preventDefault();
+        next();
+      }
+      if (e.key === 'ArrowRight') next();
       if (e.key === 'ArrowLeft') prev();
     };
     window.addEventListener('keydown', onKey);
@@ -107,11 +117,15 @@ export function OnboardingTour({
       return { width: w, left: Math.max(12, (vp.w - w) / 2), top: Math.max(12, vp.h / 2 - 110) };
     }
     const left = Math.min(Math.max(12, rect.left + rect.width / 2 - w / 2), vp.w - w - 12);
+    if (step?.target?.startsWith('nav-')) {
+      const bottom = vp.h - rect.top + PAD + 14;
+      return { width: w, left, bottom, maxHeight: vp.h - bottom - 12, overflowY: 'auto' as const };
+    }
     const below = rect.top + rect.height + PAD + 14;
     const fitsBelow = below + 210 < vp.h;
     const top = fitsBelow ? below : Math.max(12, rect.top - PAD - 14 - 200);
     return { width: w, left, top };
-  }, [rect, vp]);
+  }, [rect, vp, step]);
 
   if (!mounted || !step || available.length === 0) return null;
 
@@ -186,11 +200,11 @@ export function OnboardingTour({
           </button>
           <div className="flex gap-2">
             {index > 0 && (
-              <Button type="button" variant="outline" size="sm" onClick={prev} className="rounded-xl gap-1">
+              <Button type="button" variant="outline" size="sm" onClick={prev} className="rounded-xl gap-1 max-sm:px-2">
                 <ChevronLeft className="h-4 w-4" /> Voltar
               </Button>
             )}
-            <Button type="button" size="sm" onClick={next} className="rounded-xl gap-1 font-black">
+            <Button type="button" size="sm" onClick={next} className="rounded-xl gap-1 max-sm:px-2 font-black">
               {isLast ? 'Começar' : 'Próximo'} {!isLast && <ChevronRight className="h-4 w-4" />}
             </Button>
           </div>
