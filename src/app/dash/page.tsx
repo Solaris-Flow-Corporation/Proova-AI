@@ -16,13 +16,11 @@ import {
   Loader2,
   Share2,
   Copy,
-  Link2,
   Star,
   Clock,
   Layout,
   LayoutGrid,
   Plus,
-  QrCode,
   Download,
   MapPin,
   TrendingUp,
@@ -69,7 +67,6 @@ import {
   EyeOff,
   Sparkles,
   Settings2,
-  Globe,
   Rocket,
   MapPinned,
   Handshake,
@@ -77,7 +74,6 @@ import {
   Video,
   VideoIcon,
   Eye,
-  Settings,
   BookOpen,
   Wand2,
   RefreshCw,
@@ -124,7 +120,6 @@ import { normalizeBrWhatsapp, whatsappLink, WHATSAPP_EXAMPLE } from '@/lib/whats
 import { WhatsappInput } from '@/components/whatsapp-input';
 import { doc, collection, query, updateDoc, orderBy, limit, where, getDocs, startAfter, getCountFromServer, Timestamp, serverTimestamp, arrayUnion, deleteField } from 'firebase/firestore';
 import Link from 'next/link';
-import { Switch } from '@/components/ui/switch';
 import { signOut } from 'firebase/auth';
 import { toast as shadcnToast } from '@/hooks/use-toast';
 import { QRCodeSVG } from 'qrcode.react';
@@ -180,7 +175,6 @@ export default function DashPage() {
   // Contato (WhatsApp/e-mail) de clientes de 4 e 5 estrelas: não fica no depoimento (público), vem do servidor.
   const [contacts, setContacts] = useState<Record<string, string>>({});
 
-  const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   // Empresa ativa: userData = perfil da pessoa (plano, lembretes) + campos da empresa (nome, link, Google, contadores).
   const { userData: person, business, businessId, loading: userDataLoading, needsSetup } = useActiveBusiness();
   const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
@@ -275,7 +269,8 @@ export default function DashPage() {
   }, [userData, userDataLoading, needsSetup, router]);
 
   const clearHash = () => {
-    window.history.replaceState(null, '', window.location.pathname);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
     setActiveHash('');
   };
 
@@ -601,7 +596,6 @@ export default function DashPage() {
   if (needsSetup || authLoading || userDataLoading || !userData) return <PageSkeleton />;
 
   const collectionLink = `${baseUrl}/c/${userData?.companySlug}`;
-  const publicPageLink = `${baseUrl}/pp/${userData?.companySlug}`;
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
@@ -660,13 +654,11 @@ export default function DashPage() {
           </Link>
         )}
         
-        {activeHash ? (
+        {activeHash === 'qr' || activeHash === 'identidade' ? (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-10">
             <header className="flex items-center justify-between gap-4">
               <div className="space-y-1 min-w-0 flex-1">
                 <h1 className="text-2xl sm:text-3xl md:text-5xl break-words font-black font-headline tracking-tighter uppercase">
-                  {activeHash === 'link-coleta' && 'Link de Coleta'}
-                  {activeHash === 'bio' && 'Link in Bio'}
                   {activeHash === 'qr' && 'Cartaz de Balcão'}
                   {activeHash === 'identidade' && 'Identidade de Marca'}
                 </h1>
@@ -686,46 +678,6 @@ export default function DashPage() {
 
             <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden bg-surface">
               <div className={cn(activeHash === 'qr' ? 'p-3' : 'p-5', 'sm:p-8 md:p-12')}>
-                {activeHash === 'link-coleta' && (
-                  <div className="max-w-md mx-auto space-y-8">
-                    <div className="flex flex-col items-center gap-4 text-center">
-                       <div className="p-5 rounded-3xl bg-primary/10 text-primary"><Link2 className="w-10 h-10" /></div>
-                       <p className="text-sm font-medium text-muted-foreground">Compartilhe este link com todos os seus {vocab.clientes} e peça uma opinião sincera.</p>
-                    </div>
-                    <LinkShareBox url={collectionLink} label="Link de coleta" shareMessage="Conta pra gente como foi seu atendimento, leva menos de 1 minuto:" onCopy={copyToClipboard} onShare={markLinkShared} />
-                    <Button variant="outline" className="w-full h-12 rounded-xl font-black uppercase tracking-widest gap-3 border-primary/20 text-primary" onClick={() => { window.location.hash = 'qr'; }}>
-                       <QrCode className="w-5 h-5" /> QR Code de balcão
-                    </Button>
-                    <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Com o Google Maps vinculado, todos recebem o convite para avaliar também no Google, independentemente da nota.</p>
-                    {['gold', 'enterprise', 'trial', 'pilot'].includes(userData?.membershipStatus) && (
-                      <div className="flex items-center gap-3 rounded-2xl border bg-muted/20 px-4 py-3">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-black">Lembrete diário no celular</p>
-                          <p className="text-[11px] text-muted-foreground leading-snug">Um aviso de segunda a sexta, às 9h, para você pedir avaliação.</p>
-                        </div>
-                        <Switch
-                          checked={userData?.reminderPush !== false}
-                          onCheckedChange={(v) => { if (userDocRef) updateDoc(userDocRef, { reminderPush: v }).then(() => shadcnToast({ title: v ? 'Lembrete ligado' : 'Lembrete desligado' })).catch(() => shadcnToast({ variant: 'destructive', title: 'Não foi possível salvar' })); }}
-                          aria-label="Lembrete diário"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {activeHash === 'bio' && (
-                  <div className="max-w-md mx-auto space-y-6">
-                    <div className="flex flex-col items-center gap-4 text-center">
-                       <div className="p-5 rounded-3xl bg-primary/10 text-primary"><Globe className="w-10 h-10" /></div>
-                       <p className="text-sm font-medium text-muted-foreground">Sua vitrine oficial de depoimentos. Ideal para o link da bio do Instagram.</p>
-                    </div>
-                    <LinkShareBox url={publicPageLink} label="Link da bio" shareMessage="Veja os depoimentos de quem já passou por aqui:" onCopy={copyToClipboard} onShare={markLinkShared} />
-                    <Button variant="outline" className="w-full h-14 rounded-xl font-black uppercase tracking-widest gap-3 border-primary/20 text-primary" onClick={() => router.push('/ppeditor')}>
-                       <Settings className="w-5 h-5" /> Configurar Temas
-                    </Button>
-                  </div>
-                )}
-
                 {activeHash === 'qr' && (
                   <div className="flex flex-col items-center space-y-10">
                     <div id="qr-container-print" className="bg-white p-10 rounded-[2.5rem] shadow-2xl border-[12px] border-primary/5 flex flex-col items-center gap-6">
@@ -1122,13 +1074,6 @@ export default function DashPage() {
         )}
       </main>
 
-      <footer className="py-12 border-t mt-auto text-center opacity-40 flex flex-col items-center gap-4">
-        <div className="relative w-[180px] h-[60px]">
-          <Image src="/logo-proovaai-whitemode.png" alt="Footer Logo" fill className="object-contain dark:hidden" />
-          <Image src="/logo-proovaai-darkmode.png" alt="Footer Logo" fill className="object-contain hidden dark:block" />
-        </div>
-        <p className="text-[8px] font-black uppercase tracking-[0.3em]">© 2026 Proova Technology • Inteligência Estratégica</p>
-      </footer>
     </div>
   );
 }
