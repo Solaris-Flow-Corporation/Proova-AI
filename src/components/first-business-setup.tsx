@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowRight, Building2, Check, ChevronRight, Link2, Loader2, MapPin, MapPinned, Search } from 'lucide-react';
+import { ArrowRight, Building2, Check, ChevronRight, Link2, Loader2, MapPin, MapPinned, Search, X } from 'lucide-react';
 
 type Place = { name: string; address: string; place_id: string; isMock?: boolean };
 
@@ -151,27 +151,31 @@ export function FirstBusinessSetup({ user, business, onSaved, children }: {
 
           <SetupCard title="Google Maps" icon={<MapPinned className="size-5 text-primary" />} optional>
             {selected ? (
-              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-green-500/20 bg-green-500/5 p-4 sm:gap-4 sm:p-5">
-                <span className="hidden shrink-0 rounded-xl bg-green-500/10 p-3 text-green-600 sm:block">
-                  <MapPin className="size-6" />
-                </span>
-                <span className="min-w-0 flex-1 break-words">
-                  <span className="block text-[10px] font-black uppercase tracking-widest text-green-800 dark:text-green-400">
+              <div className="relative flex items-center gap-4 rounded-2xl bg-green-700 p-4 pr-12 text-white sm:p-5 sm:pr-14">
+                <MapPin aria-hidden="true" className="hidden size-6 shrink-0 sm:block" />
+                <div className="min-w-0 break-words">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-green-100">
                     Perfil selecionado
-                  </span>
-                  <strong className="mt-1 block text-sm font-black uppercase tracking-tight">{selected.name}</strong>
-                  <span className="mt-1 block text-xs leading-relaxed text-foreground/75">{selected.address}</span>
-                </span>
-                <input type="checkbox" checked aria-label={`Usar o perfil ${selected.name}`}
-                  className="size-5 shrink-0 cursor-pointer accent-green-600"
-                  onChange={() => { setSelected(null); setError(''); }} />
-              </label>
+                  </p>
+                  <p className="mt-1 text-sm font-black uppercase tracking-tight">{selected.name}</p>
+                  <p className="mt-1 text-xs leading-relaxed">{selected.address}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Remover seleção de ${selected.name}`}
+                  title="Remover seleção"
+                  className="absolute right-1 top-1 grid size-11 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                  onClick={() => { setSelected(null); setError(''); }}
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              </div>
             ) : (
               <>
                 <div className="space-y-2">
                   <Label htmlFor="setup-search" className={label}>Nome da empresa no Google Maps</Label>
                   <div className="flex flex-col gap-2 min-[370px]:flex-row">
-                    <Input id="setup-search" className={field} value={query} placeholder="Nome da empresa"
+                    <Input id="setup-search" autoFocus={places.length > 0} className={field} value={query} placeholder="Nome da empresa"
                       disabled={searching} onChange={e => { setQuery(e.target.value); setPlaces([]); setNotice(''); }}
                       onKeyDown={e => { if (e.key === 'Enter') void search(); }} />
                     <Button type="button" disabled={!query.trim() || searching} onClick={search} aria-busy={searching}
