@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { isEligiblePlan, startSyncForBusiness } from '@/lib/reviews/sync';
 import { ownedBusiness } from '@/lib/owner-business';
-
-const COOLDOWN_MS = 5 * 60 * 60 * 1000;
+import { nextSearchAt } from '@/lib/reviews/refresh-window';
 
 export async function GET(req: Request) {
   return handleRefresh(req, true);
@@ -43,39 +42,21 @@ async function handleRefresh(req: Request, statusOnly: boolean) {
   if (user.isDemo === true) return NextResponse.json({ ok: true, demo: true });
   if (!user.googlePlaceId) return NextResponse.json({ error: 'no_place' }, { status: 400 });
 
-  // A rotina automática usa lastReviewSyncAt. Só a busca manual reserva esta janela.
-  const db = adminDb();
-  const ref = db.doc(`rate_limits/manual_reviews_${owned.id}`);
-  if (statusOnly) {
-    const nextAt = (await ref.get()).data()?.nextAt ?? 0;
-    return NextResponse.json({ nextAt, now: Date.now() }, { headers: { 'Cache-Control': 'private, no-store' } });
-  }
-
-  // Reservar antes de chamar a Apify impede duas cobranças em acessos simultâneos.
-  const slot = await db.runTransaction(async tx => {
-    const last = (await tx.get(ref)).data()?.nextAt ?? 0;
-    const now = Date.now();
-    if (last > now) return { reserved: false, nextAt: last };
-    const nextAt = now + COOLDOWN_MS;
-    tx.set(ref, { nextAt, expireAt: new Date(nextAt) });
-    return { reserved: true, nextAt };
-  });
-  const { nextAt } = slot;
-  if (!slot.reserved) {
-    const now = Date.now();
-    const retryInSeconds = Math.max(1, Math.ceil((nextAt - now) / 1000));
-    return NextResponse.json({ error: 'cooldown', nextAt, now, retryInSeconds },
-      { status: 429, headers: { 'Retry-After': String(retryInSeconds) } });
-  }
-
   try {
-    await startSyncForBusiness(owned.id, user.googlePlaceId, !user.reviewsBackfilled);
-    return NextResponse.json({ ok: true, nextAt, now: Date.now() });
+    const result = statusOnly
+      ? { started: false, lastAt: user.lastReviewSyncAt?.toMillis?.() ?? 0 }
+      : await startSyncForBusiness(owned.id, user.googlePlaceId, !user.reviewsBackfilled, 'manual');
+    const now = Date.now();
+    const nextAt = nextSearchAt(result.lastAt, 'manual');
+    const timing = { lastAt: result.lastAt, nextAt, now };
+    if (!statusOnly && !result.started) {
+      const retryInSeconds = Math.max(1, Math.ceil((nextAt - now) / 1000));
+      return NextResponse.json({ error: 'cooldown', ...timing, retryInSeconds },
+        { status: 429, headers: { 'Retry-After': String(retryInSeconds) } });
+    }
+    return NextResponse.json({ ok: true, ...timing }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
     console.error('[reviews refresh]', (e as Error).message);
-    await db.runTransaction(async tx => {
-      if ((await tx.get(ref)).data()?.nextAt === nextAt) tx.delete(ref);
-    });
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }
 }

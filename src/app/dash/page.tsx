@@ -223,7 +223,7 @@ export default function DashPage() {
     { target: 'menu', title: 'Menu lateral', text: 'Aqui ficam Métricas & ROI, Social Cards, planos e Configurações. Em Configurações, você pode vincular o Google Maps.' },
     { target: 'metrics', title: 'Seus números', text: 'Use o filtro de período para acompanhar os resultados da sua empresa.' },
     { target: 'reviews', title: 'Avaliações recentes e IA', text: `Revise as respostas sugeridas pela IA. As avaliações do Google ficam no painel por ${REVIEW_RETENTION_DAYS} dias. A publicação original continua no Google.` },
-    { target: 'review-refresh', title: 'Atualizar agora', text: 'Cada empresa pode buscar avaliações do Google manualmente a cada 5 horas. Veja aqui o próximo horário.' },
+    { target: 'review-refresh', title: 'Atualizar agora', text: 'O botão fica disponível 5 horas após a última busca manual ou automática desta empresa.' },
     { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque no ícone de informação ao lado de “Painel de Controle”.' },
   ], [vocab]);
   const finishTour = () => {
@@ -880,7 +880,7 @@ export default function DashPage() {
                 <p className="basis-full text-[10px] font-medium text-muted-foreground leading-snug">O painel exibe as avaliações do Google por {REVIEW_RETENTION_DAYS} dias. A publicação original fica no Google. Os depoimentos coletados pelo seu link não expiram.</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   {isPremiumUser && user && businessId && (userData?.googlePlaceId || userData?.googleMapsUrl) && (
-                    <ReviewRefresh key={businessId} user={user} businessId={businessId} />
+                    <ReviewRefresh key={businessId} user={user} businessId={businessId} lastSync={(business?.lastReviewSyncAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0} />
                   )}
                 </div>
               </div>

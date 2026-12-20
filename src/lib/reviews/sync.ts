@@ -1,3 +1,4 @@
+import { nextSearchAt } from './refresh-window';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/firebase-admin';
@@ -25,23 +26,50 @@ function appUrl(): string {
 }
 
 /** Inicia a busca na Apify para uma empresa. O resultado volta pelo webhook. */
-export async function startSyncForBusiness(businessId: string, placeId: string, firstTime: boolean) {
+export async function startSyncForBusiness(businessId: string, placeId: string, firstTime: boolean, mode: 'manual' | 'automatic') {
   const secret = process.env.APIFY_WEBHOOK_SECRET;
   if (!secret) throw new Error('APIFY_WEBHOOK_SECRET não configurado.');
   const webhookUrl = `${appUrl()}/api/webhooks/apify?biz=${encodeURIComponent(businessId)}&secret=${encodeURIComponent(secret)}`;
-  const { runId } = await startApifyRun({
-    placeId,
-    webhookUrl,
-    maxReviews: MAX_NEW_PER_RUN,
-    startDate: firstTime ? '30 days' : '3 days',
+  const db = adminDb();
+  const ref = db.doc(`businesses/${businessId}`);
+  // O cron e o botão disputam a mesma reserva. A transação pode ser repetida pelo Firestore.
+  const slot = await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new Error('Empresa não encontrada.');
+    const previous = snap.get('lastReviewSyncAt') as Timestamp | undefined;
+    const lastAt = previous?.toMillis() ?? 0;
+    const now = Date.now();
+    if (now < nextSearchAt(lastAt, mode)) return { started: false as const, lastAt };
+    tx.update(ref, { lastReviewSyncAt: Timestamp.fromMillis(now) });
+    return { started: true as const, lastAt: now, previous };
   });
-  // A Apify já aceitou a busca. Falha no registro local não deve liberar nova chamada.
+  if (!slot.started) return slot;
+
+  let runId: string;
   try {
-    await adminDb().doc(`businesses/${businessId}`).update({ lastReviewSyncAt: FieldValue.serverTimestamp(), lastReviewRunId: runId });
+    const run = await startApifyRun({
+      placeId,
+      webhookUrl,
+      maxReviews: MAX_NEW_PER_RUN,
+      startDate: firstTime ? '30 days' : '3 days',
+    });
+    runId = run.runId;
+  } catch (error) {
+    // Restaura a busca anterior apenas se esta ainda for a reserva vigente.
+    await db.runTransaction(async tx => {
+      const current = (await tx.get(ref)).get('lastReviewSyncAt');
+      if (current?.toMillis() === slot.lastAt) {
+        tx.update(ref, { lastReviewSyncAt: slot.previous ?? FieldValue.delete() });
+      }
+    });
+    throw error;
+  }
+  try {
+    await ref.update({ lastReviewRunId: runId });
   } catch (error) {
     console.error('[reviews] Falha ao registrar busca iniciada', businessId, runId, error);
   }
-  return runId;
+  return { started: true as const, lastAt: slot.lastAt };
 }
 
 /** Salva avaliações novas (sem resposta do dono) com rascunho da IA. Devolve quantas entraram. */

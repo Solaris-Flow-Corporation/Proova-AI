@@ -13,9 +13,11 @@ function localTime(ms: number) {
   });
 }
 
-export function ReviewRefresh({ user, businessId }: { user: User; businessId: string }) {
+export function ReviewRefresh({ user, businessId, lastSync }: { user: User; businessId: string; lastSync: number }) {
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [serverNextAt, setServerNextAt] = useState(0);
+  const [lastAt, setLastAt] = useState(lastSync);
   const [nextAt, setNextAt] = useState(0);
 
   useEffect(() => {
@@ -29,7 +31,10 @@ export function ReviewRefresh({ user, businessId }: { user: User; businessId: st
         });
         if (!res.ok) return;
         const data = await res.json();
-        if (!controller.signal.aborted) setNextAt(data.nextAt > data.now ? Date.now() + data.nextAt - data.now : 0);
+        if (controller.signal.aborted) return;
+        setServerNextAt(data.nextAt || 0);
+        setLastAt(data.lastAt || 0);
+        setNextAt(data.nextAt > data.now ? Date.now() + data.nextAt - data.now : 0);
       } catch { /* O POST sempre confere o limite no servidor. */ }
       finally { if (!controller.signal.aborted) setChecking(false); }
     }
@@ -39,7 +44,7 @@ export function ReviewRefresh({ user, businessId }: { user: User; businessId: st
       controller.abort();
       window.removeEventListener('focus', check);
     };
-  }, [businessId, user, busy]);
+  }, [businessId, user, busy, lastSync]);
 
   useEffect(() => {
     if (!nextAt) return;
@@ -58,6 +63,8 @@ export function ReviewRefresh({ user, businessId }: { user: User; businessId: st
         body: JSON.stringify({ businessId }),
       });
       const data = await res.json();
+      if (data.nextAt) setServerNextAt(data.nextAt);
+      if (data.lastAt) setLastAt(data.lastAt);
       if (data.nextAt > data.now) setNextAt(Date.now() + data.nextAt - data.now);
       if (res.ok) {
         toast({ title: 'Buscando avaliações…', description: 'As novas avaliações aparecerão aqui quando a busca terminar.' });
@@ -84,8 +91,9 @@ export function ReviewRefresh({ user, businessId }: { user: User; businessId: st
         {busy ? 'Atualizando…' : 'Atualizar agora'}
       </button>
       <p id="review-refresh-info" role="status" className="text-xs text-muted-foreground">
-        Uma busca manual a cada 5 horas por empresa.
-        {!!nextAt && <span className="block font-semibold">Próxima atualização manual em {localTime(nextAt)}.</span>}
+        O botão fica disponível 5 horas após a última busca manual ou automática da empresa.
+        {!!lastAt && <span className="block">Última busca em {localTime(lastAt)}.</span>}
+        {!!nextAt && <span className="block font-semibold">Próxima atualização manual em {localTime(serverNextAt)}.</span>}
       </p>
     </div>
   );
