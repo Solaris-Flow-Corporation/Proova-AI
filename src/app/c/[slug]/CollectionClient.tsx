@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { submitTestimonialAction } from '@/app/actions/testimonial-actions';
 import { LoadingScreen } from '@/components/loading-screen';
 import { whatsappLink } from '@/lib/whatsapp';
+import { WhatsappInput } from '@/components/whatsapp-input';
 import Link from 'next/link';
 import {
   Dialog,
@@ -291,15 +292,13 @@ export default function CollectionClient({ slug }: { slug: string }) {
                       <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">
                         {contactMode === 'whatsapp' ? 'Seu WhatsApp (com DDD)' : 'Seu e-mail'}
                       </Label>
-                      <Input
+                      <WhatsappInput
                         key={contactMode}
                         autoFocus
-                        type={contactMode === 'email' ? 'email' : 'tel'}
-                        inputMode={contactMode === 'email' ? 'email' : 'tel'}
+                        mode={contactMode}
                         autoComplete={contactMode === 'email' ? 'email' : 'tel'}
-                        placeholder={contactMode === 'whatsapp' ? '(11) 91234-5678' : 'seu@email.com'}
                         value={followContact}
-                        onChange={(e) => setFollowContact(e.target.value)}
+                        onValueChange={setFollowContact}
                         onKeyDown={(e) => e.key === 'Enter' && handleSendContact()}
                         className="h-12 rounded-xl bg-muted/20 border-transparent font-bold"
                       />
@@ -492,7 +491,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
                     <Label className="text-[9px] font-black uppercase tracking-widest ml-1 opacity-60">
                       {isCritic ? `Quer que ${companyNameDisplay} entre em contato para resolver? (opcional)` : 'WhatsApp ou e-mail (opcional)'}
                     </Label>
-                    <Input placeholder={isCritic ? 'Seu WhatsApp com DDD ou e-mail' : 'Se quiser receber um agradecimento pessoal'} autoComplete="off" inputMode="email" value={thanksContact} onChange={(e) => setThanksContact(e.target.value)} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
+                    <WhatsappInput mode="mixed" placeholder={isCritic ? 'Seu WhatsApp com DDD ou e-mail' : 'Se quiser receber um agradecimento pessoal'} autoComplete="off" value={thanksContact} onValueChange={setThanksContact} className="h-12 rounded-xl bg-muted/20 border-transparent focus:ring-primary/20 font-bold" />
                     <p className="text-[10px] text-muted-foreground font-medium ml-1 leading-snug">{isCritic ? `Usado só para ${companyNameDisplay} retornar sobre este atendimento. Pode deixar em branco.` : 'Usado só para a empresa te agradecer. Pode deixar em branco.'}</p>
                   </div>
                 )}
@@ -595,4 +594,3 @@ export default function CollectionClient({ slug }: { slug: string }) {
     </div>
   );
 }
-

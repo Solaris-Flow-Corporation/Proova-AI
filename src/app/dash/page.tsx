@@ -119,7 +119,8 @@ import { changeCompanySlug } from '@/lib/slug-client';
 import { vocabFor } from '@/lib/business';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { REVIEW_RETENTION_DAYS, REVIEW_RETENTION_MS } from '@/lib/reviews/types';
-import { normalizeBrWhatsapp, whatsappLink, maskBrPhone } from '@/lib/whatsapp';
+import { normalizeBrWhatsapp, whatsappLink, WHATSAPP_EXAMPLE } from '@/lib/whatsapp';
+import { WhatsappInput } from '@/components/whatsapp-input';
 import { doc, collection, query, updateDoc, orderBy, limit, where, getDocs, startAfter, getCountFromServer, Timestamp, serverTimestamp, arrayUnion, deleteField } from 'firebase/firestore';
 import Link from 'next/link';
 import { Switch } from '@/components/ui/switch';
@@ -499,14 +500,14 @@ export default function DashPage() {
     if (!db || !user || isSavingWa) return;
     const n = normalizeBrWhatsapp(waInput);
     if (!n) {
-      shadcnToast({ variant: "destructive", title: "WhatsApp inválido", description: "Informe com DDD, por exemplo (85) 99999-9999." });
+      shadcnToast({ variant: "destructive", title: "WhatsApp inválido", description: `Informe com DDD, por exemplo ${WHATSAPP_EXAMPLE}.` });
       return;
     }
     setIsSavingWa(true);
     try {
       await updateDoc(doc(db, 'businesses', businessId!), { contactWhatsapp: n });
       setWaInput('');
-      shadcnToast({ title: "WhatsApp salvo!", description: `Clientes insatisfeitos já poderão falar com a ${vocab.empresa} por ele.` });
+      shadcnToast({ title: "WhatsApp salvo!", description: `Clientes insatisfeitos já poderão falar com ${vocab.aEmpresa} por ele.` });
     } catch (err: any) {
       shadcnToast({ variant: "destructive", title: "Erro ao salvar", description: err?.message });
     } finally {
@@ -801,15 +802,14 @@ export default function DashPage() {
                 <div className="flex items-start gap-3 min-w-0">
                   <MessageCircle className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
                   <p className="text-xs font-bold leading-relaxed">
-                    Cadastre o <span className="text-green-600">WhatsApp da {vocab.empresa}</span>: {vocab.clientes} insatisfeitos poderão falar direto com você, em vez de ir para a avaliação pública.
+                    Cadastre o <span className="text-green-600">WhatsApp {vocab.daEmpresa}</span>: clientes insatisfeitos poderão falar direto com você ou sua equipe.
                   </p>
                 </div>
                 <div className="flex gap-2 w-full lg:w-auto shrink-0">
-                  <Input
-                    placeholder="(85) 99999-9999"
-                    inputMode="tel"
+                  <WhatsappInput
+                    aria-label="WhatsApp com DDD"
                     value={waInput}
-                    onChange={(e) => setWaInput(maskBrPhone(e.target.value))}
+                    onValueChange={setWaInput}
                     onKeyDown={(e) => e.key === 'Enter' && handleSaveWhatsapp()}
                     className="h-10 rounded-xl bg-background text-sm font-bold w-full lg:w-48"
                   />

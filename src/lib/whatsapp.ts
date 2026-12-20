@@ -1,6 +1,6 @@
 /**
  * Normaliza um WhatsApp brasileiro para só dígitos com DDI (55).
- * Aceita "(85) 99999-9999", "85999999999", "+55 85 99999-9999". Retorna null se não parecer um número válido.
+ * Aceita "(83) 9 9999-9999", "83999999999", "+55 83 99999-9999". Retorna null se não parecer um número válido.
  */
 export function normalizeBrWhatsapp(input: unknown): string | null {
   if (typeof input !== 'string') return null;
@@ -16,22 +16,25 @@ export function whatsappLink(number: string, message?: string) {
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
 
-/** "5585999999999" -> "(85) 99999-9999" para exibir. */
+export const WHATSAPP_EXAMPLE = '(83) 9 9999-9999';
+
+/** Formata números salvos sem confundir o DDD 55 com o DDI do Brasil. */
 export function formatBrWhatsapp(number: string) {
-  const d = number.replace(/\D/g, '').replace(/^55/, '');
-  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return number;
+  const normalized = normalizeBrWhatsapp(number);
+  return normalized ? maskBrPhone(normalized) : number;
 }
 
-/** Máscara ao digitar: "85999999999" -> "(85) 99999-9999". Aceita colar com +55. */
+/** Máscara progressiva para celulares e telefones fixos com DDD. */
 export function maskBrPhone(value: string) {
-  let d = value.replace(/\D/g, '');
+  let d = value.replace(/\D/g, '').replace(/^0+/, '');
   if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
   d = d.slice(0, 11);
-  if (d.length === 0) return '';
-  if (d.length <= 2) return `(${d}`;
-  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (!d) return '';
+  if (d.length <= 2) return '(' + d;
+  const local = d.slice(2);
+  const mobile = local.startsWith('9') || local.length === 9;
+  const prefix = mobile ? local[0] : '';
+  const rest = local.slice(prefix.length);
+  const line = rest.length > 4 ? rest.slice(0, 4) + '-' + rest.slice(4) : rest;
+  return '(' + d.slice(0, 2) + ') ' + [prefix, line].filter(Boolean).join(' ');
 }

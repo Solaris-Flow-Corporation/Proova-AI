@@ -87,7 +87,8 @@ import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { dashboardEntry, paymentReturn } from '@/lib/dashboard-entry';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { saveGooglePlace } from '@/lib/google-place-client';
-import { normalizeBrWhatsapp, formatBrWhatsapp, maskBrPhone } from '@/lib/whatsapp';
+import { normalizeBrWhatsapp, formatBrWhatsapp, WHATSAPP_EXAMPLE } from '@/lib/whatsapp';
+import { WhatsappInput } from '@/components/whatsapp-input';
 import { 
   Select, 
   SelectContent, 
@@ -460,7 +461,7 @@ export default function SettingsPage() {
       const batch = writeBatch(db);
 
       const waNormalized = contactWhatsapp.trim() ? normalizeBrWhatsapp(contactWhatsapp) : null;
-      if (contactWhatsapp.trim() && !waNormalized) throw new Error('WhatsApp inválido. Informe com DDD, por exemplo (85) 99999-9999.');
+      if (contactWhatsapp.trim() && !waNormalized) throw new Error(`WhatsApp inválido. Informe com DDD, por exemplo ${WHATSAPP_EXAMPLE}.`);
 
       const userUpdate = {
         companyName: companyName.trim(),
@@ -918,7 +919,7 @@ export default function SettingsPage() {
 
                           <div className="space-y-3">
                              <Label className="text-[10px] font-black uppercase ml-1 opacity-60">WhatsApp de contato {vocab.daEmpresa}</Label>
-                             <Input value={contactWhatsapp} inputMode="tel" placeholder="(85) 99999-9999" onChange={(e) => setContactWhatsapp(maskBrPhone(e.target.value))} className="h-12 rounded-xl bg-muted/20 border-transparent font-bold" />
+                             <WhatsappInput value={contactWhatsapp} onValueChange={setContactWhatsapp} className="h-12 rounded-xl bg-muted/20 border-transparent font-bold" />
                              <p className="text-[10px] text-muted-foreground font-medium ml-1">{capFirst(vocab.clientes)} insatisfeitos usam este número para falar direto com você. Também é citado na resposta sugerida pela IA.</p>
                           </div>
                           
