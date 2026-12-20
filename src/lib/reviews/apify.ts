@@ -71,9 +71,11 @@ export function buildRunRequest(opts: RunOptions) {
   return { body, webhooks };
 }
 
+export class ApifyRejectedError extends Error {}
+
 function token(): string {
   const t = process.env.APIFY_TOKEN;
-  if (!t) throw new Error('APIFY_TOKEN não configurado.');
+  if (!t) throw new ApifyRejectedError('APIFY_TOKEN não configurado.');
   return t;
 }
 
@@ -85,7 +87,11 @@ export async function startApifyRun(opts: RunOptions): Promise<{ runId: string }
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Apify ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) {
+    const message = `Apify ${res.status}: ${(await res.text()).slice(0, 200)}`;
+    if (res.status >= 400 && res.status < 500) throw new ApifyRejectedError(message);
+    throw new Error(message);
+  }
   const json = await res.json();
   return { runId: json.data.id };
 }

@@ -118,6 +118,7 @@ import { useActiveBusiness } from '@/hooks/use-business';
 import { changeCompanySlug } from '@/lib/slug-client';
 import { vocabFor } from '@/lib/business';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { ReviewRefresh } from '@/components/review-refresh';
 import { REVIEW_RETENTION_DAYS, REVIEW_RETENTION_MS } from '@/lib/reviews/types';
 import { normalizeBrWhatsapp, whatsappLink, WHATSAPP_EXAMPLE } from '@/lib/whatsapp';
 import { WhatsappInput } from '@/components/whatsapp-input';
@@ -178,7 +179,6 @@ export default function DashPage() {
   const [localReplies, setLocalReplies] = useState<Record<string, string>>({});
   // Contato (WhatsApp/e-mail) de clientes de 4 e 5 estrelas: não fica no depoimento (público), vem do servidor.
   const [contacts, setContacts] = useState<Record<string, string>>({});
-  const [isRefreshingReviews, setIsRefreshingReviews] = useState(false);
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   // Empresa ativa: userData = perfil da pessoa (plano, lembretes) + campos da empresa (nome, link, Google, contadores).
@@ -223,7 +223,8 @@ export default function DashPage() {
     { target: 'menu', title: 'Menu lateral', text: 'Aqui ficam Métricas & ROI, Social Cards, planos e Configurações. Em Configurações, você pode vincular o Google Maps.' },
     { target: 'metrics', title: 'Seus números', text: 'Use o filtro de período para acompanhar os resultados da sua empresa.' },
     { target: 'reviews', title: 'Avaliações recentes e IA', text: `Revise as respostas sugeridas pela IA. As avaliações do Google ficam no painel por ${REVIEW_RETENTION_DAYS} dias. A publicação original continua no Google.` },
-    { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque em “Como funciona” no painel.' },
+    { target: 'review-refresh', title: 'Atualizar agora', text: 'O botão fica disponível 5 horas após a última busca manual ou automática desta empresa.' },
+    { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque no ícone de informação ao lado de “Painel de Controle”.' },
   ], [vocab]);
   const finishTour = () => {
     if (manualTour) {
@@ -474,31 +475,6 @@ export default function DashPage() {
     copyToClipboard(reply, "Resposta");
     const current = (googleReviews || []).find((r: any) => r.id === id) as any;
     if (current?.status === 'pending') setReviewStatus(id, 'copied');
-  };
-
-  const handleRefreshReviews = async () => {
-    if (!user || isRefreshingReviews) return;
-    setIsRefreshingReviews(true);
-    try {
-      const idToken = await user.getIdToken();
-      const res = await fetch('/api/reviews/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ businessId }) });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        shadcnToast({ title: "Buscando avaliações…", description: "Em cerca de 1 minuto as novas avaliações aparecem aqui." });
-      } else if (res.status === 429) {
-        shadcnToast({ title: "Aguarde um pouco", description: `Nova busca disponível em ${Math.ceil((data.retryInSeconds || 900) / 60)} min.` });
-      } else if (data.error === 'no_place') {
-        shadcnToast({ variant: "destructive", title: "Vincule pela busca do Google", description: "A busca automática precisa da empresa selecionada na busca do Google (links manuais não permitem). Refaça o vínculo em Configurações > Google." });
-      } else if (res.status === 403) {
-        shadcnToast({ variant: "destructive", title: "Recurso Premium", description: "A busca automática é exclusiva dos planos Proova AI mensal e anual." });
-      } else {
-        throw new Error('fail');
-      }
-    } catch {
-      shadcnToast({ variant: "destructive", title: "Erro na busca", description: "Não foi possível iniciar agora." });
-    } finally {
-      setIsRefreshingReviews(false);
-    }
   };
 
   const [waInput, setWaInput] = useState('');
@@ -829,12 +805,21 @@ export default function DashPage() {
 
             <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
+                <div className="flex items-center gap-1">
+                  <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
+                  <button
+                    type="button"
+                    aria-label="Como funciona"
+                    title="Como funciona"
+                    aria-haspopup="dialog"
+                    onClick={() => setManualTour(true)}
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <Info className="size-5" aria-hidden="true" />
+                  </button>
+                </div>
                 <FounderBadge />
                 <p className="text-xs md:text-base text-muted-foreground font-medium">Gestão de autoridade e prova social digital</p>
-                <button type="button" onClick={() => setManualTour(true)} className="inline-flex min-h-9 items-center text-[10px] font-black uppercase tracking-widest text-primary hover:underline">
-                  Como funciona
-                </button>
               </div>
               <div className="self-start md:self-auto">
                 <Select value={period} onValueChange={(val: any) => setPeriod(val)}>
@@ -894,10 +879,8 @@ export default function DashPage() {
                 </div>
                 <p className="basis-full text-[10px] font-medium text-muted-foreground leading-snug">O painel exibe as avaliações do Google por {REVIEW_RETENTION_DAYS} dias. A publicação original fica no Google. Os depoimentos coletados pelo seu link não expiram.</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  {isPremiumUser && (userData?.googlePlaceId || userData?.googleMapsUrl) && (
-                    <button onClick={handleRefreshReviews} disabled={isRefreshingReviews} className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-primary hover:underline disabled:opacity-50">
-                      <RefreshCw className={cn("w-3 h-3", isRefreshingReviews && "animate-spin")} /> Atualizar agora
-                    </button>
+                  {isPremiumUser && user && businessId && (userData?.googlePlaceId || userData?.googleMapsUrl) && (
+                    <ReviewRefresh key={businessId} user={user} businessId={businessId} lastSync={(business?.lastReviewSyncAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0} />
                   )}
                 </div>
               </div>

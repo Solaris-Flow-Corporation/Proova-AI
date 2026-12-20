@@ -1,3 +1,4 @@
+import { nextSearchAt } from '@/lib/reviews/refresh-window';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { AUTO_FETCH_PLANS } from '@/lib/reviews/types';
@@ -6,22 +7,22 @@ import { Timestamp } from 'firebase-admin/firestore';
 
 export const maxDuration = 60;
 
-/** Chamado 1x por dia pelo Vercel Cron (Authorization: Bearer CRON_SECRET). */
+/** Chamado pela Vercel às 11h UTC e por agendador externo nas demais horas (Authorization: Bearer CRON_SECRET). */
 export async function GET(req: Request) {
   const t0 = Date.now();
   const auth = req.headers.get('authorization') || '';
   if (!safeEqual(auth.replace(/^Bearer /, ''), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
-  const snap = await adminDb().collection('businesses').where('ownerPlan', 'in', [...AUTO_FETCH_PLANS]).get();
+  const snap = await adminDb().collection('businesses').where('ownerPlan', 'in', [...AUTO_FETCH_PLANS])
+    .select('googlePlaceId', 'ownerLocked', 'isDemo', 'lastReviewSyncAt', 'reviewsBackfilled').get();
   let started = 0, failed = 0, skipped = 0;
-  const MIN_GAP_MS = 12 * 60 * 60 * 1000; // não repete quem acabou de atualizar (ex.: "Atualizar agora")
-  // Quem está há mais tempo sem atualizar vai primeiro (se o tempo acabar, o resto fica para o dia seguinte).
+  // Quem está há mais tempo sem atualizar vai primeiro (se o tempo acabar, o resto fica para o próximo ciclo).
   const queue = snap.docs
     .filter((d) => !!d.data().googlePlaceId && d.data().ownerLocked !== true && d.data().isDemo !== true)
     .filter((d) => {
       const last = d.data().lastReviewSyncAt?.toMillis?.() ?? 0;
-      if (Date.now() - last < MIN_GAP_MS) { skipped++; return false; }
+      if (Date.now() < nextSearchAt(last, 'automatic')) { skipped++; return false; }
       return true;
     })
     .sort((a, b) => (a.data().lastReviewSyncAt?.toMillis?.() ?? 0) - (b.data().lastReviewSyncAt?.toMillis?.() ?? 0));
@@ -31,13 +32,19 @@ export async function GET(req: Request) {
     await Promise.all(queue.slice(i, i + CONCURRENCY).map(async (doc) => {
       const u = doc.data();
       try {
-        await startSyncForBusiness(doc.id, u.googlePlaceId, !u.reviewsBackfilled);
-        started++;
+        const result = await startSyncForBusiness(doc.id, u.googlePlaceId, !u.reviewsBackfilled, 'automatic');
+        if (result.started) started++;
+        else skipped++;
       } catch (e) {
         failed++;
         console.error('[cron reviews]', doc.id, (e as Error).message);
       }
     }));
+  }
+
+  // A limpeza continua diária, às 11h UTC, para evitar 24 varreduras de retenção.
+  if (new Date(t0).getUTCHours() !== 11) {
+    return NextResponse.json({ ok: true, started, failed, skipped, purged: 0 });
   }
 
   // Retenção: apaga avaliações do Google com mais de 30 dias (de qualquer empresa que já sincronizou, mesmo sem plano ativo agora).

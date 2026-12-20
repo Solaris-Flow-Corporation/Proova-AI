@@ -1,0 +1,31 @@
+name: Verificar avaliações do Google
+on:
+  schedule:
+    # A Vercel já executa a rotina às 11h UTC, incluindo a limpeza diária.
+    - cron: '7 0-10,12-23 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: proova-reviews-hourly
+  cancel-in-progress: false
+
+jobs:
+  reviews:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verificar empresas elegíveis em produção
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::Configure CRON_SECRET nos secrets do GitHub Actions."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 85 \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            https://www.useproovaai.com.br/api/cron/reviews \
+            | jq -e 'select(.ok == true) | {started, skipped, failed} | ., (.failed == 0)'
+        shell: bash

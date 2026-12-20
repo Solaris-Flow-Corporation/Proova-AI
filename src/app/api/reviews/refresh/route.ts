@@ -2,11 +2,18 @@ import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { isEligiblePlan, startSyncForBusiness } from '@/lib/reviews/sync';
 import { ownedBusiness } from '@/lib/owner-business';
+import { nextSearchAt } from '@/lib/reviews/refresh-window';
 
-const COOLDOWN_MS = 15 * 60 * 1000;
+export async function GET(req: Request) {
+  return handleRefresh(req, true);
+}
+
+export async function POST(req: Request) {
+  return handleRefresh(req, false);
+}
 
 /** "Atualizar agora": o dono logado pede uma busca imediata (com intervalo mínimo). */
-export async function POST(req: Request) {
+async function handleRefresh(req: Request, statusOnly: boolean) {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
   if (!token) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
@@ -26,7 +33,8 @@ export async function POST(req: Request) {
 
   const userDoc = (await adminDb().doc(`users/${uid}`).get()).data();
   let reqBiz: string | null = null;
-  try { const b = await req.json(); reqBiz = typeof b?.businessId === 'string' ? b.businessId : null; } catch {}
+  if (statusOnly) reqBiz = new URL(req.url).searchParams.get("businessId");
+  else try { const b = await req.json(); reqBiz = typeof b?.businessId === 'string' ? b.businessId : null; } catch {}
   const owned = await ownedBusiness(uid, userDoc, reqBiz);
   if (!owned) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const user = owned.data;
@@ -34,13 +42,19 @@ export async function POST(req: Request) {
   if (user.isDemo === true) return NextResponse.json({ ok: true, demo: true });
   if (!user.googlePlaceId) return NextResponse.json({ error: 'no_place' }, { status: 400 });
 
-  const last = user.lastReviewSyncAt?.toMillis?.() ?? 0;
-  const wait = COOLDOWN_MS - (Date.now() - last);
-  if (wait > 0) return NextResponse.json({ error: 'cooldown', retryInSeconds: Math.ceil(wait / 1000) }, { status: 429 });
-
   try {
-    await startSyncForBusiness(owned.id, user.googlePlaceId, !user.reviewsBackfilled);
-    return NextResponse.json({ ok: true });
+    const result = statusOnly
+      ? { started: false, lastAt: user.lastReviewSyncAt?.toMillis?.() ?? 0 }
+      : await startSyncForBusiness(owned.id, user.googlePlaceId, !user.reviewsBackfilled, 'manual');
+    const now = Date.now();
+    const nextAt = nextSearchAt(result.lastAt, 'manual');
+    const timing = { lastAt: result.lastAt, nextAt, now };
+    if (!statusOnly && !result.started) {
+      const retryInSeconds = Math.max(1, Math.ceil((nextAt - now) / 1000));
+      return NextResponse.json({ error: 'cooldown', ...timing, retryInSeconds },
+        { status: 429, headers: { 'Retry-After': String(retryInSeconds) } });
+    }
+    return NextResponse.json({ ok: true, ...timing }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
     console.error('[reviews refresh]', (e as Error).message);
     return NextResponse.json({ error: 'failed' }, { status: 500 });

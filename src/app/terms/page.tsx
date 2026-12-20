@@ -64,7 +64,7 @@ export default function TermsPage() {
               <Scale className="w-3.5 h-3.5" /> Acordo de Serviço
            </div>
            <h1 className="text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase leading-tight">Termos de Uso</h1>
-           <p className="text-muted-foreground font-medium text-sm md:text-lg">Regras e diretrizes para o uso da plataforma Proova AI. Última atualização: 16 de dezembro de 2026.</p>
+           <p className="text-muted-foreground font-medium text-sm md:text-lg">Regras e diretrizes para o uso da plataforma Proova AI. Última atualização: 20 de dezembro de 2026.</p>
         </section>
 
         <div className="grid gap-6">
@@ -98,6 +98,8 @@ export default function TermsPage() {
             <CardContent className="p-6 md:p-8 pt-0">
               <p className="text-sm md:text-base leading-relaxed text-muted-foreground font-medium">
                 Para exibir as avaliações da empresa no painel, o Proova AI lê as avaliações <strong>públicas</strong> da ficha do Google Maps indicada pelo usuário (identificada pelo Place ID), por meio de um provedor de coleta terceirizado. Nessa modalidade o Proova AI <strong>não publica respostas</strong> no Google em nome do usuário: ele recebe a resposta sugerida e a publica por conta própria. Quando disponível, a integração oficial com o Google Business Profile exigirá autorização explícita do usuário via protocolo OAuth do Google, e qualquer publicação automática ocorrerá somente conforme essa autorização e as configurações escolhidas pelo usuário. O usuário compromete-se a utilizar a plataforma em estrita conformidade com as Políticas de Conteúdo e Diretrizes do Google Business Profile, abstendo-se de publicar respostas com conteúdo ofensivo, spam, desinformação ou violação de privacidade de pacientes.
+                <br /><br />
+                <strong>Atualização das avaliações do Google.</strong> Nos planos com esse recurso, o botão “Atualizar agora” fica disponível <strong>5 horas após o início da última busca manual ou automática</strong> da empresa. O intervalo vale em todos os aparelhos, mesmo quando a busca não encontra novas avaliações. A cada hora, verificamos se a empresa pode receber uma busca automática. O limite é de uma busca automática por empresa por dia, pelo horário de Brasília, com pelo menos 12 horas desde a última busca manual ou automática.
                 <br /><br />
                 <strong>Prazo de guarda das avaliações do Google.</strong> As avaliações públicas lidas do Google ficam armazenadas e visíveis <strong>apenas para o usuário, no painel, por até 30 dias</strong> contados da leitura, e depois são <strong>apagadas automaticamente</strong>. Elas não são publicadas na página pública do Proova AI, em widgets, cards ou materiais de divulgação. Para esses usos, o usuário deve contar com os depoimentos coletados pelo link de coleta, que possuem autorização do cliente final. Esse prazo pode ser revisto para cumprir as regras do Google.
               </p>
