@@ -1,7 +1,8 @@
 'use client';
 
 import { createContext, useCallback, useEffect, useState } from 'react';
-import { readCampaign, type CampaignState as State } from '@/lib/read-campaign';
+import { publicCampaign } from '@/app/actions/public-campaign';
+import { readCampaign, readLandingCampaign, type CampaignState as State } from '@/lib/read-campaign';
 import type { User } from 'firebase/auth';
 import { useUser } from '@/firebase';
 import { PLAN_PRICE } from '@/lib/pp-plans';
@@ -9,7 +10,7 @@ import { PLAN_PRICE } from '@/lib/pp-plans';
 export const promotional = {starter:'R$ 19,99', monthly:'R$ 49,49', yearly:'R$ 494,99'};
 export const selection = {starter:'starter', monthly:'gold', yearly:'enterprise'} as const;
 const off: State = {enabled:false, available:false};
-export const Campaign = createContext<State>(off);
+export const Campaign = createContext<State | null>(null);
 
 export function rememberPlan(id: string, promo: boolean) {
   try {
@@ -36,20 +37,33 @@ export function useCampaign(user?: User | null, poll = true, ready = true, catal
     setState(null);
     if (!ready) return;
     const controller = new AbortController();
+    const landing = poll && user === undefined && !catalogOnly;
     let busy = false;
     async function read() {
       if (busy) return;
       busy = true;
       try {
-        const data = await readCampaign(user, catalogOnly, controller.signal);
+        const data = landing
+          ? await readLandingCampaign(controller.signal, publicCampaign)
+          : await readCampaign(user, catalogOnly, controller.signal);
         if (!controller.signal.aborted) setState(data);
       } catch {
         if (!controller.signal.aborted) setState({...off, error:true});
       } finally { busy = false; }
     }
     void read();
-    const timer = poll ? setInterval(() => { if (!document.hidden) void read(); }, 60000) : undefined;
-    return () => { controller.abort(); clearInterval(timer); };
+    const resume = () => { if (!document.hidden) void read(); };
+    if (landing) {
+      window.addEventListener('online', resume);
+      document.addEventListener('visibilitychange', resume);
+    }
+    const timer = poll ? setInterval(resume, 60000) : undefined;
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      window.removeEventListener('online', resume);
+      document.removeEventListener('visibilitychange', resume);
+    };
   }, [user, poll, version, ready, catalogOnly]);
   return {state, retry};
 }

@@ -1,3 +1,4 @@
+import { publicCampaign } from '@/app/actions/public-campaign';
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { identity, ledgerPath, offers, readLedger, reserve, summary } from '@/lib/billing/founders';
@@ -26,10 +27,10 @@ export async function GET(req: Request) {
     }
     const person = await account(req);
     if (req.headers.has('authorization') && !person) return reply({error:'login'},401);
-    if (!person && !offers()) return reply({enabled:false, available:false, badge:null});
+    if (!person) return reply(await publicCampaign());
     const book = readLedger((await adminDb().doc(ledgerPath).get()).data());
-    const state = summary(book, person?.who, person?.billingEmail, person?.subscription);
-    if (state.badge !== person?.status) state.badge = null;
+    const state = summary(book, person.who, person.billingEmail, person.subscription);
+    if (state.badge !== person.status) state.badge = null;
     return reply(state);
   } catch { return reply({error:'unavailable'}, 503); }
 }
