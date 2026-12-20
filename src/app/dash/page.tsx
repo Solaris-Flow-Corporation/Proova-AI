@@ -803,7 +803,7 @@ export default function DashPage() {
               </div>
             )}
 
-            <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <header className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-1">
                   <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
@@ -813,9 +813,9 @@ export default function DashPage() {
                     title="Como funciona"
                     aria-haspopup="dialog"
                     onClick={() => setManualTour(true)}
-                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="inline-flex size-10 -my-1 -ml-1 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    <Info className="size-5" aria-hidden="true" />
+                    <Info className="size-3.5 opacity-75" aria-hidden="true" />
                   </button>
                 </div>
                 <FounderBadge />
@@ -836,7 +836,7 @@ export default function DashPage() {
             </header>
 
             {/* Topo Compacto: Métricas Lado a Lado */}
-            <div className="grid grid-cols-2 gap-3 md:gap-6" data-tour="metrics">
+            <div className="grid grid-cols-2 gap-3 md:gap-6 !mt-3 md:!mt-6" data-tour="metrics">
               {/* Card 1: Elogios Coletados */}
               <Card className="border-none shadow-xl rounded-2xl p-3 md:p-4 transition-all group relative overflow-hidden bg-surface">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
@@ -871,8 +871,8 @@ export default function DashPage() {
             </div>
 
             {/* Seção Principal: Avaliações Recentes & IA (O Coração do Produto) */}
-            <section className="space-y-6 pt-6">
-              <div data-tour="reviews" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-2">
+            <section className="!mt-6 space-y-4 md:!mt-8 md:space-y-6">
+              <div data-tour="reviews" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 md:px-2">
                 <div className="flex items-center gap-2">
                    <Sparkles className="w-5 h-5 text-primary" />
                    <h2 className="text-sm md:text-lg font-black uppercase tracking-tight">Avaliações Recentes & IA</h2>
