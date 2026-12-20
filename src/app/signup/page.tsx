@@ -1,10 +1,9 @@
 'use client';
-import { useExistingSession } from '@/hooks/use-existing-session';
+import { googleDestination, useExistingSession } from '@/hooks/use-existing-session';
 import { chosenRoute } from '@/components/founders';
 
-import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
+import { continueWithGoogle, googleLoginMessage, isInAppBrowser } from '@/lib/google-auth';
 import { createBusiness, BUSINESS_TYPES } from '@/lib/business';
-import { isAccessLocked } from '@/lib/trial';
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -18,7 +17,7 @@ import Link from "next/link";
 import { doc, setDoc, serverTimestamp, getDoc, writeBatch, type Firestore } from "firebase/firestore";
 import { getAttribution } from '@/lib/attribution';
 import { trackEvent } from '@/lib/track';
-import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { createUserWithEmailAndPassword } from "firebase/auth";
 import { useFirestore, useAuth, useUser } from "@/firebase";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
@@ -179,15 +178,12 @@ export default function SignupPage() {
     }
     setIsGoogleLoading(true);
     try {
-      const { isNew, userData, user } = await continueWithGoogle(auth, db);
+      const result = await continueWithGoogle(auth, db);
+      const { isNew } = result;
       toast({ title: isNew ? 'Bem-vindo!' : 'Bem-vindo de volta!', description: isNew ? 'Conta criada. Escolha seu plano para começar.' : undefined });
-      const next = await postLoginPath(db, user, isNew, userData);
-      router.push(next.startsWith('/private') ? next : chosenRoute(next));
+      router.replace(await googleDestination(db, result));
     } catch (error: any) {
-      if (!isGoogleCancel(error)) {
-        console.error(error);
-        toast({ variant: 'destructive', title: 'Erro no Cadastro', description: 'Não foi possível conectar com o Google agora.' });
-      }
+      toast({ title: 'Entrar com Google', description: googleLoginMessage(error) });
     } finally {
       setIsGoogleLoading(false);
     }
