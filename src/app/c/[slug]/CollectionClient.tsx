@@ -317,14 +317,14 @@ export default function CollectionClient({ slug }: { slug: string }) {
                     onClick={() => window.open(whatsappLink(contactWhatsapp, `Olá! Acabei de enviar uma avaliação sobre ${companyNameDisplay} e gostaria de conversar.`), '_blank', 'noopener')}
                     className="w-full h-11 rounded-2xl gap-2 text-xs font-bold border-[#25D366]/40 text-[#1f9d55]"
                   >
-                    <MessageCircle className="w-4 h-4" /> Prefiro falar agora no WhatsApp
+                    <MessageCircle className="w-4 h-4" /> Falar com a equipe pelo WhatsApp
                   </Button>
                 )}
               </div>
             )}
             {googleMapsUrl && (
               <div className="pt-6 border-t space-y-3 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <p className="text-[10px] font-black uppercase tracking-widest text-primary">Deixe sua experiência também no Google, para outras pessoas verem (opcional)</p>
+                <p className="text-[10px] font-black uppercase tracking-widest text-primary">Se quiser, compartilhe sua experiência também no Google, independentemente da nota.</p>
                 {googleDone ? (
                   <div className="flex items-center justify-center gap-2 h-14 rounded-2xl bg-green-500/10 text-green-700 dark:text-green-400 text-sm font-black animate-in zoom-in duration-300">
                     <CheckCircle2 className="w-5 h-5" /> Concluído, obrigado!
@@ -519,8 +519,14 @@ export default function CollectionClient({ slug }: { slug: string }) {
                   </label>
                 )}
 
-                <Button 
-                  type="button" 
+                {googleMapsUrl && (
+                  <p className="text-xs text-muted-foreground text-center">
+                    Depois do envio, você também pode avaliar no Google, seja qual for a sua nota.
+                  </p>
+                )}
+
+                <Button
+                  type="button"
                   onClick={handleFinalSubmit} 
                   disabled={!isFormValid || isSubmitting} 
                   className={cn(

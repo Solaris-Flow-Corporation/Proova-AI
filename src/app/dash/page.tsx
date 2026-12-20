@@ -219,7 +219,7 @@ export default function DashPage() {
     { title: 'Dados da empresa', text: 'Para editar sua localização ou vincular o Google Maps, abra Configurações no menu.' },
     { target: 'metrics', title: 'Seus números', text: 'Acompanhe os elogios coletados e a sua nota. Use o filtro de período para ver a evolução.' },
     { target: 'reviews', title: 'Avaliações & IA', text: 'Os depoimentos e avaliações chegam aqui. Gere uma resposta com IA, copie e responda em segundos.' },
-    { target: 'reviews', title: `Avaliações do Google: ${REVIEW_RETENTION_DAYS} dias ⏳`, text: `As avaliações do Google ficam visíveis aqui por ${REVIEW_RETENTION_DAYS} dias e depois são apagadas automaticamente. Responda dentro desse prazo. Elas aparecem só para você e não vão para a página pública nem para os cards. Já os depoimentos coletados pelo seu link não expiram.` },
+    { target: 'reviews', title: `Avaliações do Google: ${REVIEW_RETENTION_DAYS} dias ⏳`, text: `As avaliações do Google ficam visíveis aqui por ${REVIEW_RETENTION_DAYS} dias e depois são apagadas automaticamente. Responda dentro desse prazo. Esse prazo vale apenas para a cópia no painel. A avaliação original continua no Google. Já os depoimentos coletados pelo seu link não expiram.` },
     { title: 'Tudo pronto! 🚀', text: `Depois de configurar, compartilhe seu link de coleta com os ${vocab.clientes} e veja a prova social crescer. Para rever este tour, abra o painel com ?tour=1 no endereço.` },
   ], [vocab]);
   const finishTour = () => {
@@ -707,13 +707,13 @@ export default function DashPage() {
                   <div className="max-w-md mx-auto space-y-8">
                     <div className="flex flex-col items-center gap-4 text-center">
                        <div className="p-5 rounded-3xl bg-primary/10 text-primary"><Link2 className="w-10 h-10" /></div>
-                       <p className="text-sm font-medium text-muted-foreground">Envie este link aos seus {vocab.clientes} após a {vocab.atendimento} para capturar elogios instantâneos.</p>
+                       <p className="text-sm font-medium text-muted-foreground">Compartilhe este link com todos os seus {vocab.clientes} e peça uma opinião sincera.</p>
                     </div>
                     <LinkShareBox url={collectionLink} label="Link de coleta" shareMessage="Conta pra gente como foi seu atendimento, leva menos de 1 minuto:" onCopy={copyToClipboard} onShare={markLinkShared} />
                     <Button variant="outline" className="w-full h-12 rounded-xl font-black uppercase tracking-widest gap-3 border-primary/20 text-primary" onClick={() => { window.location.hash = 'qr'; }}>
                        <QrCode className="w-5 h-5" /> QR Code de balcão
                     </Button>
-                    <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Dica: envie pelo WhatsApp logo após a consulta, quando a experiência ainda está fresca.</p>
+                    <p className="text-center text-[11px] font-medium text-muted-foreground leading-relaxed">Com o Google Maps vinculado, todos recebem o convite para avaliar também no Google, independentemente da nota.</p>
                     {['gold', 'enterprise', 'trial', 'pilot'].includes(userData?.membershipStatus) && (
                       <div className="flex items-center gap-3 rounded-2xl border bg-muted/20 px-4 py-3">
                         <div className="flex-1 min-w-0">
@@ -882,7 +882,7 @@ export default function DashPage() {
                    <Sparkles className="w-5 h-5 text-primary" />
                    <h2 className="text-sm md:text-lg font-black uppercase tracking-tight">Avaliações Recentes & IA</h2>
                 </div>
-                <p className="basis-full text-[10px] font-medium text-muted-foreground leading-snug">As avaliações do Google ficam aqui por {REVIEW_RETENTION_DAYS} dias e depois são apagadas automaticamente; só você as vê. Os depoimentos coletados pelo seu link não expiram.</p>
+                <p className="basis-full text-[10px] font-medium text-muted-foreground leading-snug">O painel exibe as avaliações do Google por {REVIEW_RETENTION_DAYS} dias. A publicação original fica no Google. Os depoimentos coletados pelo seu link não expiram.</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   {isPremiumUser && (userData?.googlePlaceId || userData?.googleMapsUrl) && (
                     <button onClick={handleRefreshReviews} disabled={isRefreshingReviews} className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-primary hover:underline disabled:opacity-50">
@@ -1045,7 +1045,7 @@ export default function DashPage() {
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
                                 <span className="text-[9px] font-black uppercase tracking-widest text-amber-600">Rascunho de resposta — ainda não publicado</span>
-                                <p className="text-[10px] text-muted-foreground font-medium mt-0.5">Nota baixa: revise antes de aparecer na sua página pública.</p>
+                                <p className="text-[10px] text-muted-foreground font-medium mt-0.5">Revise a resposta antes de publicá-la na sua página do Proova.</p>
                               </div>
                               <button
                                 onClick={() => handleRegenerateResponse(t.id, t.userName, t.text, t.rating)}

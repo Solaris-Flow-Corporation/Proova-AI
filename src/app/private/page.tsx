@@ -442,7 +442,7 @@ export default function PrivateInboxPage() {
   // Passos cujo alvo não existe na tela (ex.: motivos sem críticas, equipe para convidado) são pulados pelo tour.
   const tourSteps: TourStep[] = useMemo(
     () => [
-      { title: 'Seu Inbox 🛡️', text: 'Aqui chegam os feedbacks de 1 a 3 estrelas. Eles ficam só com você, não aparecem na sua página pública, e você é avisado na hora (e lembrado se algum ficar parado).' },
+      { title: 'Seu Inbox 🛡️', text: 'Aqui sua equipe recebe as críticas de 1 a 3 estrelas enviadas pelo link do Proova. Quem enviou uma crítica também pode avaliar no Google.' },
       { target: 'i-info', title: 'O que chega aqui', text: 'Críticas vão para a aba "Críticas". Avaliações de 4 e 5 estrelas só com nota (sem comentário) esperam sua aprovação na "Curadoria".' },
       { target: 'i-stats', title: 'Seus números', text: 'Críticas dos últimos 30 dias, quantas foram resolvidas, o tempo médio para resolver e quantas estão abertas há mais de 24 horas.' },
       { target: 'i-reasons', title: 'Motivos mais citados', text: `A IA identifica o motivo de cada crítica (espera, atendimento, preço…) e mostra o que mais incomoda seus ${vocab.clientes}.` },
@@ -513,7 +513,8 @@ export default function PrivateInboxPage() {
             <p className="text-sm font-black uppercase tracking-tight">Como funciona o Inbox</p>
           </div>
           <ul className="text-xs md:text-sm text-muted-foreground font-medium space-y-1.5 leading-snug">
-            <li>• Notas de <b className="text-foreground">1 a 3 estrelas</b> ficam só aqui, não aparecem na sua página pública.</li>
+            <li>• Os relatos de <b className="text-foreground">1 a 3 estrelas</b> chegam ao Inbox privado e ficam fora da página pública do Proova.</li>
+            <li>• Com o Google Maps vinculado, o convite para avaliar no Google aparece para todos, independentemente da nota.</li>
             <li>• Se o {vocab.cliente} deixou contato, responda em 1 toque pelo WhatsApp ou e-mail.</li>
             <li>• Avaliações só com nota (sem comentário) esperam sua aprovação na <b className="text-foreground">Curadoria</b>.</li>
           </ul>
@@ -612,7 +613,7 @@ export default function PrivateInboxPage() {
                 <CheckCircle2 className="w-11 h-11 mx-auto mb-3 text-green-500" />
                 <p className="text-sm font-black uppercase tracking-widest">{filter === 'resolved' ? 'Nenhum resolvido ainda' : 'Tudo em dia!'}</p>
                 <p className="text-xs text-muted-foreground mt-2 max-w-xs mx-auto leading-relaxed">
-                  {filter === 'resolved' ? 'Os feedbacks que você marcar como resolvidos aparecem aqui.' : 'Quando alguém deixar de 1 a 3 estrelas pelo seu link de coleta, o feedback chega aqui e só você vê.'}
+                  {filter === 'resolved' ? 'Os feedbacks que você marcar como resolvidos aparecem aqui.' : 'Quando alguém der de 1 a 3 estrelas pelo seu link de coleta, você e sua equipe poderão ler o relato aqui.'}
                 </p>
               </Card>
             ) : (

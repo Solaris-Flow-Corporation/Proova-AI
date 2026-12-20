@@ -398,8 +398,8 @@ function AgitationSection() {
           {[
             {
               icon: Star,
-              title: "O elogio ficou no WhatsApp?",
-              desc: "Envie o link do Proova na mesma conversa. Peça ao cliente que conte o que fez diferença e autorize o uso do depoimento.",
+              title: "Já usa o WhatsApp no atendimento?",
+              desc: "Envie o link a cada cliente depois do atendimento. Pergunte o que funcionou bem e o que pode melhorar.",
               color: "text-primary"
             },
             {
@@ -447,7 +447,7 @@ function PillarsSection() {
             <Reveal className="lp-track absolute left-[21px] md:left-[26px] top-6 bottom-6 w-px" />
             {[
               { number: '01', title: 'Compartilhe seu link ou QR Code', desc: 'Cadastre sua empresa e envie o link pelo WhatsApp. Experimente uma pergunta simples como “O que funcionou bem e o que podemos melhorar?”' },
-              { number: '02', title: 'Leia o que cada cliente escreveu', desc: 'O cliente avalia pelo navegador, sem criar conta. Notas de 1 a 3 estrelas vão para o Inbox privado. Todas entram na média do painel.' },
+              { number: '02', title: 'Leia o que cada cliente escreveu', desc: 'Todas as notas entram na média do painel. Relatos de 1 a 3 estrelas vão para o Inbox privado. Com o Google Maps vinculado, todos podem avaliar também no Google.' },
               { number: '03', title: 'Responda com a sua voz', desc: 'Peça uma sugestão à IA, confira os detalhes e ajuste o tom. No Google, a publicação da resposta fica com você.' }
             ].map((step, idx) => (
               <Reveal delay={idx * 65} className="flex items-start gap-4 md:gap-7 relative">
@@ -632,7 +632,7 @@ const FAQ_ITEMS = [
   { q: "Qual é a diferença entre o Starter e o plano completo?", a: "O Starter atende uma empresa e inclui até 10 respostas por IA ao mês. O completo atende até 5 empresas, inclui até 1.000 respostas por IA ao mês e busca novas avaliações do Google automaticamente." },
   { q: "Meu cliente precisa instalar um app?", a: "Não. Ele abre o link ou lê o QR Code, escolhe uma nota e escreve o comentário pelo navegador, sem criar conta no Proova." },
   { q: "Uma avaliação no Proova aparece automaticamente no Google?", a: "Não. Depois de enviar o depoimento, qualquer cliente pode escolher avaliar também no Google, independentemente da nota." },
-  { q: "O que acontece com as críticas?", a: "Notas de 1 a 3 estrelas recebidas pelo link ficam no Inbox privado e contam na média do painel. Elas ficam fora da página pública do Proova. Isso não altera o que as pessoas publicam no Google." },
+  { q: "O que acontece com as críticas?", a: "Notas de 1 a 3 estrelas recebidas pelo link ficam no Inbox privado e contam na média do painel. Elas ficam fora da página pública do Proova. Quem deixou uma crítica também pode avaliar no Google." },
   { q: "Posso publicar qualquer depoimento?", a: "Publique apenas relatos autorizados. O Proova registra o aceite do cliente. Se sua profissão tem regras próprias de publicidade, consulte seu conselho antes de divulgar depoimentos." },
   { q: "A IA publica respostas no Google?", a: "Não. Você revisa, copia e publica o texto no Google. A resposta automática do plano completo se aplica aos depoimentos recebidos no Proova." },
   { q: "Preciso informar minha senha do Google?", a: "Não. Para localizar as avaliações públicas, indique a ficha da sua empresa no Google Maps." },

@@ -76,7 +76,7 @@
 
 ## 2026-11-22 — Landing premium (animações e interações)
 - Sem biblioteca nova. `src/components/landing-fx.tsx`: `Reveal` (entrada ao rolar, em cascata), `TiltCard` (inclinação 3D + brilho que segue o mouse, só com mouse), `CountUp`, `ScrollProgress` (barra de leitura no topo), `Aurora` (luzes e grade de pontos no hero). Todos respeitam `prefers-reduced-motion` e têm rede de segurança para nunca deixar conteúdo escondido.
-- `src/components/landing-demo.tsx`: `HeroNotifications` (avisos que se alternam), `FactsStrip` (R$ 0, 1 min, 7 dias, 100% das notas do link na média: só fatos do produto, nada inventado) e `RatingSimulator` (seção "Teste na prática": o visitante toca nas estrelas e vê o destino: ≤3 Inbox privado com alerta; 4–5 prova social e convite ao Google).
+- `src/components/landing-demo.tsx`: `HeroNotifications` (avisos que se alternam), `FactsStrip` (R$ 0, 1 min, 7 dias, 100% das notas do link na média: só fatos do produto, nada inventado) e `RatingSimulator` (seção "Teste na prática": o visitante toca nas estrelas e vê o destino: 1–3 estrelas para o Inbox privado com alerta e 4–5 para a vitrine, com autorização). **Atualização:** o convite opcional ao Google aparece para todos os clientes (de 1 a 5 estrelas).
 - Landing: botão principal com brilho, cards com tilt, linha do tempo nos 3 passos, cards de planos com entrada em cascata, FAQ com abertura animada, luzes no CTA final. Novos keyframes `orb`, `orb-slow`, `pop` em `tailwind.config.ts`. Item "Teste na prática" no menu mobile.
 
 ## 2026-11-22 — Landing: cards de planos em 3D e tema chumbo/alaranjado
