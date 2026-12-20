@@ -16,6 +16,7 @@ import { toast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useDoc } from '@/firebase';
 import { lockReason } from '@/lib/trial';
 import { Button } from '@/components/ui/button';
+import { LoadingScreen } from '@/components/loading-screen';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /** Áreas do app que exigem plano ativo ou teste em andamento. Páginas públicas, /pricing, /support, /login etc. ficam livres. */
@@ -75,14 +76,9 @@ export function TrialGate({children}: {children: React.ReactNode}) {
   }, [pilotNeedsConvert, user]);
 
   // Não montar o painel nem o tour de Configurações sem confirmar acesso.
-  if (ownerPage && user && !loading && !u) {
-    return <div role="status" className="grid min-h-screen place-content-center gap-4 text-center">
-      <p>Carregando seu perfil…</p>
-      <Link className="underline" href="/pricing">Ver planos</Link>
-    </div>;
-  }
-  if (needsPlan || (ownerPage && (user === undefined || (user && (loading || !u || pilotNeedsConvert))))) {
-    return <div role="status" className="grid min-h-screen place-items-center">Carregando sua conta…</div>;
+  if (ownerPage && user && !loading && !u) return <PendingProfile key={user.uid} />;
+  if (needsPlan || (ownerPage && (user === undefined || (user && (loading || pilotNeedsConvert))))) {
+    return <LoadingScreen />;
   }
   if (!u) return <>{children}</>;
   if (pilotNeedsConvert) return <>{children}</>;
@@ -101,6 +97,25 @@ export function TrialGate({children}: {children: React.ReactNode}) {
   const copy = COPY[reason];
   if (pathname === '/dash' && reason === 'no_plan') return <NoPlanGate email={u.email} />;
   return <GateScreen copy={copy} email={u.email} pathname={pathname} />;
+}
+
+// Um perfil ausente também pode indicar uma falha de leitura. Ofereça uma saída
+// sem piscar um aviso no primeiro render da assinatura do Firestore.
+function PendingProfile() {
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDelayed(true), 10000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!delayed) return <LoadingScreen />;
+  return (
+    <div role="alert" className="grid min-h-screen place-content-center gap-4 p-6 text-center">
+      <p>Ainda não foi possível acessar seu perfil.</p>
+      <Button onClick={() => window.location.reload()}>Tentar novamente</Button>
+      <Link className="underline" href="/pricing">Ver planos</Link>
+    </div>
+  );
 }
 
 /**
@@ -232,5 +247,5 @@ function NoPlanGate({email}: {email?: string}) {
     if (entry !== 'plans' && entry !== 'payment') router.replace(chosenRoute('/pricing'));
   }, [entry, router]);
   if (entry === 'plans' || entry === 'payment') return <GateScreen key={entry} copy={COPY.no_plan} email={email} pathname="/dash" />;
-  return <div role="status" className="grid min-h-screen place-items-center">Carregando planos…</div>;
+  return <LoadingScreen />;
 }

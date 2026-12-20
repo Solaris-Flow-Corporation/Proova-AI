@@ -82,7 +82,7 @@ import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { PageSkeleton } from '@/components/page-skeleton';
+import { SettingsSkeleton } from '@/components/page-skeleton';
 import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
 import { dashboardEntry, paymentReturn } from '@/lib/dashboard-entry';
 import { usePageTour } from '@/hooks/use-page-tour';
@@ -532,7 +532,7 @@ export default function SettingsPage() {
   }, [user, authLoading, router]);
 
   if (!user || (setupId && !businessId) || authLoading || userDataLoading || bizLoading || !userData) {
-    return <PageSkeleton />;
+    return <SettingsSkeleton />;
   }
 
   const createBusinessForm = (
