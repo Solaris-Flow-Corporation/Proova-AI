@@ -1,6 +1,6 @@
 'use client';
 
-import { vocabFor, capFirst } from '@/lib/business';
+import { vocabFor } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -166,7 +166,7 @@ export default function SettingsPage() {
     { target: 's-tabs', title: 'Três áreas', text: 'Perfil (seus dados e plano), Empresa (identidade e links) e Google (conexão com o Maps). Troque de área tocando nas abas.', onEnter: () => setSettingsTab('perfil') },
     { target: 's-plan', title: 'Seu plano', text: 'Veja o plano ativo e faça upgrade quando quiser. Se pagou com outro e-mail ou precisa da garantia de 7 dias, as opções aparecem logo abaixo.', onEnter: () => setSettingsTab('perfil') },
     { target: 's-business', title: 'Identidade comercial', text: 'Nome da empresa, link da página pública, setor, cidade e UF. Atenção: ao mudar o link (slug), os links e QR Codes já divulgados podem deixar de funcionar.', onEnter: () => setSettingsTab('negocio') },
-    { target: 's-google', title: 'Conexão com o Google', text: `Vincule o perfil ${vocab.daEmpresa} no Google Maps. É isso que leva os ${vocab.clientes} a avaliar você no Google e alimenta a busca automática de avaliações.`, onEnter: () => setSettingsTab('google') },
+    { target: 's-google', title: 'Conexão com o Google', text: `Vincule o perfil ${vocab.daEmpresa} no Google Maps. Assim, todos os ${vocab.clientes} recebem o convite para avaliar no Google, independentemente da nota. No plano completo, a conexão também permite buscar avaliações.`, onEnter: () => setSettingsTab('google') },
     { target: 's-save', title: 'Salve suas alterações', text: 'Depois de editar, use este botão para guardar. Você pode rever este tour quando quiser em "Como funciona".' },
   ], [vocab]);
 
@@ -920,7 +920,7 @@ export default function SettingsPage() {
                           <div className="space-y-3">
                              <Label className="text-[10px] font-black uppercase ml-1 opacity-60">WhatsApp de contato {vocab.daEmpresa}</Label>
                              <WhatsappInput value={contactWhatsapp} onValueChange={setContactWhatsapp} className="h-12 rounded-xl bg-muted/20 border-transparent font-bold" />
-                             <p className="text-[10px] text-muted-foreground font-medium ml-1">{capFirst(vocab.clientes)} insatisfeitos usam este número para falar direto com você. Também é citado na resposta sugerida pela IA.</p>
+                             <p className="text-[10px] text-muted-foreground font-medium ml-1">Quem deixou uma crítica pode falar com você ou sua equipe por este número e também avaliar no Google. A IA pode incluir o número na resposta sugerida.</p>
                           </div>
                           
                           <Alert variant="destructive" className="bg-destructive/5 border-destructive/20 rounded-2xl animate-in fade-in zoom-in duration-500 w-full overflow-hidden">

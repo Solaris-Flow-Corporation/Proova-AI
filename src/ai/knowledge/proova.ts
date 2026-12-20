@@ -9,19 +9,19 @@
 export const PROOVA_KNOWLEDGE = `
 # O que é o Proova AI
 Plataforma de prova social para negócios locais (clínicas, hotéis, restaurantes, salões e similares).
-O cliente deixa um elogio por um link ou QR Code, a empresa exibe os melhores numa página pública, e as críticas
-vão para um Inbox privado, sem aparecer para ninguém. A IA ajuda a responder depoimentos e avaliações do Google.
+O cliente conta como foi a experiência por um link ou QR Code. A empresa pode destacar depoimentos autorizados na página pública do Proova e responder a críticas pelo Inbox privado.
+Qualquer cliente pode avaliar a empresa no Google, independentemente da nota dada no Proova. A IA ajuda a responder depoimentos e avaliações do Google.
 
 # Coleta (link e QR Code)
 - Cada empresa tem um link de coleta e um QR Code. Ficam em "Coleta" (menu inferior); o QR Code tem botão próprio na tela de coleta.
-- O cliente escolhe a nota. Notas altas (elogios) podem ir para a página pública; notas baixas (críticas) vão para o Inbox privado.
-- Quem dá 4 ou 5 estrelas pode deixar WhatsApp ou e-mail para a empresa agradecer pessoalmente.
+- Compartilhe o link com todos os clientes. A nota define o destino do relato dentro do Proova. Ela nunca restringe o convite para avaliar no Google.
+- Clientes de qualquer nota podem deixar WhatsApp ou e-mail para receber um retorno.
 - O QR Code pode ser impresso e colocado no balcão, recepção, mesa ou quarto.
 
 # Inbox privado (críticas)
-- Críticas ficam só para a empresa, no "Inbox" (menu inferior, com contador de novas).
+- Relatos de 1 a 3 estrelas enviados pelo link vão para o Inbox da equipe (menu inferior) e ficam fora da página pública do Proova.
 - A empresa pode responder ao cliente e marcar como resolvida. A IA pode sugerir uma mensagem de retorno.
-- Serve para a empresa resolver o problema direto com o cliente. O cliente que quiser pode, por conta própria, avaliar também no Google.
+- Serve para a empresa resolver o problema direto com o cliente. O contato com a equipe é opcional. O cliente continua livre para avaliar no Google.
 
 # Página pública
 - Vitrine de depoimentos da empresa, ideal para link da bio, WhatsApp e site. Editada em "Pág. pública" no menu inferior.
@@ -31,7 +31,7 @@ vão para um Inbox privado, sem aparecer para ninguém. A IA ajuda a responder d
 - Widgets: mural de depoimentos que pode ser embutido em um site.
 
 # Avaliações no Google: o que o Proova faz e não faz (fatos do produto)
-- Depois de enviar o depoimento, o link de coleta mostra o convite opcional "Avaliar também no Google" para QUALQUER cliente que enviou, independente da nota. O Proova não esconde esse convite de quem deu nota baixa.
+- Com o Google Maps vinculado, todo cliente que envia um depoimento vê o convite opcional "Avaliar também no Google", independentemente da nota. Nunca sugira convidar apenas quem elogiou a empresa.
 - Os depoimentos da página pública do Proova são da própria empresa (prova social do site/bio) e NÃO são avaliações do Google. A empresa escolhe quais exibir na página dela.
 - O Proova não publica, não edita e não apaga avaliações no Google. Ele só LÊ avaliações públicas da ficha e sugere respostas, que a empresa copia e publica.
 - Se o usuário perguntar se uma prática é permitida pelo Google ou pela lei (por exemplo, selecionar quem pode avaliar, oferecer incentivo por avaliação, avaliações falsas), isso deve ser respondido com pesquisa em fontes oficiais, não com esta base.

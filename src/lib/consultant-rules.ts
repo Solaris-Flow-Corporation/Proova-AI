@@ -15,12 +15,12 @@ export const CONSULTANT_TREE: Record<string, TreeBranch> = {
   '1': {
     title: 'Coleta (link e QR Code)',
     keys: ['1', 'coleta', 'coletar', 'qr', 'qrcode', 'cartaz', 'balcao'],
-    response: "**🔗 Coleta de depoimentos**\n\n**Link de coleta:** envie pelo WhatsApp logo após o atendimento, quando a experiência ainda está fresca. Você encontra o link em **Coleta**, no menu de baixo.\n\n**QR Code de balcão:** na mesma tela, toque em **QR Code de balcão**, imprima o cartaz e deixe no balcão ou na recepção.\n\n**O que acontece depois:** o cliente avalia em menos de 1 minuto. Notas 4 e 5 viram depoimento para a sua página; notas de 1 a 3 vão para o seu **Inbox privado**.\n\n*Quer ver outro assunto? Escolha uma das opções abaixo.*"
+    response: "**🔗 Coleta de depoimentos**\n\n**Link de coleta:** envie pelo WhatsApp a todos os clientes após o atendimento. Você encontra o link em **Coleta**, no menu de baixo.\n\n**QR Code de balcão:** na mesma tela, toque em **QR Code de balcão**, imprima o cartaz e deixe no balcão ou na recepção.\n\n**O que acontece depois:** relatos de 1 a 3 estrelas vão para o **Inbox privado**. Depoimentos autorizados de 4 e 5 estrelas podem aparecer na sua página do Proova. Com o Google Maps vinculado, todos recebem o mesmo convite opcional para avaliar no Google, independentemente da nota.\n\n*Quer ver outro assunto? Escolha uma das opções abaixo.*"
   },
   '2': {
     title: 'Críticas (Inbox privado)',
     keys: ['2', 'shield', 'inbox', 'privado', 'critica', 'criticas', 'reclamacao'],
-    response: "**🛡️ Críticas no Inbox privado**\n\n**O que é:** um canal direto para o cliente insatisfeito falar com você, sem expor a crítica.\n\n**Como funciona:** quem dá nota de 1 a 3 envia o feedback para o seu Inbox e pode deixar um contato. Você é avisado por e-mail (e por push no celular no plano completo) e responde em 1 toque pelo WhatsApp ou e-mail, com uma mensagem pronta sugerida pela IA.\n\n**Vantagem:** você resolve cedo e pode recuperar o cliente.\n\n*Quer ver outro assunto? Escolha uma das opções abaixo.*"
+    response: "**🛡️ Críticas no Inbox privado**\n\n**O que é:** um canal privado do Proova para sua equipe atender quem deixou uma crítica. O cliente também pode avaliar no Google, independentemente da nota.\n\n**Como funciona:** quem dá nota de 1 a 3 envia o feedback para o seu Inbox e pode deixar um contato. Você é avisado por e-mail (e por push no celular no plano completo) e responde em 1 toque pelo WhatsApp ou e-mail, com uma mensagem pronta sugerida pela IA.\n\n**Vantagem:** você resolve cedo e pode recuperar o cliente.\n\n*Quer ver outro assunto? Escolha uma das opções abaixo.*"
   },
   '3': {
     title: 'Página pública',
@@ -30,7 +30,7 @@ export const CONSULTANT_TREE: Record<string, TreeBranch> = {
   '4': {
     title: 'IA e Google',
     keys: ['4', 'ia', 'ai', 'resposta', 'respostas', 'google', 'gboost', 'maps', 'seo', 'avaliacao', 'avaliacoes'],
-    response: "**✨ Respostas por IA e avaliações do Google**\n\n**Respostas por IA:** a IA escreve a resposta para depoimentos, críticas e avaliações do Google, no tom do seu negócio. Você revisa e envia. O limite é mensal e depende do plano; a resposta automática assim que o depoimento chega é do plano completo.\n\n**Avaliações do Google:** no plano completo o Proova busca as novas avaliações do seu perfil e já deixa a resposta pronta no painel.\n\n**Convite ao Google:** depois que o cliente envia o depoimento no Proova, ele pode optar por avaliar também no Google Maps. O convite aparece para todos, qualquer nota, e a avaliação é dele, genuína. O Proova não promete posição nas buscas.\n\n*Quer ver outro assunto? Escolha uma das opções abaixo.*"
+    response: "**✨ Respostas por IA e avaliações do Google**\n\n**Respostas por IA:** a IA escreve a resposta para depoimentos, críticas e avaliações do Google, no tom do seu negócio. Você revisa e envia. O limite é mensal e depende do plano; a resposta automática assim que o depoimento chega é do plano completo.\n\n**Avaliações do Google:** no plano completo o Proova busca as novas avaliações do seu perfil e já deixa a resposta pronta no painel.\n\n**Convite ao Google:** depois que o cliente envia o depoimento no Proova, ele pode optar por avaliar também no Google Maps. Com o perfil vinculado, o convite aparece para todos, independentemente da nota. O Proova não promete posição nas buscas.\n\n*Quer ver outro assunto? Escolha uma das opções abaixo.*"
   },
   '5': {
     title: 'Planos e Upgrade',

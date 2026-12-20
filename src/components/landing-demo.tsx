@@ -108,7 +108,7 @@ export function RatingSimulator() {
                 {critical ? 'Sinto muito pela experiência. Conte o que aconteceu para a equipe resolver.' : 'Que bom! Conte em poucas palavras o que você mais gostou.'}
               </div>
               <div className="mt-4 flex items-start gap-2 text-[11px] text-muted-foreground font-medium">
-                <Check className="w-3.5 h-3.5 mt-0.5 text-primary shrink-0" /> O cliente autoriza a publicação antes de enviar. Sem app e sem cadastro.
+                <Check className="w-3.5 h-3.5 mt-0.5 text-primary shrink-0" /> O convite para avaliar no Google é opcional e aparece para todas as notas.
               </div>
             </TiltCard>
           </Reveal>
@@ -133,7 +133,7 @@ export function RatingSimulator() {
                     </div>
                     <div className="flex items-start gap-3 p-1">
                       <MessageCircle className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                      <p className="text-sm font-medium leading-relaxed">Se o cliente deixar o WhatsApp, revise a mensagem sugerida antes de enviar. Ele continua livre para avaliar no Google.</p>
+                      <p className="text-sm font-medium leading-relaxed">Se o cliente deixar o WhatsApp, revise a mensagem sugerida antes de enviar. O cliente também recebe o convite para avaliar no Google.</p>
                     </div>
                   </>
                 ) : (

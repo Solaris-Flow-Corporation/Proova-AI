@@ -31,7 +31,7 @@ export async function sendWelcomeEmailOnce(userRef: DocumentReference, plan: str
 <p>Olá${first ? `, ${escapeHtml(first)}` : ''}! 🎉</p>
 <p>Seu pagamento foi confirmado e o plano <b>Proova AI ${escapeHtml(plano)}</b> já está ativo. Falta pouco para colocar sua coleta de avaliações no ar:</p>
 <table style="border-collapse:collapse;width:100%">
-${step(1, 'Informe a localização e o link do Google Maps', 'No painel, abra a configuração de localização, informe cidade e UF e escolha sua empresa. É isso que liga a coleta ao seu perfil no Google.')}
+${step(1, 'Informe a localização e o link do Google Maps', 'No painel, abra a configuração de localização, informe cidade e UF e escolha sua empresa. Com o perfil vinculado, todos os clientes recebem o convite opcional para avaliar no Google, independentemente da nota.')}
 ${step(2, 'Compartilhe o link de coleta', 'Copie o link ou imprima o QR Code do cartaz de balcão para os clientes avaliarem em 1 minuto.')}
 ${step(3, 'Revise sua página pública', 'Escolha quais depoimentos aparecem e use o link na bio do Instagram.')}
 ${step(4, 'Ative os avisos no celular', 'Receba na hora as novas críticas privadas e os lembretes para pedir avaliações.')}
