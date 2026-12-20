@@ -1,4 +1,5 @@
 'use client';
+import { googleDestination } from '@/hooks/use-existing-session';
 import { chosenRoute } from '@/components/founders';
 
 import { useState } from 'react';
@@ -8,8 +9,7 @@ import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
-import { isAccessLocked } from '@/lib/trial';
+import { continueWithGoogle, googleLoginMessage, isInAppBrowser } from '@/lib/google-auth';
 import { trackEvent } from '@/lib/track';
 
 export const GoogleLogo = ({ className }: { className?: string }) => (
@@ -53,15 +53,12 @@ export function GoogleButton({
 
     setLoading(true);
     try {
-      const { isNew, userData, user } = await continueWithGoogle(auth, db);
+      const result = await continueWithGoogle(auth, db);
+      const { isNew } = result;
       toast({ title: isNew ? 'Conta criada!' : 'Bem-vindo de volta!', description: isNew ? 'Escolha seu plano para começar.' : undefined });
-      const next = await postLoginPath(db, user, isNew, userData);
-      router.push(next.startsWith('/private') ? next : chosenRoute(next));
+      router.replace(await googleDestination(db, result));
     } catch (e: any) {
-      if (!isGoogleCancel(e)) {
-        console.error('[google]', e?.code || e);
-        toast({ variant: 'destructive', title: 'Não foi possível entrar com o Google', description: 'Tente de novo ou crie a conta com e-mail.' });
-      }
+      toast({ title: 'Entrar com Google', description: googleLoginMessage(e) });
       setLoading(false);
     }
   };

@@ -42,7 +42,10 @@ async function commit(db: Firestore, uid: string, businessId: string | null, pat
     const user = (await tx.get(ref)).data();
     if (!user) throw new Error('Perfil indisponível');
     // Uma gravação atrasada não pode recriar o rascunho após criar ou concluir a empresa.
-    if (!businessId && user.activeBusinessId) return null;
+    if (!businessId && user.activeBusinessId) {
+      const active = await tx.get(doc(db, 'businesses', user.activeBusinessId));
+      if (active.exists() && active.data().ownerUid === uid) return null;
+    }
     if (businessId) {
       const business = (await tx.get(doc(db, 'businesses', businessId))).data();
       if (!business || business.ownerUid !== uid || !needsInitialSetup(business, 1)) return null;

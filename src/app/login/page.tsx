@@ -1,9 +1,8 @@
 'use client';
-import { useExistingSession } from '@/hooks/use-existing-session';
+import { googleDestination, useExistingSession } from '@/hooks/use-existing-session';
 import { chosenRoute } from '@/components/founders';
 
-import { continueWithGoogle, postLoginPath, isGoogleCancel, isInAppBrowser } from '@/lib/google-auth';
-import { isAccessLocked } from '@/lib/trial';
+import { continueWithGoogle, googleLoginMessage, isInAppBrowser } from '@/lib/google-auth';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -12,9 +11,7 @@ import { ArrowLeft, Loader2, Mail, Lock, Eye, EyeOff, CheckCircle2, Timer } from
 import { startPilot } from '@/lib/pilot';
 import { BUSINESS_TYPES } from '@/lib/business';
 import { useAuth, useUser, useFirestore } from '@/firebase';
-import { getAttribution } from '@/lib/attribution';
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { toast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -91,15 +88,12 @@ export default function LoginPage() {
     }
     setIsGoogleLoading(true);
     try {
-      const { isNew, userData, user } = await continueWithGoogle(auth, db);
+      const result = await continueWithGoogle(auth, db);
+      const { isNew } = result;
       toast({ title: isNew ? 'Conta criada!' : 'Bem-vindo de volta!', description: isNew ? 'Escolha seu plano para começar.' : 'Login realizado com sucesso.' });
-      const next = await postLoginPath(db, user, isNew, userData, new URLSearchParams(window.location.search).get('convite'));
-      router.replace(next.startsWith('/private') ? next : chosenRoute(next));
+      router.replace(await googleDestination(db, result, true));
     } catch (error: any) {
-      if (!isGoogleCancel(error)) {
-        console.error('Erro no Login Google:', error);
-        toast({ variant: 'destructive', title: 'Erro no Login Google', description: 'Não foi possível conectar com sua conta Google agora.' });
-      }
+      toast({ title: 'Entrar com Google', description: googleLoginMessage(error) });
     } finally {
       setIsGoogleLoading(false);
     }
