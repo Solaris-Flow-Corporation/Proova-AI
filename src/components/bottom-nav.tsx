@@ -1,5 +1,6 @@
 'use client';
 
+import { BusinessLinks } from './business-links';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Globe, Headphones, Inbox, LayoutGrid, Link2 } from 'lucide-react';
@@ -13,9 +14,9 @@ import { useActiveBusiness } from '@/hooks/use-business';
  */
 const TABS = [
   { tour: 'nav-inbox', label: 'Inbox', href: '/private', hash: '', icon: Inbox },
-  { tour: 'nav-collect', label: 'Coleta', href: '/dash', hash: 'link-coleta', icon: Link2 },
+  { tour: 'nav-collect', label: 'Coleta', href: '/dash', hash: 'coleta', icon: Link2 },
   { tour: 'nav-overview', label: 'Visão geral', href: '/dash', hash: '', icon: LayoutGrid },
-  { tour: 'nav-public', label: 'Pág. pública', href: '/dash', hash: 'bio', icon: Globe },
+  { tour: 'nav-public', label: 'Pág. pública', href: '/dash', hash: 'pagina-publica', icon: Globe },
   { tour: 'nav-support', label: 'Suporte', href: '/support', hash: '', icon: Headphones },
 ] as const;
 const W = 100 / TABS.length;
@@ -32,34 +33,51 @@ export function BottomNav() {
       (pathname === '/pricing' ? firstSubscription(userData) : lockReason(userData) === 'no_plan'));
   const configuring = (pathname === '/settings' || pathname === '/dash') && (loading || needsSetup);
   const visible = !!user && !configuring && !onboarding && SHOW_ON.some((p) => pathname === p || pathname.startsWith(p + '/'));
-  // O painel (/dash) troca de tela pelo #hash: acompanha para marcar o item certo.
+  // Atalhos locais em todas as rotas do menu, inclusive os links antigos do painel.
   const [hash, setHash] = useState('');
   useEffect(() => {
     const read = () => setHash(window.location.hash.replace('#', ''));
     read();
     window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
+    window.addEventListener('popstate', read);
+    return () => {
+      window.removeEventListener('hashchange', read);
+      window.removeEventListener('popstate', read);
+    };
   }, [pathname]);
+  const panel = hash === 'link-coleta' || hash === 'coleta' ? 'coleta'
+    : hash === 'bio' || hash === 'pagina-publica' ? 'pagina-publica' : null;
   const active = TABS.findIndex((t) => {
-    if (t.href === '/dash') {
-      if (pathname !== '/dash') return false;
-      // O QR Code de balcão faz parte da coleta.
-      const h = hash === 'qr' ? 'link-coleta' : hash;
-      const known = TABS.some((x) => x.hash && x.hash === h);
-      return t.hash ? t.hash === h : !known;
-    }
-    return pathname === t.href || pathname.startsWith(t.href + '/');
+    if (panel) return t.hash === panel;
+    if (pathname === '/dash' && hash === 'qr') return t.hash === 'coleta';
+    return !t.hash && (pathname === t.href || pathname.startsWith(t.href + '/'));
   });
+
+  function replaceHash(value: string) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + value);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  }
+
+  function closePanel() {
+    if (window.history.state?.proovaLinks) window.history.back();
+    else replaceHash('');
+  }
+
   const go = (i: number) => {
     const t = TABS[i];
-    if (i === active) return;
-    if (t.href === '/dash' && pathname === '/dash') {
-      // Já no painel: troca a tela pelo hash (o painel escuta 'hashchange').
-      if (t.hash) window.location.hash = t.hash;
-      else { window.history.replaceState(null, '', '/dash'); window.dispatchEvent(new HashChangeEvent('hashchange')); }
+    if (t.hash) {
+      if (t.hash === panel) return;
+      const state = { proovaLinks: panel ? !!window.history.state?.proovaLinks : true };
+      if (panel) window.history.replaceState(state, '', '#' + t.hash);
+      else window.history.pushState(state, '', '#' + t.hash);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
       return;
     }
-    router.push(t.hash ? `${t.href}#${t.hash}` : t.href);
+    if (pathname === t.href) {
+      if (panel || hash) replaceHash('');
+      return;
+    }
+    router.push(t.href);
   };
   const inboxBadge = Number((business as any)?.inboxNewCount) || 0;
 
@@ -74,7 +92,7 @@ export function BottomNav() {
   if (!visible) return null;
   const ActiveIcon = active >= 0 ? TABS[active].icon : null;
 
-  return (
+  const navigation = (
     <div className="pbn-wrap" role="navigation" aria-label="Menu principal">
       <nav className="pbn-bar">
         <div className="pbn-slider" style={{ left: `${Math.max(active, 0) * W}%`, width: `${W}%`, opacity: active >= 0 ? 1 : 0 }}>
@@ -103,5 +121,17 @@ export function BottomNav() {
         </div>
       </nav>
     </div>
+  );
+
+  if (!panel || loading || needsSetup || !business || !user) return navigation;
+  return (
+    <BusinessLinks key={panel + business.id} panel={panel} business={business} uid={user.uid}
+      reminderEnabled={userData?.reminderPush !== false}
+      canRemind={['gold', 'enterprise', 'trial', 'pilot'].includes(userData?.membershipStatus)}
+      onClose={closePanel}
+      onQr={() => pathname === '/dash' ? replaceHash('#qr') : router.push('/dash#qr')}
+      onEdit={() => pathname === '/ppeditor' ? replaceHash('') : router.push('/ppeditor')}>
+      {navigation}
+    </BusinessLinks>
   );
 }
