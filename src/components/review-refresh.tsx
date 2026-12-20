@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { RefreshCw } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 
 const endpoint = '/api/reviews/refresh';
@@ -87,12 +86,11 @@ export function ReviewRefresh({ user, businessId, lastSync }: { user: User; busi
     <div data-tour="review-refresh">
       <button type="button" onClick={() => dialog.current?.showModal()} disabled={checking || busy}
         aria-haspopup="dialog"
-        className="flex min-h-10 items-center gap-2 rounded-xl bg-primary/10 px-3 text-xs font-bold text-primary enabled:hover:bg-primary/20 disabled:opacity-60">
-        <RefreshCw aria-hidden="true" className={`size-4 ${busy ? 'animate-spin' : ''}`} />
+        className="min-h-10 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:underline disabled:opacity-60">
         {busy ? 'Atualizando…' : 'Atualizar agora'}
       </button>
       <dialog ref={dialog} aria-labelledby="refresh-title" aria-describedby="refresh-info"
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border bg-card p-5 text-card-foreground shadow-xl backdrop:bg-black/60">
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border bg-card p-5 text-card-foreground shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-md">
         <h3 id="refresh-title" className="text-lg font-bold">
           {nextAt ? 'Aguarde para atualizar' : 'Buscar avaliações no Google?'}
         </h3>
