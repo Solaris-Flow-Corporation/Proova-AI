@@ -35,7 +35,12 @@ export async function startSyncForBusiness(businessId: string, placeId: string, 
     maxReviews: MAX_NEW_PER_RUN,
     startDate: firstTime ? '30 days' : '3 days',
   });
-  await adminDb().doc(`businesses/${businessId}`).update({ lastReviewSyncAt: FieldValue.serverTimestamp(), lastReviewRunId: runId });
+  // A Apify já aceitou a busca. Falha no registro local não deve liberar nova chamada.
+  try {
+    await adminDb().doc(`businesses/${businessId}`).update({ lastReviewSyncAt: FieldValue.serverTimestamp(), lastReviewRunId: runId });
+  } catch (error) {
+    console.error('[reviews] Falha ao registrar busca iniciada', businessId, runId, error);
+  }
   return runId;
 }
 

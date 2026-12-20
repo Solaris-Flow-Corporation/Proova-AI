@@ -3,10 +3,18 @@ import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { isEligiblePlan, startSyncForBusiness } from '@/lib/reviews/sync';
 import { ownedBusiness } from '@/lib/owner-business';
 
-const COOLDOWN_MS = 15 * 60 * 1000;
+const COOLDOWN_MS = 5 * 60 * 60 * 1000;
+
+export async function GET(req: Request) {
+  return handleRefresh(req, true);
+}
+
+export async function POST(req: Request) {
+  return handleRefresh(req, false);
+}
 
 /** "Atualizar agora": o dono logado pede uma busca imediata (com intervalo mínimo). */
-export async function POST(req: Request) {
+async function handleRefresh(req: Request, statusOnly: boolean) {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
   if (!token) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
@@ -26,7 +34,8 @@ export async function POST(req: Request) {
 
   const userDoc = (await adminDb().doc(`users/${uid}`).get()).data();
   let reqBiz: string | null = null;
-  try { const b = await req.json(); reqBiz = typeof b?.businessId === 'string' ? b.businessId : null; } catch {}
+  if (statusOnly) reqBiz = new URL(req.url).searchParams.get("businessId");
+  else try { const b = await req.json(); reqBiz = typeof b?.businessId === 'string' ? b.businessId : null; } catch {}
   const owned = await ownedBusiness(uid, userDoc, reqBiz);
   if (!owned) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const user = owned.data;
@@ -34,15 +43,39 @@ export async function POST(req: Request) {
   if (user.isDemo === true) return NextResponse.json({ ok: true, demo: true });
   if (!user.googlePlaceId) return NextResponse.json({ error: 'no_place' }, { status: 400 });
 
-  const last = user.lastReviewSyncAt?.toMillis?.() ?? 0;
-  const wait = COOLDOWN_MS - (Date.now() - last);
-  if (wait > 0) return NextResponse.json({ error: 'cooldown', retryInSeconds: Math.ceil(wait / 1000) }, { status: 429 });
+  // A rotina automática usa lastReviewSyncAt. Só a busca manual reserva esta janela.
+  const db = adminDb();
+  const ref = db.doc(`rate_limits/manual_reviews_${owned.id}`);
+  if (statusOnly) {
+    const nextAt = (await ref.get()).data()?.nextAt ?? 0;
+    return NextResponse.json({ nextAt, now: Date.now() }, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
+
+  // Reservar antes de chamar a Apify impede duas cobranças em acessos simultâneos.
+  const slot = await db.runTransaction(async tx => {
+    const last = (await tx.get(ref)).data()?.nextAt ?? 0;
+    const now = Date.now();
+    if (last > now) return { reserved: false, nextAt: last };
+    const nextAt = now + COOLDOWN_MS;
+    tx.set(ref, { nextAt, expireAt: new Date(nextAt) });
+    return { reserved: true, nextAt };
+  });
+  const { nextAt } = slot;
+  if (!slot.reserved) {
+    const now = Date.now();
+    const retryInSeconds = Math.max(1, Math.ceil((nextAt - now) / 1000));
+    return NextResponse.json({ error: 'cooldown', nextAt, now, retryInSeconds },
+      { status: 429, headers: { 'Retry-After': String(retryInSeconds) } });
+  }
 
   try {
     await startSyncForBusiness(owned.id, user.googlePlaceId, !user.reviewsBackfilled);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, nextAt, now: Date.now() });
   } catch (e) {
     console.error('[reviews refresh]', (e as Error).message);
+    await db.runTransaction(async tx => {
+      if ((await tx.get(ref)).data()?.nextAt === nextAt) tx.delete(ref);
+    });
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }
 }

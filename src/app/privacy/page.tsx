@@ -52,7 +52,7 @@ export default function PrivacyPage() {
               <ShieldCheck className="w-3.5 h-3.5" /> Segurança de Dados
            </div>
            <h1 className="text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase leading-tight">Política de Privacidade</h1>
-           <p className="text-muted-foreground font-medium text-sm md:text-lg">Entenda como o Proova AI protege sua integridade digital e gerencia suas informações. Última atualização: 16 de dezembro de 2026.</p>
+           <p className="text-muted-foreground font-medium text-sm md:text-lg">Entenda como o Proova AI protege sua integridade digital e gerencia suas informações. Última atualização: 20 de dezembro de 2026.</p>
         </section>
 
         <div className="grid gap-12">
@@ -73,6 +73,8 @@ export default function PrivacyPage() {
                   Declaramos expressamente que a <strong>única finalidade</strong> do processamento e uso dessas informações é a gestão estratégica de reputação e autoridade da própria clínica usuária. Os dados acessados destinam-se exclusivamente a permitir que a clínica monitore e responda às suas próprias avaliações no Google Business Profile, nunca sendo utilizados para fins publicitários, prospecção de terceiros ou comercialização de bases de dados.
                   <br /><br />
                   <strong>Leitura de avaliações públicas:</strong> enquanto a integração oficial com o Google Business Profile não está disponível para a sua conta, o Proova AI lê as avaliações públicas da ficha do Google Maps informada por você (via Place ID) por meio de um provedor de coleta terceirizado (Apify). Esses dados (nome do avaliador, nota, texto e data) são os mesmos já visíveis publicamente e são usados apenas para exibi-los no seu painel. Na primeira sincronização são lidas as avaliações públicas dos últimos 30 dias e, depois, apenas as mais recentes; avaliações mais antigas não são coletadas. As avaliações lidas ficam guardadas por <strong>até 30 dias</strong> e depois são <strong>apagadas automaticamente</strong>; elas aparecem apenas para você, no painel.
+                  <br /><br />
+                  Para limitar o uso de “Atualizar agora”, registramos o identificador da empresa e o horário da próxima busca manual permitida. O intervalo é de <strong>5 horas por empresa</strong>, em todos os aparelhos. Essa regra não altera o prazo de guarda das avaliações.
                   <br /><br />
                   Para gerar as respostas sugeridas, o texto da avaliação é enviado a um provedor de inteligência artificial (Google Gemini) somente para produzir o rascunho da resposta. O Proova AI não utiliza esses dados para treinar modelos próprios.
                 </p>
