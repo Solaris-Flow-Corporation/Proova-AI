@@ -223,7 +223,7 @@ export default function DashPage() {
     { target: 'menu', title: 'Menu lateral', text: 'Aqui ficam Métricas & ROI, Social Cards, planos e Configurações. Em Configurações, você pode vincular o Google Maps.' },
     { target: 'metrics', title: 'Seus números', text: 'Use o filtro de período para acompanhar os resultados da sua empresa.' },
     { target: 'reviews', title: 'Avaliações recentes e IA', text: `Revise as respostas sugeridas pela IA. As avaliações do Google ficam no painel por ${REVIEW_RETENTION_DAYS} dias. A publicação original continua no Google.` },
-    { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque em “Como funciona” no painel.' },
+    { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque no ícone de informação ao lado de “Painel de Controle”.' },
   ], [vocab]);
   const finishTour = () => {
     if (manualTour) {
@@ -829,12 +829,21 @@ export default function DashPage() {
 
             <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
+                <div className="flex items-center gap-1">
+                  <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
+                  <button
+                    type="button"
+                    aria-label="Como funciona"
+                    title="Como funciona"
+                    aria-haspopup="dialog"
+                    onClick={() => setManualTour(true)}
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <Info className="size-5" aria-hidden="true" />
+                  </button>
+                </div>
                 <FounderBadge />
                 <p className="text-xs md:text-base text-muted-foreground font-medium">Gestão de autoridade e prova social digital</p>
-                <button type="button" onClick={() => setManualTour(true)} className="inline-flex min-h-9 items-center text-[10px] font-black uppercase tracking-widest text-primary hover:underline">
-                  Como funciona
-                </button>
               </div>
               <div className="self-start md:self-auto">
                 <Select value={period} onValueChange={(val: any) => setPeriod(val)}>
