@@ -535,12 +535,68 @@ export default function SettingsPage() {
     return <PageSkeleton />;
   }
 
+  const createBusinessForm = (
+    <div className={configuring ? 'space-y-5' : 'space-y-4 p-4 rounded-2xl bg-muted/20'}>
+      <div className="space-y-2">
+        <Label htmlFor="new-business-name" className={configuring ? 'text-sm font-semibold' : 'text-[10px] font-black uppercase ml-1 opacity-60'}>Nome da empresa</Label>
+        <Input
+          id="new-business-name"
+          aria-describedby="new-business-hint"
+          aria-invalid={!!newBizName && !!nameError}
+          disabled={isCreatingBiz}
+          value={newBizName}
+          onChange={(e) => { setNewBizName(e.target.value); setCreateBizError(''); }}
+          placeholder="Ex.: Clínica Bela Vida"
+          className="h-12 rounded-xl bg-background font-bold text-sm"
+        />
+        <p id="new-business-hint" aria-live="polite" className="ml-1 text-xs text-muted-foreground break-words">
+          {nameError || createBizError || nameRequirement}
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="new-business-type" className={configuring ? 'text-sm font-semibold' : 'text-[10px] font-black uppercase ml-1 opacity-60'}>Setor de atuação</Label>
+        <Select value={newBizType} onValueChange={setNewBizType}>
+          <SelectTrigger id="new-business-type" className="h-12 rounded-xl bg-background font-bold text-sm"><SelectValue /></SelectTrigger>
+          <SelectContent>{BUSINESS_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.emoji} {t.label}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div className="flex gap-2">
+        <Button disabled={isCreatingBiz || !!nameError} onClick={handleCreateBusiness} className={configuring ? 'h-12 w-full rounded-xl bg-gradient-to-r from-[#f36a0b] to-[#ffa33b] font-bold text-black' : 'h-12 rounded-xl font-black uppercase tracking-widest text-[10px] gap-2'}>
+          {isCreatingBiz ? <Loader2 className="animate-spin w-4 h-4" /> : <Building2 className="w-4 h-4" />} Criar empresa
+        </Button>
+        {businesses.length > 0 && <Button variant="ghost" disabled={isCreatingBiz} onClick={() => setNewBizOpen(false)} className="h-12 rounded-xl text-[10px] font-black uppercase">Cancelar</Button>}
+      </div>
+    </div>
+  );
+
+  if (configuring) {
+    return (
+      <div className="min-h-screen font-body text-foreground dark:bg-[radial-gradient(ellipse_at_top_left,#27170c,transparent_55%)]">
+        <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:h-20 sm:px-8">
+          <div className="relative h-14 w-44">
+            <Image src="/logo-proovaai-whitemode.png" alt="Proova AI" fill className="object-contain object-left dark:hidden" priority />
+            <Image src="/logo-proovaai-darkmode.png" alt="Proova AI" fill className="hidden object-contain object-left dark:block" priority />
+          </div>
+          <ThemeToggle />
+        </header>
+        <FirstBusinessSetup
+          key={business?.id ?? 'new'}
+          business={business}
+          user={user}
+          onSaved={() => { if (business) setSavedId(business.id); }}
+        >
+          {createBusinessForm}
+        </FirstBusinessSetup>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {!configuring && tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
       <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
-          {!configuring && (<button
+          <button
             ref={toggleButtonRef}
             type="button"
             onClick={() => setIsMenuOpen((o) => !o)}
@@ -551,9 +607,8 @@ export default function SettingsPage() {
               <line x1="4" y1="12" x2="20" y2="12" className={cn("origin-center transition-all", isMenuOpen ? "opacity-0" : "")} />
               <line x1="4" y1="17" x2="20" y2="17" className={cn("origin-center transition-all", isMenuOpen ? "-translate-y-[5px] -rotate-45" : "")} />
             </svg>
-          </button>)}
-          <Link href="/dash" aria-disabled={configuring} tabIndex={configuring ? -1 : 0}
-            className={cn("flex items-center group -ml-2", configuring && "pointer-events-none")}>
+          </button>
+          <Link href="/dash" className="flex items-center group -ml-2">
             <div className="relative w-[140px] h-[46px] md:w-[280px] md:h-[93px]">
               <Image src="/logo-proovaai-whitemode.png" alt="Logo" fill className="object-contain object-left dark:hidden" priority />
               <Image src="/logo-proovaai-darkmode.png" alt="Logo" fill className="object-contain object-left hidden dark:block" priority />
@@ -566,7 +621,7 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      {!configuring && (<AppSideMenu companySlug={biz.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={biz.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />)}
+      <AppSideMenu companySlug={biz.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={biz.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
 
       <main className="flex-1 p-4 md:p-8 space-y-6 md:space-y-8 max-w-5xl mx-auto w-full pt-24 md:pt-32 pb-20">
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -575,27 +630,27 @@ export default function SettingsPage() {
               <div className="p-2.5 rounded-2xl bg-primary/10 text-primary shadow-inner shrink-0">
                 <Settings className="w-6 h-6" />
               </div>
-              {configuring ? 'Configure sua empresa' : 'Configurações'}
+              Configurações
             </h1>
-            <p className="text-xs md:text-sm text-muted-foreground font-medium">{configuring ? 'Crie sua empresa, informe a localização e salve para abrir o painel.' : 'Gerencie sua identidade comercial e integrações estratégicas.'}</p>
-            {!configuring && (<button type="button" onClick={tour.start} className="mt-1 text-[10px] font-black uppercase tracking-widest text-primary hover:underline">Como funciona</button>)}
+            <p className="text-xs md:text-sm text-muted-foreground font-medium">Gerencie sua identidade comercial e integrações estratégicas.</p>
+            <button type="button" onClick={tour.start} className="mt-1 text-[10px] font-black uppercase tracking-widest text-primary hover:underline">Como funciona</button>
           </div>
-          {!configuring && (<Button data-tour="s-save" onClick={handleSaveSettings} disabled={isSaving} className="w-full md:w-auto h-14 px-10 rounded-2xl font-black uppercase tracking-widest gap-2 shadow-xl bg-primary hover:bg-primary/90 text-white transition-all active:scale-95">
+          <Button data-tour="s-save" onClick={handleSaveSettings} disabled={isSaving} className="w-full md:w-auto h-14 px-10 rounded-2xl font-black uppercase tracking-widest gap-2 shadow-xl bg-primary hover:bg-primary/90 text-white transition-all active:scale-95">
              {isSaving ? <Loader2 className="animate-spin w-4 h-4" /> : <Save className="w-4 h-4" />} Salvar Alterações
-          </Button>)}
+          </Button>
         </header>
 
-        <Tabs value={configuring ? 'negocio' : settingsTab} onValueChange={setSettingsTab} className="w-full">
+        <Tabs value={settingsTab} onValueChange={setSettingsTab} className="w-full">
            <TabsList data-tour="s-tabs" className="bg-surface border rounded-2xl h-auto p-1.5 gap-1 mb-8 shadow-sm flex flex-wrap md:flex-row md:h-16">
-              {!configuring && (<TabsTrigger value="perfil" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
+              <TabsTrigger value="perfil" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <User className="w-3.5 h-3.5 md:w-4 md:h-4" /> Perfil
-              </TabsTrigger>)}
+              </TabsTrigger>
               <TabsTrigger value="negocio" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <Building2 className="w-3.5 h-3.5 md:w-4 md:h-4" /> Empresa
               </TabsTrigger>
-              {!configuring && (<TabsTrigger value="google" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
+              <TabsTrigger value="google" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <MapPinned className="w-3.5 h-3.5 md:w-4 md:h-4" /> Google
-              </TabsTrigger>)}
+              </TabsTrigger>
            </TabsList>
 
            <TabsContent value="perfil" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
@@ -744,13 +799,13 @@ export default function SettingsPage() {
            <TabsContent value="negocio" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
               <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-3">
-                    <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> {configuring ? '1. Criar empresa' : 'Suas empresas'}</CardTitle>
+                    <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Suas empresas</CardTitle>
                     <CardDescription className="text-xs font-medium">
-                      {configuring && business ? `✓ ${business.companyName} cadastrada` : businesses.length === 0 ? 'Depois de criar a empresa, complete a localização e escolha se quer vincular o Google Maps.' : `${businesses.length} de ${maxBiz} ${maxBiz === 1 ? 'empresa' : 'empresas'} no seu plano.`}
+                      {businesses.length === 0 ? 'Depois de criar a empresa, complete a localização e escolha se quer vincular o Google Maps.' : `${businesses.length} de ${maxBiz} ${maxBiz === 1 ? 'empresa' : 'empresas'} no seu plano.`}
                     </CardDescription>
                  </CardHeader>
                  <CardContent className="p-6 md:p-8 pt-2 space-y-4">
-                    {!configuring && businesses.length > 0 && (
+                    {businesses.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {businesses.map((b) => (
                           <button key={b.id} type="button" onClick={() => switchBusiness(b.id)}
@@ -761,40 +816,8 @@ export default function SettingsPage() {
                         ))}
                       </div>
                     )}
-                    {configuring && business ? (
-                      <FirstBusinessSetup key={business.id} business={business} user={user} onSaved={() => setSavedId(business.id)} />
-                    ) : (businesses.length === 0 || newBizOpen) ? (
-                      <div className="space-y-4 p-4 rounded-2xl bg-muted/20">
-                        <div className="space-y-2">
-                          <Label htmlFor="new-business-name" className="text-[10px] font-black uppercase ml-1 opacity-60">Nome da empresa</Label>
-                          <Input
-                            id="new-business-name"
-                            aria-describedby="new-business-hint"
-                            aria-invalid={!!newBizName && !!nameError}
-                            disabled={isCreatingBiz}
-                            value={newBizName}
-                            onChange={(e) => { setNewBizName(e.target.value); setCreateBizError(''); }}
-                            placeholder="Ex.: Clínica Bela Vida"
-                            className="h-12 rounded-xl bg-background font-bold text-sm"
-                          />
-                          <p id="new-business-hint" aria-live="polite" className="ml-1 text-xs text-muted-foreground break-words">
-                            {nameError || createBizError || nameRequirement}
-                          </p>
-                        </div>
-                        <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Setor de atuação</Label>
-                          <Select value={newBizType} onValueChange={setNewBizType}>
-                            <SelectTrigger className="h-12 rounded-xl bg-background font-bold text-sm"><SelectValue /></SelectTrigger>
-                            <SelectContent>{BUSINESS_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.emoji} {t.label}</SelectItem>)}</SelectContent>
-                          </Select>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button disabled={isCreatingBiz || !!nameError} onClick={handleCreateBusiness} className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] gap-2">
-                            {isCreatingBiz ? <Loader2 className="animate-spin w-4 h-4" /> : <Building2 className="w-4 h-4" />} Criar empresa
-                          </Button>
-                          {businesses.length > 0 && <Button variant="ghost" disabled={isCreatingBiz} onClick={() => setNewBizOpen(false)} className="h-12 rounded-xl text-[10px] font-black uppercase">Cancelar</Button>}
-                        </div>
-                      </div>
+                    {(businesses.length === 0 || newBizOpen) ? (
+                      createBusinessForm
                     ) : businesses.length < maxBiz ? (
                       <Button variant="outline" onClick={() => { setCreateBizError(''); setNewBizOpen(true); }} className="h-11 rounded-xl text-[10px] font-black uppercase tracking-widest">+ Nova empresa</Button>
                     ) : (
@@ -805,7 +828,7 @@ export default function SettingsPage() {
                     )}
                  </CardContent>
               </Card>
-              {!configuring && businesses.length > 0 && (<>
+              {businesses.length > 0 && (<>
               <Card data-tour="s-business" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
                  <CardHeader className="p-6 md:p-8 pb-4">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Identidade Comercial</CardTitle>
