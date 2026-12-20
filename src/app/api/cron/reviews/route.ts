@@ -7,7 +7,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 
 export const maxDuration = 60;
 
-/** Chamado a cada hora pelo Vercel Cron (Authorization: Bearer CRON_SECRET). */
+/** Chamado pela Vercel às 11h UTC e por agendador externo nas demais horas (Authorization: Bearer CRON_SECRET). */
 export async function GET(req: Request) {
   const t0 = Date.now();
   const auth = req.headers.get('authorization') || '';
