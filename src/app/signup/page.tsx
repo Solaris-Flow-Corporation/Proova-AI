@@ -26,7 +26,8 @@ import { cn } from "@/lib/utils";
 import { LoadingScreen } from "@/components/loading-screen";
 import { canAttempt, formatWait, recordAttempt, SIGNUP_LIMIT } from '@/lib/client-rate-limit';
 import { slugifyCompany, findAvailableVariation } from "@/lib/slug";
-import { maskBrPhone, normalizeBrWhatsapp } from '@/lib/whatsapp';
+import { normalizeBrWhatsapp, WHATSAPP_EXAMPLE } from '@/lib/whatsapp';
+import { WhatsappInput } from '@/components/whatsapp-input';
 import { saveSupportContactAction } from '@/app/actions/support-contact-actions';
 
 type SlugStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'error';
@@ -198,7 +199,7 @@ export default function SignupPage() {
     if (!email.trim() || !password.trim() || !db) return;
     const supportWa = normalizeBrWhatsapp(supportWhatsapp);
     if (!supportWa) {
-      toast({ variant: "destructive", title: "WhatsApp inválido", description: "Informe um WhatsApp com DDD, por exemplo (85) 99999-9999." });
+      toast({ variant: "destructive", title: "WhatsApp inválido", description: `Informe um WhatsApp com DDD, por exemplo ${WHATSAPP_EXAMPLE}.` });
       return;
     }
 
@@ -528,12 +529,9 @@ export default function SignupPage() {
                     <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">WhatsApp para suporte</label>
                     <div className="relative group">
                       <MessageCircle className="absolute left-4 top-3.5 h-4 w-4 text-muted-foreground/40 transition-colors group-focus-within:text-primary" />
-                      <Input
-                        type="tel"
-                        inputMode="tel"
-                        placeholder="(85) 99999-9999"
+                      <WhatsappInput
                         value={supportWhatsapp}
-                        onChange={(e) => setSupportWhatsapp(maskBrPhone(e.target.value))}
+                        onValueChange={setSupportWhatsapp}
                         autoComplete="tel"
                         className="h-11 pl-11 bg-muted/20 border-transparent focus:ring-primary/20 font-bold text-sm rounded-xl"
                         required

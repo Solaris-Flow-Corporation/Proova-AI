@@ -120,7 +120,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PageSkeleton } from '@/components/page-skeleton';
 import { StudioPanel } from '@/components/studio-panel';
 import { type StudioData, defaultStudio, normalizeStudio, MIN_PROOVA_RATINGS } from '@/lib/studio';
-import { normalizeBrWhatsapp, maskBrPhone } from '@/lib/whatsapp';
+import { normalizeBrWhatsapp, formatBrWhatsapp, WHATSAPP_EXAMPLE } from '@/lib/whatsapp';
+import { WhatsappInput } from '@/components/whatsapp-input';
 import { ppCaps, ppPlanOf } from '@/lib/pp-plans';
 import { normalizeSlugInput, validateSlug } from '@/lib/slug';
 import { SITE_URL } from '@/lib/site';
@@ -795,7 +796,7 @@ const PublicPageSettings = ({
                      <div className="space-y-3 p-4 rounded-[2rem] border-2 border-dashed border-green-500/30 bg-green-500/5 animate-in fade-in slide-in-from-top-3">
                         <div className="space-y-2.5">
                            <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Seu WhatsApp (com DDD)</Label>
-                           <Input aria-label="WhatsApp com DDD" placeholder="(85) 99999-9999" inputMode="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(maskBrPhone(e.target.value))} className="h-10 rounded-xl bg-background border-green-500/20 focus:ring-green-500/20 font-bold" />
+                           <WhatsappInput aria-label="WhatsApp com DDD" value={whatsappNumber} onValueChange={setWhatsappNumber} className="h-10 rounded-xl bg-background border-green-500/20 focus:ring-green-500/20 font-bold" />
                         </div>
                      </div>
                    )}
@@ -1020,7 +1021,7 @@ export default function PPEditorPage() {
     setShowLogo(ppData.showLogo !== undefined ? ppData.showLogo : true);
     setWhatsappEnabled(ppData.whatsappEnabled || false);
     setReviewInviteEnabled(ppData.reviewInviteEnabled !== false);
-    setWhatsappNumber(ppData.whatsappNumber || '');
+    setWhatsappNumber(formatBrWhatsapp(ppData.whatsappNumber || ''));
     setExternalSiteUrl(ppData.externalSiteUrl || '');
     setExternalSiteButtonText(ppData.externalSiteButtonText || '');
     setCustomSections(ppData.customSections || []);
@@ -1028,7 +1029,7 @@ export default function PPEditorPage() {
     // O WhatsApp da conta (configurações/dash) é a fonte principal: aparece já preenchido.
     const cw = userData?.contactWhatsapp;
     if (cw) {
-      setWhatsappNumber(maskBrPhone(String(cw)));
+      setWhatsappNumber(formatBrWhatsapp(String(cw)));
       if (ppData.whatsappEnabled === undefined) setWhatsappEnabled(true);
     }
   }, [ppData, activeSlug, userData?.contactWhatsapp]);
@@ -1039,7 +1040,7 @@ export default function PPEditorPage() {
     const cw = userData?.contactWhatsapp;
     if (whatsappSeeded.current || !cw) return;
     whatsappSeeded.current = true;
-    setWhatsappNumber(maskBrPhone(String(cw)));
+    setWhatsappNumber(formatBrWhatsapp(String(cw)));
   }, [userData?.contactWhatsapp]);
 
   useEffect(() => {
@@ -1057,7 +1058,7 @@ export default function PPEditorPage() {
     try {
       // 1) Valida e limpa tudo ANTES de qualquer gravação (limites do plano, HTML, endereços).
       const waNormalized = normalizeBrWhatsapp(whatsappNumber);
-      if (whatsappNumber.trim() && !waNormalized) throw new Error("WhatsApp inválido. Use DDD + número, ex.: (85) 99999-9999.");
+      if (whatsappNumber.trim() && !waNormalized) throw new Error(`WhatsApp inválido. Use DDD + número, ex.: ${WHATSAPP_EXAMPLE}.`);
       const clean = buildPPPayload(
         { selectedIds, heroTitle, heroSubtitle, testimonialsTitle, footerText, externalSiteUrl, externalSiteButtonText, customSections: customSections || [] },
         caps,
