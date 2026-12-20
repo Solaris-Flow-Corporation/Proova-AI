@@ -172,7 +172,7 @@ service cloud.firestore {
         (request.auth != null
           && request.auth.uid == resource.data.ownerUid
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-               'ownerUid', 'createdAt', 'lastReviewSyncAt', 'lastReviewRunId', 'ownerPlan', 'ownerLocked']))
+               'ownerUid', 'createdAt', 'initialSetupPending', 'lastReviewSyncAt', 'lastReviewRunId', 'ownerPlan', 'ownerLocked']))
         || isCounterBump();
 
       // Avaliações do Google (gravadas só pelo servidor via firebase-admin).

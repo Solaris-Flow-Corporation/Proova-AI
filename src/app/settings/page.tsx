@@ -104,6 +104,7 @@ import {
 import { searchGooglePlaces } from '@/app/actions/maps-actions';
 import { listGoogleBusinessAccounts, listGoogleBusinessLocations } from '@/app/actions/google-business-actions';
 import { Badge } from '@/components/ui/badge';
+import { useSetupDraft } from '@/hooks/use-setup-draft';
 import { FirstBusinessSetup } from '@/components/first-business-setup';
 
 export default function SettingsPage() {
@@ -138,9 +139,9 @@ export default function SettingsPage() {
   }, []);
   const maxBiz = maxBusinessesFor(userData?.membershipStatus);
   const [newBizOpen, setNewBizOpen] = useState(false);
-  const [newBizName, setNewBizName] = useState('');
+  const [extraBizName, setNewBizName] = useState('');
   const [createBizError, setCreateBizError] = useState('');
-  const [newBizType, setNewBizType] = useState('clinica');
+  const [extraBizType, setNewBizType] = useState('clinica');
   const [isCreatingBiz, setIsCreatingBiz] = useState(false);
   const [setupId, setSetupId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -485,6 +486,12 @@ export default function SettingsPage() {
     }
   };
 
+  const draft = useSetupDraft(
+    db, needsSetup && user ? user.uid : null, businessId,
+    userData?.id === user?.uid ? userData?.initialSetupDraft : undefined
+  );
+  const newBizName = configuring ? draft.fields.name ?? '' : extraBizName;
+  const newBizType = configuring ? draft.fields.type ?? 'clinica' : extraBizType;
   const newBizSlug = normalizeSlugInput(slugifyCompany(newBizName));
   const nameRequirement = `Use pelo menos ${SLUG_MIN} caracteres para gerar o link público. Só contam letras, números e hífens.`;
   const nameError = newBizName.trim().length > 80
@@ -531,7 +538,7 @@ export default function SettingsPage() {
     if (!authLoading && !user) router.replace('/login');
   }, [user, authLoading, router]);
 
-  if (!user || (setupId && !businessId) || authLoading || userDataLoading || bizLoading || !userData) {
+  if (!user || (setupId && !businessId) || authLoading || userDataLoading || bizLoading || !userData || userData.id !== user.uid || (business && business.ownerUid !== user.uid)) {
     return <SettingsSkeleton />;
   }
 
@@ -545,7 +552,12 @@ export default function SettingsPage() {
           aria-invalid={!!newBizName && !!nameError}
           disabled={isCreatingBiz}
           value={newBizName}
-          onChange={(e) => { setNewBizName(e.target.value); setCreateBizError(''); }}
+          maxLength={80}
+          onChange={(e) => {
+            if (configuring) draft.edit({ name: e.target.value });
+            else setNewBizName(e.target.value);
+            setCreateBizError('');
+          }}
           placeholder="Ex.: Clínica Bela Vida"
           className="h-12 rounded-xl bg-background font-bold text-sm"
         />
@@ -555,7 +567,11 @@ export default function SettingsPage() {
       </div>
       <div className="space-y-2">
         <Label htmlFor="new-business-type" className={configuring ? 'text-sm font-semibold' : 'text-[10px] font-black uppercase ml-1 opacity-60'}>Setor de atuação</Label>
-        <Select value={newBizType} onValueChange={setNewBizType}>
+        <Select value={newBizType} disabled={isCreatingBiz} onValueChange={type => {
+          if (!type) return;
+          if (configuring) draft.edit({ type });
+          else setNewBizType(type);
+        }}>
           <SelectTrigger id="new-business-type" className="h-12 rounded-xl bg-background font-bold text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>{BUSINESS_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.emoji} {t.label}</SelectItem>)}</SelectContent>
         </Select>
@@ -580,7 +596,8 @@ export default function SettingsPage() {
           <ThemeToggle />
         </header>
         <FirstBusinessSetup
-          key={business?.id ?? 'new'}
+          key={user.uid + ':' + (business?.id ?? 'new')}
+          draft={draft}
           business={business}
           user={user}
           onSaved={() => { if (business) setSavedId(business.id); }}
