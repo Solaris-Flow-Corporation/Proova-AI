@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowRight, Building2, ChevronRight, Link2, Loader2, MapPin, MapPinned, Search, X } from 'lucide-react';
+import { ArrowRight, Building2, Check, ChevronRight, Link2, Loader2, MapPin, MapPinned, Search, X } from 'lucide-react';
 
 type Place = { name: string; address: string; place_id: string; isMock?: boolean };
 
@@ -107,10 +107,9 @@ export function FirstBusinessSetup({ user, business, onSaved, children }: {
             <li key={title} className="relative flex items-start gap-4">
               {index < 2 && <span className="absolute left-5 top-11 h-[calc(100%-1.25rem)] w-px bg-foreground/15" />}
               <span className={done
-                ? 'grid size-10 shrink-0 place-items-center rounded-full bg-orange-500 text-sm font-bold text-black'
+                ? 'grid size-10 shrink-0 place-items-center rounded-full bg-orange-500 text-black'
                 : 'grid size-10 shrink-0 place-items-center rounded-full border border-foreground/20 text-sm font-bold'}>
-                {index + 1}
-                {done && <span className="sr-only"> — Preenchido</span>}
+                {done ? <Check aria-label="Preenchido" className="size-5" /> : index + 1}
               </span>
               <div className="min-w-0">
                 <p className="font-semibold">{title}</p>
@@ -120,7 +119,10 @@ export function FirstBusinessSetup({ user, business, onSaved, children }: {
           ))}
         </ol>
         {business && (
-          <p className="mt-3 break-words text-sm lg:hidden">{business.companyName} cadastrada</p>
+          <p className="mt-3 flex items-center gap-2 text-sm lg:hidden">
+            <Check className="size-4 shrink-0 text-orange-600 dark:text-orange-400" />
+            <span className="min-w-0 break-words">{business.companyName} cadastrada</span>
+          </p>
         )}
       </div>
 
@@ -149,19 +151,20 @@ export function FirstBusinessSetup({ user, business, onSaved, children }: {
 
           <SetupCard title="Google Maps" icon={<MapPinned className="size-5 text-primary" />} optional>
             {selected ? (
-              <div className="relative border-t pt-4 pr-12">
+              <div className="relative flex items-center gap-4 rounded-2xl bg-green-700 p-4 pr-12 text-white sm:p-5 sm:pr-14">
+                <MapPin aria-hidden="true" className="hidden size-6 shrink-0 sm:block" />
                 <div className="min-w-0 break-words">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-foreground/70">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-green-100">
                     Perfil selecionado
                   </p>
                   <p className="mt-1 text-sm font-black uppercase tracking-tight">{selected.name}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-foreground/75">{selected.address}</p>
+                  <p className="mt-1 text-xs leading-relaxed">{selected.address}</p>
                 </div>
                 <button
                   type="button"
                   aria-label={`Remover seleção de ${selected.name}`}
                   title="Remover seleção"
-                  className="absolute -right-2 top-2 grid size-11 place-items-center rounded-full text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                  className="absolute right-1 top-1 grid size-11 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                   onClick={() => { setSelected(null); setError(''); }}
                 >
                   <X aria-hidden="true" className="size-4" />
