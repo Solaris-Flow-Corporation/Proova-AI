@@ -26,6 +26,6 @@ jobs:
           fi
           curl --fail --silent --show-error --max-time 85 \
             --header "Authorization: Bearer $CRON_SECRET" \
-            https://useproovaai.com.br/api/cron/reviews \
+            https://www.useproovaai.com.br/api/cron/reviews \
             | jq -e 'select(.ok == true) | {started, skipped, failed} | ., (.failed == 0)'
         shell: bash
