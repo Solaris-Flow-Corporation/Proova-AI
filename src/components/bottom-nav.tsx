@@ -24,13 +24,33 @@ const W = 100 / TABS.length;
 /** Telas onde o menu aparece (as do menu + telas irmãs do painel). */
 const SHOW_ON = ['/dash', '/private', '/metrics', '/pricing', '/settings', '/social-cards', '/widgets', '/support', '/ppeditor'];
 
+function PublicGlobe() {
+  return (
+    <svg width="20" height="20" viewBox="-208 -208 416 416" fill="none" stroke="currentColor" strokeWidth="39" aria-hidden="true">
+      <path d="M0,-173 C95.47869873046875,-173 173,-95.47869873046875 173,0 C173,95.47869873046875 95.47869873046875,173 0,173 C-95.47869873046875,173 -173,95.47869873046875 -173,0 C-173,-95.47869873046875 -95.47869873046875,-173 0,-173z" />
+      <path d="M-173 0H173" strokeWidth="31" />
+      {[-1, -.5, .5].map(x => (
+        <path key={x} data-meridian="" d="M0 -173 A173 173 0 0 1 0 173"
+          style={{ transform: `scaleX(${x})`, transformOrigin: 'center' }} vectorEffect="non-scaling-stroke" strokeWidth="1.5" />
+      ))}
+    </svg>
+  );
+}
+
 function animateSelection(bubble: HTMLDivElement, tab: typeof TABS[number]['tour']) {
   const icon = bubble.querySelector('svg');
   if (!icon?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const timing = { duration: 660, easing: 'cubic-bezier(.35,0,.2,1)' };
   switch (tab) {
     case 'nav-public':
-      icon.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(360deg)' }], timing);
+      // Os meridianos avançam entre as bordas do contorno fixo.
+      icon.querySelectorAll('[data-meridian]').forEach((arc, i) => {
+        const frames = Array.from({ length: 31 }, (_, step) => {
+          const phase = (i + step / 30) / 3;
+          return { transform: `scaleX(${-Math.cos(Math.PI * phase)})` };
+        });
+        arc.animate(frames, timing);
+      });
       break;
     case 'nav-collect':
       icon.animate([
@@ -157,7 +177,7 @@ export function BottomNav() {
             <path d="M 0 0 C 22 0, 24 34, 46 34 C 68 34, 70 0, 92 0" fill="none" stroke="rgba(0,0,0,.06)" strokeWidth="1.2" />
           </svg>
           <div ref={bubble} className="pbn-bubble" aria-hidden="true">
-            {ActiveIcon && <ActiveIcon key={active} size={20} strokeWidth={2.4} />}
+            {ActiveIcon === Globe ? <PublicGlobe /> : ActiveIcon && <ActiveIcon key={active} size={20} strokeWidth={2.4} />}
             {ActiveIcon === Inbox && <FileText data-file="" size={12} className="absolute opacity-0" />}
           </div>
         </div>
