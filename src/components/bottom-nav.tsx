@@ -1,9 +1,9 @@
 'use client';
 
 import { BusinessLinks } from './business-links';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Globe, Headphones, Inbox, LayoutGrid, Link2 } from 'lucide-react';
+import { FileText, Globe, Headphones, Inbox, LayoutGrid, Link2 } from 'lucide-react';
 import { lockReason } from '@/lib/trial';
 import { firstSubscription } from '@/lib/dashboard-entry';
 import { useActiveBusiness } from '@/hooks/use-business';
@@ -23,6 +23,78 @@ const W = 100 / TABS.length;
 
 /** Telas onde o menu aparece (as do menu + telas irmãs do painel). */
 const SHOW_ON = ['/dash', '/private', '/metrics', '/pricing', '/settings', '/social-cards', '/widgets', '/support', '/ppeditor'];
+
+// A projeção muda a curvatura, sem comprimir o traço dos meridianos.
+function meridian(phase: number) {
+  const x = 12 - 10 * Math.cos(Math.PI * phase);
+  const control = 12 + (x - 12) * 0.552285;
+  return `M12 2 C${control} 2 ${x} 6.477 ${x} 12 C${x} 17.523 ${control} 22 12 22`;
+}
+
+function PublicGlobe() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M2 12H22" />
+      {[0, 1, 2].map(i => (
+        <path key={i} d={meridian(i / 3)} strokeWidth="1.8">
+          <animate attributeName="d" begin="indefinite" dur="660ms" repeatCount="1"
+            values={Array.from({ length: 31 }, (_, frame) => {
+              const progress = (1 - Math.cos(Math.PI * frame / 30)) / 2;
+              return meridian((i + progress) / 3);
+            }).join(';')} />
+        </path>
+      ))}
+    </svg>
+  );
+}
+
+function animateSelection(bubble: HTMLDivElement, tab: typeof TABS[number]['tour']) {
+  const icon = bubble.querySelector('svg');
+  if (!icon?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const timing = { duration: 660, easing: 'cubic-bezier(.35,0,.2,1)' };
+  switch (tab) {
+    case 'nav-public':
+      icon.querySelectorAll('animate').forEach(motion => motion.beginElement());
+      break;
+    case 'nav-collect':
+      icon.animate([
+        { transform: 'none' },
+        { transform: 'skewX(-18deg) scale(1.22,.74) rotate(-12deg)' },
+        { transform: 'skewX(12deg) scale(.83,1.17) rotate(8deg)' },
+        { transform: 'scale(1.06,.95)' },
+        { transform: 'none' },
+      ], timing);
+      break;
+    case 'nav-overview':
+      // Cada quadrado avança uma posição no sentido horário.
+      icon.querySelectorAll('rect').forEach(rect => {
+        const x = Number(rect.getAttribute('x')) < 12;
+        const y = Number(rect.getAttribute('y')) < 12;
+        const dx = x === y ? (x ? 11 : -11) : 0;
+        const dy = x !== y ? (y ? 11 : -11) : 0;
+        rect.animate([
+          { transform: 'none' },
+          { transform: `translate(${dx / 2 + dy / 5}px, ${dy / 2 - dx / 5}px)` },
+          { transform: `translate(${dx}px, ${dy}px)` },
+        ], timing);
+      });
+      break;
+    case 'nav-inbox':
+      bubble.querySelector('[data-file]')?.animate([
+        { opacity: 0, transform: 'translateY(-16px) rotate(-12deg)' },
+        { opacity: 1, transform: 'translateY(-10px)', offset: .32 },
+        { opacity: 1, transform: 'translateY(-4px)', offset: .65 },
+        { opacity: 0, transform: 'translateY(3px) scale(.45)' },
+      ], timing);
+      icon.animate([
+        { transform: 'none' },
+        { transform: 'translateY(3px) scaleY(.82)', offset: .8 },
+        { transform: 'none' },
+      ], timing);
+      break;
+  }
+}
 
 export function BottomNav() {
   const pathname = usePathname() || '';
@@ -63,7 +135,16 @@ export function BottomNav() {
     else replaceHash('');
   }
 
+  const bubble = useRef<HTMLDivElement>(null);
+  const pending = useRef<number | null>(null);
+  useEffect(() => {
+    if (!visible || !bubble.current || active < 0 || pending.current !== active) return;
+    pending.current = null;
+    animateSelection(bubble.current, TABS[active].tour);
+  }, [active, visible]);
+
   const go = (i: number) => {
+    pending.current = i === active ? null : i;
     const t = TABS[i];
     if (t.hash) {
       if (t.hash === panel) return;
@@ -100,7 +181,10 @@ export function BottomNav() {
             <path className="pbn-notch-fill" d="M 0 0 C 22 0, 24 34, 46 34 C 68 34, 70 0, 92 0 Z" />
             <path d="M 0 0 C 22 0, 24 34, 46 34 C 68 34, 70 0, 92 0" fill="none" stroke="rgba(0,0,0,.06)" strokeWidth="1.2" />
           </svg>
-          <div className="pbn-bubble">{ActiveIcon && <ActiveIcon key={active} className="pbn-bubble-icon" size={20} strokeWidth={2.4} />}</div>
+          <div ref={bubble} className="pbn-bubble" aria-hidden="true">
+            {ActiveIcon === Globe ? <PublicGlobe /> : ActiveIcon && <ActiveIcon key={active} size={20} strokeWidth={2.4} />}
+            {ActiveIcon === Inbox && <FileText data-file="" size={12} className="absolute opacity-0" />}
+          </div>
         </div>
         <div className="pbn-row">
           {TABS.map((t, i) => {
