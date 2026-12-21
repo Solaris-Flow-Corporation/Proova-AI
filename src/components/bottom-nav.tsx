@@ -24,14 +24,26 @@ const W = 100 / TABS.length;
 /** Telas onde o menu aparece (as do menu + telas irmãs do painel). */
 const SHOW_ON = ['/dash', '/private', '/metrics', '/pricing', '/settings', '/social-cards', '/widgets', '/support', '/ppeditor'];
 
+// A projeção muda a curvatura, sem comprimir o traço dos meridianos.
+function meridian(phase: number) {
+  const x = 12 - 10 * Math.cos(Math.PI * phase);
+  const control = 12 + (x - 12) * 0.552285;
+  return `M12 2 C${control} 2 ${x} 6.477 ${x} 12 C${x} 17.523 ${control} 22 12 22`;
+}
+
 function PublicGlobe() {
   return (
-    <svg width="20" height="20" viewBox="-208 -208 416 416" fill="none" stroke="currentColor" strokeWidth="39" aria-hidden="true">
-      <path d="M0,-173 C95.47869873046875,-173 173,-95.47869873046875 173,0 C173,95.47869873046875 95.47869873046875,173 0,173 C-95.47869873046875,173 -173,95.47869873046875 -173,0 C-173,-95.47869873046875 -95.47869873046875,-173 0,-173z" />
-      <path d="M-173 0H173" strokeWidth="31" />
-      {[-1, -.5, .5].map(x => (
-        <path key={x} data-meridian="" d="M0 -173 A173 173 0 0 1 0 173"
-          style={{ transform: `scaleX(${x})`, transformOrigin: 'center' }} vectorEffect="non-scaling-stroke" strokeWidth="1.5" />
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M2 12H22" />
+      {[0, 1, 2].map(i => (
+        <path key={i} d={meridian(i / 3)} strokeWidth="1.8">
+          <animate attributeName="d" begin="indefinite" dur="660ms" repeatCount="1"
+            values={Array.from({ length: 31 }, (_, frame) => {
+              const progress = (1 - Math.cos(Math.PI * frame / 30)) / 2;
+              return meridian((i + progress) / 3);
+            }).join(';')} />
+        </path>
       ))}
     </svg>
   );
@@ -43,14 +55,7 @@ function animateSelection(bubble: HTMLDivElement, tab: typeof TABS[number]['tour
   const timing = { duration: 660, easing: 'cubic-bezier(.35,0,.2,1)' };
   switch (tab) {
     case 'nav-public':
-      // Os meridianos avançam entre as bordas do contorno fixo.
-      icon.querySelectorAll('[data-meridian]').forEach((arc, i) => {
-        const frames = Array.from({ length: 31 }, (_, step) => {
-          const phase = (i + step / 30) / 3;
-          return { transform: `scaleX(${-Math.cos(Math.PI * phase)})` };
-        });
-        arc.animate(frames, timing);
-      });
+      icon.querySelectorAll('animate').forEach(motion => motion.beginElement());
       break;
     case 'nav-collect':
       icon.animate([
