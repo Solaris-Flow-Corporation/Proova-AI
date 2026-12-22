@@ -444,7 +444,7 @@ export default function DashPage() {
 
   // Ativação: a 1ª vez que o dono copia ou manda o link de coleta fica gravada (firstLinkSharedAt)
   const markLinkShared = () => {
-    trackEvent('link_copied');
+    trackEvent('link_copied', undefined, person?.attribution?.source || 'sem-origem');
     if (bizDocRef && userData && !userData.firstLinkSharedAt) updateDoc(bizDocRef, { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
   };
 

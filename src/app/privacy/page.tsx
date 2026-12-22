@@ -131,6 +131,7 @@ export default function PrivacyPage() {
                   "Dados do Perfil Comercial: Nome da empresa, setor de atuação e Place ID do Google Maps.",
                   "Conteúdo Gerado: Depoimentos e imagens enviados por seus clientes finais, junto com o registro da autorização de publicação dada por eles (data e versão do texto aceito).",
                   "Avaliações do Google: nome do avaliador, nota, texto e data das avaliações públicas da sua empresa, e as respostas sugeridas pela IA. Ficam guardadas por até 30 dias e depois são apagadas automaticamente.",
+                  "Origem do cadastro: usamos o canal de referência e os parâmetros de campanha (UTM) para medir quais ações geram cadastros e assinaturas. Consideramos até 30 dias de histórico local antes do cadastro. A origem fica associada à conta e às cobranças e pode acompanhar o link de pagamento da Cakto.",
                   "Dados de Cobrança: e-mail da compra, plano contratado, identificadores de assinatura e eventos de pagamento. O pagamento é processado pela Cakto; o Proova AI não armazena dados de cartão.",
                   "Pedidos de Reembolso e Verificação: motivo informado em pedidos de reembolso e códigos temporários de verificação (válidos por 10 minutos).",
                   "Logs Técnicos: Endereço IP e cookies para manutenção da sessão e segurança."

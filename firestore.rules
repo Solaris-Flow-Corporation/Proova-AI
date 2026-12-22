@@ -113,7 +113,8 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.auth.uid == userId
         && request.resource.data.isAdmin == false
-        && request.resource.data.membershipStatus == 'base';
+        && request.resource.data.membershipStatus == 'base'
+        && !request.resource.data.keys().hasAny(['paymentAttribution']);
 
       // Atualização: o dono edita o próprio perfil, mas NUNCA os campos controlados pelo servidor
       // (admin, plano e período de teste). O plano é ativado só pelo webhook da Cakto (firebase-admin).
@@ -121,7 +122,7 @@ service cloud.firestore {
         && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
              'isAdmin', 'membershipStatus', 'trialUsed', 'trialStartedAt', 'trialEndsAt', 'planUpdatedAt', 'planActivatedAt',
-             'caktoSubscriptionId', 'billingEmail', 'email']);
+             'caktoSubscriptionId', 'billingEmail', 'email', 'attribution', 'paymentAttribution']);
 
       allow delete: if request.auth != null && request.auth.uid == userId;
       

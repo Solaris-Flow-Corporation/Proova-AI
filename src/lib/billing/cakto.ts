@@ -25,7 +25,7 @@ export function founderPlan(data: Json, env: Record<string, string | undefined> 
 
 /** Todos os identificadores do que foi comprado (produto, oferta, link de checkout). */
 function purchaseKeys(data: Json): string[] {
-  const keys = [data.product?.id, data.product?.short_id, data.offer?.id, String(data.checkoutUrl || '').split('/').pop()];
+  const keys = [data.product?.id, data.product?.short_id, data.offer?.id, String(data.checkoutUrl || '').split(/[?#]/)[0].replace(/\/$/, '').split('/').pop()];
   return keys.filter((k) => typeof k === 'string' && k).map((k) => k.toLowerCase());
 }
 

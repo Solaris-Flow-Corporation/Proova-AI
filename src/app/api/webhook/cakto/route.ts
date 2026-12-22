@@ -1,3 +1,4 @@
+import { paymentOrigin } from '@/lib/attribution';
 import { NextResponse } from 'next/server';
 import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
@@ -23,6 +24,7 @@ async function recordPendingPlan(db: Firestore, event: string, data: any, email:
     const id = String(data.id || data.refId || '').replace(/\//g, '_');
     const ref = id ? col.doc(id) : col.doc();
     await ref.create({
+      attribution: paymentOrigin(null, data),
       email, plan, productName: data.product?.name || null, orderId: data.id || null,
       status: 'open', createdAt: FieldValue.serverTimestamp(),
     }).catch((e: any) => { if (e?.code !== 6) throw e; }); // 6 = já existe (reenvio da Cakto)
@@ -66,6 +68,7 @@ export async function POST(request: Request) {
   let founderResult: string | null = null;
   let outcome = 'ignored';
   let reason: string | null = null;
+  let attribution = paymentOrigin(null, data);
   let matchedUid: string | null = null;
 
   try {
@@ -103,12 +106,15 @@ export async function POST(request: Request) {
       }
     } else {
       matchedUid = userRef.id;
-      const current = (await userRef.get()).data()?.membershipStatus as string | undefined;
+      const profile = (await userRef.get()).data();
+      const current = profile?.membershipStatus as string | undefined;
+      attribution = paymentOrigin(profile?.paymentAttribution ?? profile?.attribution, data);
       const decision = decide(event, data, current);
 
       if (decision.action === 'activate') {
         const update: Record<string, unknown> = {
           membershipStatus: decision.plan,
+          ...(attribution && { paymentAttribution: attribution }),
           planUpdatedAt: FieldValue.serverTimestamp(),
         };
         // Início do plano atual (base da garantia de 7 dias). Renovação do mesmo plano não reinicia.
@@ -182,6 +188,7 @@ export async function POST(request: Request) {
     outcome,
     reason,
     founderResult,
+    attribution,
     payload: safePayload,
     createdAt: FieldValue.serverTimestamp(),
   }).catch((e: Error) => console.error('[cakto] falha ao registrar evento:', e.message));

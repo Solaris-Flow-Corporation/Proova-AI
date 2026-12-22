@@ -13,6 +13,7 @@ type Props = {
   panel: 'coleta' | 'pagina-publica';
   business: Business;
   uid: string;
+  source?: string;
   canRemind: boolean;
   reminderEnabled: boolean;
   onClose: () => void;
@@ -21,7 +22,7 @@ type Props = {
   children: ReactNode;
 };
 
-export function BusinessLinks({ panel, business, uid, canRemind, reminderEnabled, onClose, onQr, onEdit, children }: Props) {
+export function BusinessLinks({ source, panel, business, uid, canRemind, reminderEnabled, onClose, onQr, onEdit, children }: Props) {
   const db = useFirestore();
   const dialog = useRef<HTMLDialogElement>(null);
   const [notice, setNotice] = useState('');
@@ -42,7 +43,7 @@ export function BusinessLinks({ panel, business, uid, canRemind, reminderEnabled
   }, []);
 
   function markShared() {
-    trackEvent('link_copied');
+    trackEvent('link_copied', undefined, source || 'sem-origem');
     if (db && !business.firstLinkSharedAt) {
       updateDoc(doc(db, 'businesses', business.id), { firstLinkSharedAt: serverTimestamp() }).catch(() => {});
     }

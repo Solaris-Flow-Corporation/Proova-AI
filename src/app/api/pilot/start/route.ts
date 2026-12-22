@@ -4,6 +4,7 @@ import { planFieldsFor } from '@/lib/business-plan-sync';
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
+import { campaignFields } from '@/lib/attribution';
 import { PILOT_MS } from '@/lib/trial';
 import { seedDemoData, demoTypeOrDefault, demoCompanyName, DEMO_COUNTERS, DEMO_PLACE_ID, DEMO_MAPS_URL } from '@/lib/demo-seed';
 
@@ -24,9 +25,8 @@ export async function POST(req: Request) {
   try { decoded = await adminAuth().verifyIdToken(idToken); } catch { return NextResponse.json({ error: 'unauthorized' }, { status: 401 }); }
   if (decoded?.firebase?.sign_in_provider !== 'anonymous') return NextResponse.json({ error: 'not_anonymous' }, { status: 403 });
   const uid: string = decoded.uid;
-  let bodyType: unknown = null;
-  try { bodyType = (await req.json())?.businessType; } catch {}
-  const businessType = demoTypeOrDefault(bodyType);
+  const body = await req.json().catch(() => null);
+  const businessType = demoTypeOrDefault(body?.businessType);
 
   try {
     const db = adminDb();
@@ -56,6 +56,7 @@ export async function POST(req: Request) {
     const bizRef = db.collection('businesses').doc();
     const userDoc = {
       name: 'Piloto',
+      attribution: campaignFields(body?.attribution),
       email: null,
       isAdmin: false,
       membershipStatus: 'pilot',

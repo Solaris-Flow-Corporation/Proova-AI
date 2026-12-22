@@ -209,7 +209,7 @@ export function BottomNav() {
 
   if (!panel || loading || needsSetup || !business || !user) return navigation;
   return (
-    <BusinessLinks key={panel + business.id} panel={panel} business={business} uid={user.uid}
+    <BusinessLinks source={userData?.attribution?.source} key={panel + business.id} panel={panel} business={business} uid={user.uid}
       reminderEnabled={userData?.reminderPush !== false}
       canRemind={['gold', 'enterprise', 'trial', 'pilot'].includes(userData?.membershipStatus)}
       onClose={closePanel}
