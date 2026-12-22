@@ -1,5 +1,6 @@
 'use client';
 
+import { MetaPrivacy } from '@/components/meta-consent';
 import Link from 'next/link';
 import { OperatorLine } from '@/components/operator-line';
 import { Button } from '@/components/ui/button';
@@ -47,6 +48,7 @@ export default function PrivacyPage() {
       </header>
 
       <main className="container max-w-4xl mx-auto px-6 pt-32 pb-12 space-y-12">
+        <MetaPrivacy />
         <section className="space-y-4 text-center md:text-left animate-in fade-in slide-in-from-top-4 duration-700">
            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-black uppercase tracking-widest">
               <ShieldCheck className="w-3.5 h-3.5" /> Segurança de Dados

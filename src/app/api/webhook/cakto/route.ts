@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { metaPurchase } from '@/lib/meta-purchase';
 import { paymentOrigin } from '@/lib/attribution';
 import { NextResponse } from 'next/server';
 import { syncBusinessesPlan } from '@/lib/business-plan-sync';
@@ -144,6 +146,9 @@ export async function POST(request: Request) {
         }
         await syncBusinessesPlan(userRef.id);
         outcome = 'activated';
+        const accountId = userRef.id;
+        after(() => metaPurchase(db, accountId, profile?.email, event, data)
+          .catch(() => console.error('[meta] Falha ao enviar Purchase')));
         await sendWelcomeEmailOnce(userRef, decision.plan);
         reason = decision.plan;
       } else if (decision.action === 'deactivate') {
