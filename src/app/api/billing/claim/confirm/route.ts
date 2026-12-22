@@ -1,3 +1,4 @@
+import { paymentOrigin } from '@/lib/attribution';
 import { NextResponse } from 'next/server';
 import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
   const claimRef = db.doc(`claim_codes/${uid}`);
   const userRef = db.doc(`users/${uid}`);
 
-  type Result = { status: number; body: Record<string, unknown>; orders?: string[] };
+  type Result = { status: number; body: Record<string, unknown>; orders?: string[]; attribution?: ReturnType<typeof paymentOrigin> };
   const result: Result = await db.runTransaction(async (tx): Promise<Result> => {
     const claim = (await tx.get(claimRef)).data();
     if (!claim?.codeHash || !claim.email || (claim.expiresAt?.toMillis?.() ?? 0) < Date.now()) {
@@ -39,11 +40,14 @@ export async function POST(req: Request) {
     const claimed = newest.data().plan as string;
     // Nunca rebaixa: se a conta já tem um plano igual ou maior, mantém o atual.
     const rank: Record<string, number> = { base: 0, lead: 0, gold: 1, enterprise: 2 };
-    const current = ((await tx.get(userRef)).data()?.membershipStatus as string | undefined) || 'base';
+    const profile = (await tx.get(userRef)).data();
+    const current = (profile?.membershipStatus as string | undefined) || 'base';
+    const attribution = paymentOrigin(profile?.paymentAttribution ?? profile?.attribution ?? newest.data().attribution, {});
     const plan = (rank[current] ?? 0) >= (rank[claimed] ?? 0) && current !== 'trial' ? current : claimed;
 
     const update: Record<string, unknown> = {
       membershipStatus: plan,
+      ...(attribution && { paymentAttribution: attribution }),
       planUpdatedAt: FieldValue.serverTimestamp(),
       ...(plan !== current ? { planActivatedAt: FieldValue.serverTimestamp() } : {}),
       billingEmail: claim.email, // renovações/cancelamentos futuros desse e-mail chegam nesta conta
@@ -52,7 +56,7 @@ export async function POST(req: Request) {
     open.docs.forEach((d) => tx.update(d.ref, { status: 'claimed', claimedBy: uid, claimedAt: FieldValue.serverTimestamp() }));
     tx.delete(claimRef);
     const orders = open.docs.map((d) => String(d.data().orderId || d.id));
-    return { status: 200, body: { ok: true, plan }, orders };
+    return { status: 200, body: { ok: true, plan }, orders, attribution };
   });
 
   // Boas-vindas (uma vez): a compra foi resgatada e o plano ativou.
@@ -66,7 +70,8 @@ export async function POST(req: Request) {
         const events = await db.collection('payment_events').where('payload.data.id', '==', orderId).get();
         await Promise.all(events.docs
           .filter((d) => d.data().outcome === 'pending_claim')
-          .map((d) => d.ref.update({ outcome: 'claimed', reason: 'resgatado', externalId: uid })));
+          .map((d) => d.ref.update({ outcome: 'claimed', reason: 'resgatado', externalId: uid,
+            attribution: result.attribution ?? paymentOrigin(d.data().attribution, d.data().payload?.data ?? {}), })));
       }
     } catch (e) {
       console.error('[claim] não atualizou o histórico:', (e as Error).message);

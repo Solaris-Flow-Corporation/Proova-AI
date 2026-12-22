@@ -1,6 +1,7 @@
 'use client';
 
 import { trialDaysLeft } from '@/lib/trial';
+import { campaignFields, checkoutUrl, getAttribution } from '@/lib/attribution';
 import { trackEvent } from '@/lib/track';
 import { choice, rememberPlan, FounderBanner, OfferPrice, useCampaign } from '@/components/founders';
 import { plansBack, paymentReturn, dashboardEntry } from '@/lib/dashboard-entry';
@@ -206,7 +207,11 @@ export default function PricingPage() {
         url = (await response.json()).url;
       }
       if (!url) throw Error();
-      trackEvent('checkout_click', 'planos-' + plan.id);
+      const origin = user && !user.isAnonymous
+        ? campaignFields(effectiveUserData?.attribution) ?? campaignFields(effectiveUserData?.paymentAttribution)
+        : getAttribution();
+      url = checkoutUrl(url, origin);
+      trackEvent('checkout_click', 'planos-' + plan.id, origin?.source || 'sem-origem');
       try {
         sessionStorage.removeItem('proova-choice');
         sessionStorage.setItem('proova_checkout', String(Date.now()));

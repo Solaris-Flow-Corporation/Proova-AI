@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { continueWithGoogle, googleLoginMessage, isInAppBrowser } from '@/lib/google-auth';
+import { browserHandoff } from '@/lib/attribution';
 import { trackEvent } from '@/lib/track';
 
 export const GoogleLogo = ({ className }: { className?: string }) => (
@@ -43,7 +44,7 @@ export function GoogleButton({
     if (auth.currentUser) { router.push(chosenRoute('/dash')); return; }
 
     if (isInAppBrowser()) {
-      try { await navigator.clipboard.writeText(window.location.origin); } catch { /* ignore */ }
+      try { await navigator.clipboard.writeText(browserHandoff()); } catch { /* ignore */ }
       toast({
         title: 'Abra no Chrome ou Safari',
         description: 'O Google não deixa entrar por dentro do Instagram/TikTok. Toque nos 3 pontos, escolha "Abrir no navegador" e continue. O endereço do site foi copiado.',
