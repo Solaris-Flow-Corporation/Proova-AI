@@ -1,3 +1,4 @@
+import { pixel } from './meta-pixel';
 import { getAttribution } from '@/lib/attribution';
 
 const KEY = 'proova_ev_v1';
@@ -10,6 +11,8 @@ export function disableTracking() { try { localStorage.setItem(OFF, '1'); } catc
 export function trackEvent(event: string, cta?: string, accountSource?: string) {
   try {
     if (typeof window === 'undefined' || localStorage.getItem(OFF)) return;
+    if (event === 'signup_done') pixel('CompleteRegistration');
+    if (event === 'checkout_click') pixel('InitiateCheckout');
     const today = new Date().toISOString().slice(0, 10);
     let state: { d: string; e: string[] } = { d: today, e: [] };
     try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw?.d === today) state = raw; } catch { /* ignore */ }

@@ -5,6 +5,7 @@ import "./globals.css";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
+import { MetaConsent } from '@/components/meta-consent';
 import { AttributionCapture } from '@/components/attribution-capture';
 import { PageTracker } from '@/components/page-tracker';
 import { TrialGate } from '@/components/trial-gate';
@@ -110,6 +111,7 @@ export default function RootLayout({
               {children}
               <BottomNav />
             </TrialGate>
+            <MetaConsent />
             <AttributionCapture />
             <PageTracker />
             <PilotBar />
