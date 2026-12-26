@@ -1,4 +1,5 @@
 'use client';
+import { MARKETING_PATHS } from '@/lib/attribution';
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -12,7 +13,7 @@ export function MetaConsent() {
   const last = useRef('');
   useEffect(() => {
     setAsk(false);
-    if (!pixelId || !['/', '/signup', '/login', '/pricing'].includes(path)) {
+    if (!pixelId || !MARKETING_PATHS.includes(path)) {
       last.current = '';
       return;
     }

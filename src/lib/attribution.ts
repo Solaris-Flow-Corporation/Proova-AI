@@ -1,6 +1,7 @@
 // A primeira origem identificável antes do cadastro vence. Após o cadastro vale a conta.
 const KEY = 'proova_attr_v1';
-const MARKETING_PATHS = ['/', '/pricing', '/signup', '/login'];
+export const QR_PATH = '/gerador-qr-code-google';
+export const MARKETING_PATHS = [QR_PATH, '/', '/pricing', '/signup', '/login'];
 const WINDOW_MS = 30 * 86400000;
 
 export type Attribution = {
@@ -11,6 +12,7 @@ export type Attribution = {
   term: string | null;
   landing: string;
   firstSeenAt: string;
+  qr?: { generated: boolean; downloaded: boolean; downloadDay?: string };
 };
 
 function clean(value: unknown) {
@@ -58,13 +60,31 @@ function referral() {
   } catch { return null; }
 }
 
+// Dados internos do funil. Nunca entram nas UTMs enviadas à Cakto.
+export function acquisitionFields(input: unknown) {
+  const fields = campaignFields(input);
+  if (!fields) return null;
+  const a = input as Partial<Attribution>;
+  if (!a.qr || typeof a.qr !== 'object') return fields;
+  return { ...fields, landing: MARKETING_PATHS.includes(a.landing || '') ? a.landing : QR_PATH,
+    qr: { generated: a.qr.generated === true, downloaded: a.qr.downloaded === true,
+      ...(a.qr.downloaded === true && typeof a.qr.downloadDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.qr.downloadDay)
+        ? { downloadDay: a.qr.downloadDay } : {}) } };
+}
+
+function save(attr: Attribution) {
+  memory = attr;
+  try { localStorage.setItem(KEY, JSON.stringify(attr)); } catch { /* memória da aba */ }
+  return attr;
+}
+
 let memory: Attribution | null = null;
 function read(): Attribution | null {
   let stored = memory;
   try { stored = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* memória da aba */ }
   if (!stored) return null;
   const age = Date.now() - Date.parse(stored.firstSeenAt);
-  const fields = campaignFields(stored);
+  const fields = acquisitionFields(stored);
   if (!fields || !(age >= 0 && age < WINDOW_MS) || !MARKETING_PATHS.includes(stored.landing)) {
     memory = null;
     try { localStorage.removeItem(KEY); } catch { /* indisponível */ }
@@ -77,19 +97,39 @@ export function getAttribution(): Attribution | null {
   if (typeof window === 'undefined') return null;
   const previous = read();
   const landing = window.location.pathname.replace(/\/$/, '') || '/';
-  if (!MARKETING_PATHS.includes(landing) || (previous && previous.source !== 'direto')) return previous;
+  if (!MARKETING_PATHS.includes(landing)) return previous;
   const params = new URLSearchParams(window.location.search);
-  const channel = source(params.get('utm_source')) || referral() ||
+  const handoff = params.get('qr_step');
+  const transferred = ['view','generate','download'].includes(handoff || '');
+  const downloadDay = params.get('qr_day') || '';
+  const qr = previous?.qr || (landing === QR_PATH || transferred ? {
+    generated: handoff === 'generate' || handoff === 'download', downloaded: handoff === 'download',
+    ...(handoff === 'download' && /^\d{4}-\d{2}-\d{2}$/.test(downloadDay) ? { downloadDay } : {})
+  } : undefined);
+  const ads = ['gclid','gbraid','wbraid'].some(k => !!params.get(k));
+  const channel = source(params.get('utm_source')) || (ads ? 'google' : null) || referral() ||
     (params.has('igsh') || params.has('igshid') || /\bInstagram\b/i.test(window.navigator?.userAgent || '') ? 'instagram' : 'direto');
-  if (previous && channel === 'direto') return previous;
+  if (previous && (previous.source !== 'direto' || channel === 'direto')) {
+    return qr && !previous.qr ? save({ ...previous, qr }) : previous;
+  }
   const attr: Attribution = {
-    source: channel, medium: clean(params.get('utm_medium')), campaign: clean(params.get('utm_campaign')),
+    source: channel, medium: clean(params.get('utm_medium')) || (ads ? 'cpc' : null), campaign: clean(params.get('utm_campaign')),
     content: clean(params.get('utm_content')), term: clean(params.get('utm_term')),
-    landing, firstSeenAt: new Date().toISOString(),
+    ...(qr ? { qr } : {}),
+    landing: transferred && params.get('qr_entry') === '1' ? QR_PATH : landing, firstSeenAt: new Date().toISOString(),
   };
-  memory = attr;
-  try { localStorage.setItem(KEY, JSON.stringify(attr)); } catch { /* continua na mesma aba */ }
-  return attr;
+  return save(attr);
+}
+
+export function markQr(event: 'qr_generate' | 'qr_download') {
+  const attr = getAttribution();
+  if (!attr?.qr) return;
+  const qr = { ...attr.qr, generated: true };
+  if (event === 'qr_download' && !qr.downloaded) {
+    qr.downloaded = true;
+    qr.downloadDay = new Date().toLocaleDateString('en-CA', {timeZone:'America/Fortaleza'});
+  }
+  save({ ...attr, qr });
 }
 
 function taggedLink(link: string, input: unknown) {
@@ -114,13 +154,19 @@ export function browserHandoff() {
   const dest = new URL(MARKETING_PATHS.includes(current.pathname) ? current.pathname : '/', current.origin);
   const plan = current.searchParams.get('plan');
   if (plan && ['starter', 'gold', 'pro', 'enterprise'].includes(plan)) dest.searchParams.set('plan', plan);
-  return taggedLink(dest.href, getAttribution());
+  const attr = getAttribution();
+  if (attr?.qr) {
+    dest.searchParams.set('qr_step', attr.qr.downloaded ? 'download' : attr.qr.generated ? 'generate' : 'view');
+    if (attr.qr.downloadDay) dest.searchParams.set('qr_day', attr.qr.downloadDay);
+    if (attr.landing === QR_PATH) dest.searchParams.set('qr_entry', '1');
+  }
+  return taggedLink(dest.href, attr);
 }
 
 // Nem toda cobrança tem uma conta no momento do pagamento. UTMs da Cakto são
 // apenas metadados de relatório, nunca identificadores de usuário ou de plano.
 export function paymentOrigin(account: unknown, data: Record<string, unknown>) {
-  const signup = campaignFields(account);
+  const signup = acquisitionFields(account);
   if (signup) return signup;
   let query = new URLSearchParams();
   try { query = new URL(String(data.checkoutUrl)).searchParams; } catch { /* sem URL */ }
