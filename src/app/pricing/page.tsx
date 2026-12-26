@@ -212,6 +212,8 @@ export default function PricingPage() {
         ? campaignFields(effectiveUserData?.attribution) ?? campaignFields(effectiveUserData?.paymentAttribution)
         : getAttribution();
       url = checkoutUrl(url, origin);
+      if ((user && !user.isAnonymous ? effectiveUserData?.attribution : getAttribution())?.qr)
+        trackEvent('qr_checkout', plan.id, origin?.source || 'sem-origem');
       trackEvent('checkout_click', 'planos-' + plan.id, origin?.source || 'sem-origem');
       try {
         sessionStorage.removeItem('proova-choice');

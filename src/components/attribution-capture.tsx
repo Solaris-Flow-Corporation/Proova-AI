@@ -1,4 +1,5 @@
 'use client';
+import { MARKETING_PATHS } from '@/lib/attribution';
 
 import { Suspense, useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -9,7 +10,7 @@ function Capture() {
   const params = useSearchParams();
   useEffect(() => {
     const origin = getAttribution();
-    if (!origin || origin.source === 'direto' || !['/', '/signup', '/login', '/pricing'].includes(path)) return;
+    if (!origin || origin.source === 'direto' || !MARKETING_PATHS.includes(path)) return;
     if (!/Instagram|FBAN|FBAV|TikTok|BytedanceWebview/i.test(navigator.userAgent)) return;
     const current = new URL(window.location.href);
     if (current.searchParams.has('utm_source')) return;

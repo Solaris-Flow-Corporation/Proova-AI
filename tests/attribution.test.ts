@@ -72,3 +72,39 @@ test('Instagram → cadastro → Chrome mantém a origem e não copia parâmetro
   browser(link);
   assert.equal(getAttribution()?.source, 'instagram');
 });
+
+import { markQr, QR_PATH } from '../src/lib/attribution';
+
+test('QR → download → cadastro → checkout → compra preserva UTMs sem expor o funil', () => {
+  const page = browser(QR_PATH + '?utm_source=google&utm_campaign=qr&utm_term=cafe&utm_content=video&utm_medium=cpc');
+  markQr('qr_generate');
+  markQr('qr_download');
+  markQr('qr_generate');
+  page.pathname = '/signup';
+  page.search = '';
+  const account = getAttribution()!;
+  assert.equal(account.landing, QR_PATH);
+  assert.equal(account.qr?.generated,true);
+  assert.equal(account.qr?.downloaded,true);
+  assert.ok(account.qr?.downloadDay);
+  const url = checkoutUrl('https://pay.cakto.com.br/test',account);
+  assert.equal(url,'https://pay.cakto.com.br/test?utm_source=google&utm_medium=cpc&utm_campaign=qr&utm_content=video&utm_term=cafe');
+  const paid = paymentOrigin(account,{});
+  assert.deepEqual(paymentOrigin(paid,{}),paid);
+  assert.deepEqual(paid && 'qr' in paid && paid.qr,account.qr);
+  browser(browserHandoff());
+  assert.deepEqual(getAttribution()?.qr,account.qr);
+  assert.equal(getAttribution()?.landing,QR_PATH);
+});
+
+test('gerador assistido mantém primeiro canal e identifica clique Google sem guardar o ID', () => {
+  const page = browser('/?utm_source=ig');
+  getAttribution();
+  page.pathname = QR_PATH;
+  page.search = '?utm_source=google';
+  assert.equal(getAttribution()?.source,'instagram');
+  assert.equal(getAttribution()?.qr?.downloaded,false);
+  browser(QR_PATH+'?gclid=private');
+  assert.equal(getAttribution()?.medium,'cpc');
+  assert.equal(JSON.stringify(getAttribution()).includes('private'),false);
+});

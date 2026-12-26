@@ -1,5 +1,5 @@
 import { pixel } from './meta-pixel';
-import { getAttribution } from '@/lib/attribution';
+import { getAttribution, markQr } from '@/lib/attribution';
 
 const KEY = 'proova_ev_v1';
 const OFF = 'proova_notrack';
@@ -13,7 +13,8 @@ export function trackEvent(event: string, cta?: string, accountSource?: string) 
     if (typeof window === 'undefined' || localStorage.getItem(OFF)) return;
     if (event === 'signup_done') pixel('CompleteRegistration');
     if (event === 'checkout_click') pixel('InitiateCheckout');
-    const today = new Date().toISOString().slice(0, 10);
+    if (event === 'qr_generate' || event === 'qr_download') markQr(event);
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' });
     let state: { d: string; e: string[] } = { d: today, e: [] };
     try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw?.d === today) state = raw; } catch { /* ignore */ }
     const u = !state.e.includes(event);

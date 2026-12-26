@@ -4,7 +4,7 @@ import { planFieldsFor } from '@/lib/business-plan-sync';
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
-import { campaignFields } from '@/lib/attribution';
+import { acquisitionFields } from '@/lib/attribution';
 import { PILOT_MS } from '@/lib/trial';
 import { seedDemoData, demoTypeOrDefault, demoCompanyName, DEMO_COUNTERS, DEMO_PLACE_ID, DEMO_MAPS_URL } from '@/lib/demo-seed';
 
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     const bizRef = db.collection('businesses').doc();
     const userDoc = {
       name: 'Piloto',
-      attribution: campaignFields(body?.attribution),
+      attribution: acquisitionFields(body?.attribution),
       email: null,
       isAdmin: false,
       membershipStatus: 'pilot',
