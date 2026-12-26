@@ -54,6 +54,16 @@ const features = [
   ],
 ] as const;
 
+function centerMobile(element: HTMLElement | null) {
+  if (!window.matchMedia("(width < 768px)").matches) return;
+  element?.scrollIntoView({
+    block: "center",
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+  });
+}
+
 export default function Generator() {
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
@@ -62,6 +72,10 @@ export default function Generator() {
     url: string;
     address?: string;
   }>();
+  const [pending, setPending] = useState<typeof result>();
+  const scanner = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [show, setShow] = useState(false);
@@ -72,18 +86,39 @@ export default function Generator() {
     trackEvent("qr_view");
   }, []);
   useEffect(() => {
-    if (result) panel.current?.focus();
+    if (!result) return;
+    panel.current?.focus();
+    centerMobile(panel.current);
+    trackEvent("qr_generate", result.address ? "busca" : "link");
   }, [result]);
+  useEffect(() => {
+    if (busy || pending) {
+      input.current?.blur();
+      centerMobile(scanner.current);
+    } else if (places.length) centerMobile(choices.current);
+    else if (message && !result) centerMobile(feedback.current);
+  }, [busy, pending, places, message, result]);
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = window.setTimeout(() => {
+      setResult(pending);
+      setPending(undefined);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+
   function generate(url: string, name: string, address?: string) {
-    setResult({ url, name, address });
+    const target = { url, name, address };
+    if (window.matchMedia("(width < 768px)").matches) setPending(target);
+    else setResult(target);
     setPlaces([]);
     setMessage("");
     setShow(false);
-    trackEvent("qr_generate", address ? "busca" : "link");
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || pending) return;
     const text = query.trim();
     setMessage("");
     setPlaces([]);
@@ -195,7 +230,7 @@ export default function Generator() {
                         id="empresa"
                         className="w-full min-w-0 h-14 bg-transparent outline-none"
                         value={query}
-                        disabled={busy}
+                        disabled={busy || !!pending}
                         maxLength={1000}
                         placeholder="Ex. Café Central, Recife"
                         onChange={(e) => {
@@ -207,21 +242,26 @@ export default function Generator() {
                     </div>
                     <button
                       className={action + " w-full lp-action"}
-                      disabled={busy}
+                      disabled={busy || !!pending}
                     >
-                      {busy
-                        ? "Buscando…"
-                        : googleLink(query)
-                          ? "Gerar QR Code gratuito"
-                          : "Buscar empresa"}
+                      {pending
+                        ? "Gerando…"
+                        : busy
+                          ? "Buscando…"
+                          : googleLink(query)
+                            ? "Gerar QR Code gratuito"
+                            : "Buscar empresa"}
                       <ArrowRight size={18} />
                     </button>
                   </form>
-                  <p role="status" className="mt-3 text-sm">
+                  <p ref={feedback} role="status" className="mt-3 text-sm">
                     {message}
                   </p>
                   {places.length > 0 && (
-                    <div className="my-4 rounded-2xl border bg-card p-4">
+                    <div
+                      ref={choices}
+                      className="my-4 rounded-2xl border bg-card p-4"
+                    >
                       <p className="text-sm font-bold">
                         Selecione a empresa para gerar o QR Code
                       </p>
@@ -360,17 +400,29 @@ export default function Generator() {
                 )}
               </div>
             ) : (
-              <div aria-hidden className={styles.stage}>
-                <div className={styles.phone}>
-                  <div className={styles.screen}>
-                    <QrCode size={140} strokeWidth={1.35} />
+              <div
+                ref={scanner}
+                className={pending ? styles.generating : undefined}
+              >
+                <div aria-hidden className={styles.stage}>
+                  <div className={styles.phone}>
+                    <div className={styles.screen}>
+                      <QrCode size={140} strokeWidth={1.35} />
+                    </div>
+                    <div className="flex gap-1 text-primary">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star key={n} fill="currentColor" size={21} />
+                      ))}
+                    </div>
+                    <strong>Avalie sua experiência</strong>
                   </div>
-                  <div className="flex gap-1 text-primary">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Star key={n} fill="currentColor" size={21} />
-                    ))}
-                  </div>
-                  <strong>Avalie sua experiência</strong>
+                </div>
+                <div role="status" className="text-center font-bold md:hidden">
+                  {pending
+                    ? "Gerando seu QR Code…"
+                    : busy
+                      ? "Buscando empresa…"
+                      : ""}
                 </div>
               </div>
             )}
