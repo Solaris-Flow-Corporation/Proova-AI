@@ -10,4 +10,4 @@ export const FUNNEL = [
 ] as const;
 
 export type EventId = (typeof FUNNEL)[number]['id'] | 'pricing_view' | 'checkout_click';
-export const CLIENT_EVENTS: string[] = [...FUNNEL.filter((f) => f.side === 'client').map((f) => f.id), 'pricing_view', 'checkout_click'];
+export const CLIENT_EVENTS: string[] = [...FUNNEL.filter((f) => f.side === 'client').map((f) => f.id), 'pricing_view', 'checkout_click', 'qr_view', 'qr_search', 'qr_generate', 'qr_download', 'qr_copy', 'qr_plans'];
