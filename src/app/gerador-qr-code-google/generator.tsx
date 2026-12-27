@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { QRCodeCanvas } from "qrcode.react";
@@ -11,12 +12,14 @@ import {
   MapPin,
   MessageSquare,
   QrCode,
+  RotateCcw,
   Search,
   Sparkles,
   Star,
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Reveal } from "@/components/landing-fx";
 import { searchGooglePlaces } from "@/app/actions/maps-actions";
 import { trackEvent } from "@/lib/track";
 import { googleLink } from "./google-link";
@@ -54,8 +57,12 @@ const features = [
   ],
 ] as const;
 
+function isMobile() {
+  return window.matchMedia("(width < 768px)").matches;
+}
+
 function centerMobile(element: HTMLElement | null) {
-  if (!window.matchMedia("(width < 768px)").matches) return;
+  if (!isMobile()) return;
   element?.scrollIntoView({
     block: "center",
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -87,7 +94,7 @@ export default function Generator() {
   }, []);
   useEffect(() => {
     if (!result) return;
-    panel.current?.focus();
+    panel.current?.focus({ preventScroll: isMobile() });
     centerMobile(panel.current);
     trackEvent("qr_generate", result.address ? "busca" : "link");
   }, [result]);
@@ -110,12 +117,24 @@ export default function Generator() {
 
   function generate(url: string, name: string, address?: string) {
     const target = { url, name, address };
-    if (window.matchMedia("(width < 768px)").matches) setPending(target);
+    if (isMobile()) setPending(target);
     else setResult(target);
     setPlaces([]);
     setMessage("");
     setShow(false);
   }
+  function restart() {
+    // Remonta o campo ainda durante o toque para permitir o teclado no iOS.
+    flushSync(() => {
+      setResult(undefined);
+      setQuery("");
+      setMessage("");
+      setShow(false);
+    });
+    input.current?.focus({ preventScroll: isMobile() });
+    centerMobile(input.current);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || pending) return;
@@ -216,7 +235,10 @@ export default function Generator() {
               </p>
               {!result ? (
                 <>
-                  <form onSubmit={submit} className="mt-7 space-y-3">
+                  <form
+                    onSubmit={submit}
+                    className={`${styles.search} mt-7 space-y-3`}
+                  >
                     <label htmlFor="empresa" className="font-semibold text-sm">
                       Nome e cidade da empresa ou link do Google Maps
                     </label>
@@ -260,7 +282,7 @@ export default function Generator() {
                   {places.length > 0 && (
                     <div
                       ref={choices}
-                      className="my-4 rounded-2xl border bg-card p-4"
+                      className={`${styles.appear} my-4 rounded-2xl border bg-card p-4`}
                     >
                       <p className="text-sm font-bold">
                         Selecione a empresa para gerar o QR Code
@@ -311,14 +333,8 @@ export default function Generator() {
                 </>
               ) : (
                 <button
-                  className="mt-6 font-semibold underline"
-                  onClick={() => {
-                    setResult(undefined);
-                    setQuery("");
-                    setMessage("");
-                    setShow(false);
-                    requestAnimationFrame(() => input.current?.focus());
-                  }}
+                  className="hidden md:inline-block mt-6 font-semibold underline"
+                  onClick={restart}
                 >
                   Gerar outro código
                 </button>
@@ -336,7 +352,7 @@ export default function Generator() {
               <div
                 ref={panel}
                 tabIndex={-1}
-                className="scroll-mt-6 min-w-0 rounded-3xl border p-6 bg-card shadow-xl text-center outline-none"
+                className={`${styles.result} scroll-mt-6 min-w-0 rounded-3xl border p-6 bg-card shadow-xl text-center outline-none`}
               >
                 <h2 className="text-xl font-bold break-words">{result.name}</h2>
                 <p className="text-sm text-muted-foreground">
@@ -370,16 +386,28 @@ export default function Generator() {
                   <Download size={18} />
                   Baixar QR Code em PNG
                 </button>
-                <button
-                  className="flex items-center gap-2 mx-auto mt-4 text-sm font-semibold"
-                  onClick={copy}
-                >
-                  <Copy size={16} />
-                  Copiar link
-                </button>
+                <div className="mt-2 flex flex-wrap justify-center gap-x-5 md:mt-4">
+                  <button
+                    className="flex items-center gap-2 max-md:min-h-11 text-sm font-semibold"
+                    onClick={copy}
+                  >
+                    <Copy size={16} />
+                    Copiar link
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex md:hidden items-center gap-2 min-h-11 text-sm font-semibold"
+                    onClick={restart}
+                  >
+                    <RotateCcw size={16} className="text-primary" aria-hidden />
+                    Gerar outro código
+                  </button>
+                </div>
                 <p role="status">{message}</p>
                 {show && (
-                  <aside className="mt-4 p-4 text-left bg-muted rounded-xl text-sm">
+                  <aside
+                    className={`${styles.appear} mt-4 p-4 text-left bg-muted rounded-xl text-sm`}
+                  >
                     <button
                       aria-label="Fechar sugestão"
                       className="float-right p-1"
@@ -424,6 +452,7 @@ export default function Generator() {
                       ? "Buscando empresa…"
                       : ""}
                 </div>
+                {pending && <div className={styles.progress} aria-hidden />}
               </div>
             )}
           </div>
@@ -440,11 +469,15 @@ export default function Generator() {
             </p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 my-9">
               {features.map(([Icon, title, desc]) => (
-                <article key={title} className="p-6 rounded-3xl border bg-card">
+                <Reveal
+                  as="article"
+                  key={title}
+                  className={`${styles.feature} p-6 rounded-3xl border bg-card`}
+                >
                   <Icon className="text-primary mb-4" />
                   <h3 className="font-bold">{title}</h3>
                   <p className="mt-2 text-sm text-muted-foreground">{desc}</p>
-                </article>
+                </Reveal>
               ))}
             </div>
             <table className="text-sm w-full max-w-2xl mx-auto text-center">

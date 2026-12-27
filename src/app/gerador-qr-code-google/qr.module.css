@@ -90,20 +90,93 @@
   }
 }
 
-@media (width < 768px) and (prefers-reduced-motion: no-preference) {
-  .generating .screen:after {
-    animation: scan 1.25s ease-in-out 4 alternate;
+@media (width < 768px) {
+  .search input {
+    /* Espaço para o botão Buscar acima do teclado. */
+    scroll-margin-bottom: min(20svh, 150px);
   }
-  .generating::after {
-    content: "";
-    display: block;
+}
+
+@media (width < 768px) and (prefers-reduced-motion: no-preference) {
+  .search,
+  .result,
+  .appear,
+  .feature[data-seen="true"] {
+    animation: arrive 360ms var(--lp-ease) backwards;
+  }
+
+  .search:focus-within > div {
+    animation: highlight 720ms ease-out;
+  }
+
+  .hero button {
+    transition:
+      transform 160ms var(--lp-ease),
+      opacity 160ms;
+  }
+  .hero button:enabled:active {
+    transform: scale(0.975);
+  }
+
+  .phone {
+    transition: transform 550ms var(--lp-ease);
+  }
+  .generating .phone {
+    transform: rotate(0deg) scale(1.03);
+  }
+  .generating .screen:after {
+    top: 0;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      #ff7400 15%,
+      #ffb454,
+      #ff7400 85%,
+      transparent
+    );
+    box-shadow: 0 0 12px #ff7400;
+    animation: sweep 1.25s ease-in-out 4 alternate;
+  }
+  .progress {
     width: min(70%, 240px);
     height: 4px;
     margin: 12px auto;
     border-radius: 4px;
+    background: hsl(var(--primary) / 0.16);
+    overflow: hidden;
+  }
+  .progress::after {
+    content: "";
+    display: block;
+    height: 100%;
     background: linear-gradient(90deg, #ff7400, #ffaf51);
     transform-origin: left;
     animation: progress 5s linear;
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateY(16px);
+  }
+  to {
+    transform: translateY(150px);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes highlight {
+  from {
+    outline: 2px solid hsl(var(--primary) / 0.5);
+    outline-offset: 0;
+  }
+  to {
+    outline: 2px solid transparent;
+    outline-offset: 9px;
   }
 }
 @keyframes progress {
