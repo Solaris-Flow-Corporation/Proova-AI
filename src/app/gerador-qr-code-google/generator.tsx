@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { QRCodeCanvas } from "qrcode.react";
@@ -11,13 +12,16 @@ import {
   MapPin,
   MessageSquare,
   QrCode,
+  RotateCcw,
   Search,
   Sparkles,
   Star,
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { searchGooglePlaces } from "@/app/actions/maps-actions";
+import { Reveal } from "@/components/landing-fx";
+import { reviewLinkFor } from "@/lib/google-place";
+import { searchQrPlaces } from "./search";
 import { trackEvent } from "@/lib/track";
 import { googleLink } from "./google-link";
 import { Plans } from "./plans";
@@ -28,6 +32,7 @@ type Place = {
   address: string;
   place_id: string;
   isMock: boolean;
+  signature?: string;
 };
 const action =
   "inline-flex justify-center items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 min-h-12 font-bold hover:brightness-105 disabled:opacity-60";
@@ -54,8 +59,12 @@ const features = [
   ],
 ] as const;
 
+function isMobile() {
+  return window.matchMedia("(width < 768px)").matches;
+}
+
 function centerMobile(element: HTMLElement | null) {
-  if (!window.matchMedia("(width < 768px)").matches) return;
+  if (!isMobile()) return;
   element?.scrollIntoView({
     block: "center",
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -71,8 +80,11 @@ export default function Generator() {
     name: string;
     url: string;
     address?: string;
+    signature?: string;
   }>();
   const [pending, setPending] = useState<typeof result>();
+  const [shareLink, setShareLink] = useState("");
+  const linkTarget = pending ?? result;
   const scanner = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null);
   const choices = useRef<HTMLDivElement>(null);
@@ -85,9 +97,45 @@ export default function Generator() {
   useEffect(() => {
     trackEvent("qr_view");
   }, []);
+  // Encurta em paralelo com o scanner. O QR impresso sempre abre o Google diretamente.
+  useEffect(() => {
+    if (!linkTarget) return;
+    const { url, name, signature } = linkTarget;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6000);
+    let active = true;
+    async function shorten() {
+      try {
+        const response = await fetch("/api/qr-links", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            name: signature ? name : undefined,
+            signature,
+          }),
+          signal: controller.signal,
+        });
+        const data = response.ok ? await response.json() : null;
+        if (active) {
+          setShareLink(data?.path ? window.location.origin + data.path : url);
+        }
+      } catch {
+        if (active) setShareLink(url);
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+    void shorten();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [linkTarget]);
   useEffect(() => {
     if (!result) return;
-    panel.current?.focus();
+    panel.current?.focus({ preventScroll: isMobile() });
     centerMobile(panel.current);
     trackEvent("qr_generate", result.address ? "busca" : "link");
   }, [result]);
@@ -108,14 +156,32 @@ export default function Generator() {
     return () => window.clearTimeout(timer);
   }, [pending]);
 
-  function generate(url: string, name: string, address?: string) {
-    const target = { url, name, address };
-    if (window.matchMedia("(width < 768px)").matches) setPending(target);
+  function generate(
+    url: string,
+    name: string,
+    address?: string,
+    signature?: string,
+  ) {
+    const target = { url, name, address, signature };
+    setShareLink("");
+    if (isMobile()) setPending(target);
     else setResult(target);
     setPlaces([]);
     setMessage("");
     setShow(false);
   }
+  function restart() {
+    // Remonta o campo ainda durante o toque para permitir o teclado no iOS.
+    flushSync(() => {
+      setResult(undefined);
+      setQuery("");
+      setMessage("");
+      setShow(false);
+    });
+    input.current?.focus({ preventScroll: isMobile() });
+    centerMobile(input.current);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || pending) return;
@@ -135,7 +201,7 @@ export default function Generator() {
     setBusy(true);
     trackEvent("qr_search");
     try {
-      const matches: Place[] = await searchGooglePlaces(text);
+      const matches: Place[] = await searchQrPlaces(text);
       const valid = matches.filter(
         (p) => !p.isMock && /^[\w-]{10,200}$/.test(p.place_id),
       );
@@ -162,13 +228,13 @@ export default function Generator() {
     trackEvent("qr_download");
   }
   async function copy() {
-    if (!result) return;
+    if (!shareLink) return;
     try {
-      await navigator.clipboard.writeText(result.url);
+      await navigator.clipboard.writeText(shareLink);
       setMessage("Link copiado.");
       trackEvent("qr_copy");
     } catch {
-      setMessage("Selecione o link acima e copie manualmente.");
+      setMessage("Use a opção de copiar endereço do link acima.");
     }
   }
   return (
@@ -216,7 +282,10 @@ export default function Generator() {
               </p>
               {!result ? (
                 <>
-                  <form onSubmit={submit} className="mt-7 space-y-3">
+                  <form
+                    onSubmit={submit}
+                    className={`${styles.search} mt-7 space-y-3`}
+                  >
                     <label htmlFor="empresa" className="font-semibold text-sm">
                       Nome e cidade da empresa ou link do Google Maps
                     </label>
@@ -260,7 +329,7 @@ export default function Generator() {
                   {places.length > 0 && (
                     <div
                       ref={choices}
-                      className="my-4 rounded-2xl border bg-card p-4"
+                      className={`${styles.appear} my-4 rounded-2xl border bg-card p-4`}
                     >
                       <p className="text-sm font-bold">
                         Selecione a empresa para gerar o QR Code
@@ -271,10 +340,10 @@ export default function Generator() {
                             key={p.place_id}
                             onClick={() =>
                               generate(
-                                "https://search.google.com/local/writereview?placeid=" +
-                                  p.place_id,
+                                reviewLinkFor(p.place_id),
                                 p.name,
                                 p.address,
+                                p.signature,
                               )
                             }
                             className="w-full text-left py-3 hover:bg-muted flex items-center gap-3"
@@ -311,14 +380,8 @@ export default function Generator() {
                 </>
               ) : (
                 <button
-                  className="mt-6 font-semibold underline"
-                  onClick={() => {
-                    setResult(undefined);
-                    setQuery("");
-                    setMessage("");
-                    setShow(false);
-                    requestAnimationFrame(() => input.current?.focus());
-                  }}
+                  className="hidden md:inline-block mt-6 font-semibold underline"
+                  onClick={restart}
                 >
                   Gerar outro código
                 </button>
@@ -336,7 +399,7 @@ export default function Generator() {
               <div
                 ref={panel}
                 tabIndex={-1}
-                className="scroll-mt-6 min-w-0 rounded-3xl border p-6 bg-card shadow-xl text-center outline-none"
+                className={`${styles.result} scroll-mt-6 min-w-0 rounded-3xl border p-6 bg-card shadow-xl text-center outline-none`}
               >
                 <h2 className="text-xl font-bold break-words">{result.name}</h2>
                 <p className="text-sm text-muted-foreground">
@@ -359,27 +422,52 @@ export default function Generator() {
                 >
                   Confira o destino antes de imprimir ↗
                 </a>
-                <input
-                  aria-label="Link de destino"
-                  className="w-full my-3 rounded-lg bg-muted p-3 text-sm"
-                  readOnly
-                  value={result.url}
-                  onFocus={(e) => e.target.select()}
-                />
+                <div
+                  className="my-3 rounded-xl bg-muted px-3 py-2 text-sm"
+                  aria-live="polite"
+                >
+                  {shareLink ? (
+                    <a
+                      href={shareLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block break-all font-semibold hover:underline"
+                    >
+                      {shareLink === result.url
+                        ? "Link original do Google ↗"
+                        : shareLink.replace(/^https?:\/\/(www\.)?/, "")}
+                    </a>
+                  ) : (
+                    <span>Preparando link curto…</span>
+                  )}
+                </div>
                 <button onClick={download} className={action + " w-full"}>
                   <Download size={18} />
                   Baixar QR Code em PNG
                 </button>
-                <button
-                  className="flex items-center gap-2 mx-auto mt-4 text-sm font-semibold"
-                  onClick={copy}
-                >
-                  <Copy size={16} />
-                  Copiar link
-                </button>
+                <div className="mt-2 flex flex-wrap justify-center gap-x-5 md:mt-4">
+                  <button
+                    className="flex items-center gap-2 max-md:min-h-11 text-sm font-semibold disabled:opacity-50"
+                    disabled={!shareLink}
+                    onClick={copy}
+                  >
+                    <Copy size={16} />
+                    Copiar link
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex md:hidden items-center gap-2 min-h-11 text-sm font-semibold"
+                    onClick={restart}
+                  >
+                    <RotateCcw size={16} className="text-primary" aria-hidden />
+                    Gerar outro código
+                  </button>
+                </div>
                 <p role="status">{message}</p>
                 {show && (
-                  <aside className="mt-4 p-4 text-left bg-muted rounded-xl text-sm">
+                  <aside
+                    className={`${styles.appear} mt-4 p-4 text-left bg-muted rounded-xl text-sm`}
+                  >
                     <button
                       aria-label="Fechar sugestão"
                       className="float-right p-1"
@@ -424,6 +512,7 @@ export default function Generator() {
                       ? "Buscando empresa…"
                       : ""}
                 </div>
+                {pending && <div className={styles.progress} aria-hidden />}
               </div>
             )}
           </div>
@@ -440,11 +529,15 @@ export default function Generator() {
             </p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 my-9">
               {features.map(([Icon, title, desc]) => (
-                <article key={title} className="p-6 rounded-3xl border bg-card">
+                <Reveal
+                  as="article"
+                  key={title}
+                  className={`${styles.feature} p-6 rounded-3xl border bg-card`}
+                >
                   <Icon className="text-primary mb-4" />
                   <h3 className="font-bold">{title}</h3>
                   <p className="mt-2 text-sm text-muted-foreground">{desc}</p>
-                </article>
+                </Reveal>
               ))}
             </div>
             <table className="text-sm w-full max-w-2xl mx-auto text-center">
