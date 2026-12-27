@@ -9,12 +9,15 @@ export function googleLink(raw: string) {
     if (url.username || url.password || url.port || url.protocol !== "https:")
       return null;
     const { hostname: host, pathname: path, searchParams: params } = url;
-    if (
-      ["url", "continue", "redirect", "redirect_uri", "next"].some((k) =>
-        params.has(k),
+    // Os links dinâmicos do Maps também aceitam redirecionamentos por plataforma.
+    for (const key of params.keys()) {
+      if (
+        /^(url|continue|redirect|redirect_uri|next|link|afl|ifl|ipfl|ofl|fallback|browser_fallback_url)$/i.test(
+          key,
+        )
       )
-    )
-      return null;
+        return null;
+    }
     if (host === "g.page" && /^\/r\/[\w-]+(?:\/review)?\/?$/.test(path))
       return url.href;
     if (host === "maps.app.goo.gl" && /^\/[\w-]+\/?$/.test(path))

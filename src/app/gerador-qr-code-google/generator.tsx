@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/landing-fx";
-import { searchGooglePlaces } from "@/app/actions/maps-actions";
+import { reviewLinkFor } from "@/lib/google-place";
+import { searchQrPlaces } from "./search";
 import { trackEvent } from "@/lib/track";
 import { googleLink } from "./google-link";
 import { Plans } from "./plans";
@@ -31,6 +32,7 @@ type Place = {
   address: string;
   place_id: string;
   isMock: boolean;
+  signature?: string;
 };
 const action =
   "inline-flex justify-center items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 min-h-12 font-bold hover:brightness-105 disabled:opacity-60";
@@ -78,8 +80,11 @@ export default function Generator() {
     name: string;
     url: string;
     address?: string;
+    signature?: string;
   }>();
   const [pending, setPending] = useState<typeof result>();
+  const [shareLink, setShareLink] = useState("");
+  const linkTarget = pending ?? result;
   const scanner = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null);
   const choices = useRef<HTMLDivElement>(null);
@@ -92,6 +97,42 @@ export default function Generator() {
   useEffect(() => {
     trackEvent("qr_view");
   }, []);
+  // Encurta em paralelo com o scanner. O QR impresso sempre abre o Google diretamente.
+  useEffect(() => {
+    if (!linkTarget) return;
+    const { url, name, signature } = linkTarget;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6000);
+    let active = true;
+    async function shorten() {
+      try {
+        const response = await fetch("/api/qr-links", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            name: signature ? name : undefined,
+            signature,
+          }),
+          signal: controller.signal,
+        });
+        const data = response.ok ? await response.json() : null;
+        if (active) {
+          setShareLink(data?.path ? window.location.origin + data.path : url);
+        }
+      } catch {
+        if (active) setShareLink(url);
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+    void shorten();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [linkTarget]);
   useEffect(() => {
     if (!result) return;
     panel.current?.focus({ preventScroll: isMobile() });
@@ -115,8 +156,14 @@ export default function Generator() {
     return () => window.clearTimeout(timer);
   }, [pending]);
 
-  function generate(url: string, name: string, address?: string) {
-    const target = { url, name, address };
+  function generate(
+    url: string,
+    name: string,
+    address?: string,
+    signature?: string,
+  ) {
+    const target = { url, name, address, signature };
+    setShareLink("");
     if (isMobile()) setPending(target);
     else setResult(target);
     setPlaces([]);
@@ -154,7 +201,7 @@ export default function Generator() {
     setBusy(true);
     trackEvent("qr_search");
     try {
-      const matches: Place[] = await searchGooglePlaces(text);
+      const matches: Place[] = await searchQrPlaces(text);
       const valid = matches.filter(
         (p) => !p.isMock && /^[\w-]{10,200}$/.test(p.place_id),
       );
@@ -181,13 +228,13 @@ export default function Generator() {
     trackEvent("qr_download");
   }
   async function copy() {
-    if (!result) return;
+    if (!shareLink) return;
     try {
-      await navigator.clipboard.writeText(result.url);
+      await navigator.clipboard.writeText(shareLink);
       setMessage("Link copiado.");
       trackEvent("qr_copy");
     } catch {
-      setMessage("Selecione o link acima e copie manualmente.");
+      setMessage("Use a opção de copiar endereço do link acima.");
     }
   }
   return (
@@ -293,10 +340,10 @@ export default function Generator() {
                             key={p.place_id}
                             onClick={() =>
                               generate(
-                                "https://search.google.com/local/writereview?placeid=" +
-                                  p.place_id,
+                                reviewLinkFor(p.place_id),
                                 p.name,
                                 p.address,
+                                p.signature,
                               )
                             }
                             className="w-full text-left py-3 hover:bg-muted flex items-center gap-3"
@@ -375,20 +422,33 @@ export default function Generator() {
                 >
                   Confira o destino antes de imprimir ↗
                 </a>
-                <input
-                  aria-label="Link de destino"
-                  className="w-full my-3 rounded-lg bg-muted p-3 text-sm"
-                  readOnly
-                  value={result.url}
-                  onFocus={(e) => e.target.select()}
-                />
+                <div
+                  className="my-3 rounded-xl bg-muted px-3 py-2 text-sm"
+                  aria-live="polite"
+                >
+                  {shareLink ? (
+                    <a
+                      href={shareLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block break-all font-semibold hover:underline"
+                    >
+                      {shareLink === result.url
+                        ? "Link original do Google ↗"
+                        : shareLink.replace(/^https?:\/\/(www\.)?/, "")}
+                    </a>
+                  ) : (
+                    <span>Preparando link curto…</span>
+                  )}
+                </div>
                 <button onClick={download} className={action + " w-full"}>
                   <Download size={18} />
                   Baixar QR Code em PNG
                 </button>
                 <div className="mt-2 flex flex-wrap justify-center gap-x-5 md:mt-4">
                   <button
-                    className="flex items-center gap-2 max-md:min-h-11 text-sm font-semibold"
+                    className="flex items-center gap-2 max-md:min-h-11 text-sm font-semibold disabled:opacity-50"
+                    disabled={!shareLink}
                     onClick={copy}
                   >
                     <Copy size={16} />
