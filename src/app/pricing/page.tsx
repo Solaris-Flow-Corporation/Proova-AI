@@ -365,6 +365,11 @@ export default function PricingPage() {
         </section>
 
         {state && <FounderBanner state={state} />}
+        {state?.badge && !state.error && !promo && (
+          <p className="mx-auto max-w-xl text-center text-sm font-medium">
+            Seu preço de fundador continua valendo nas renovações enquanto a mesma assinatura permanecer ativa.
+          </p>
+        )}
         {!state && <p role="status" className="text-center text-sm">Conferindo os preços da sua conta…</p>}
         {state?.error && <div role="alert" className="text-center text-sm">
           Não foi possível verificar os preços. <button onClick={retry} className="underline">Tentar novamente</button>
@@ -538,10 +543,10 @@ export default function PricingPage() {
            
            <Accordion type="single" collapsible className="w-full space-y-3 md:space-y-4">
              {[
-               { q: "Os preços podem mudar?", a: "Sim. Os valores dos planos podem variar e mudar conforme o crescimento da plataforma e a chegada de novas funções. O preço que você contratou continua valendo enquanto sua assinatura estiver ativa; mudanças valem para novas contratações e, quando houver reajuste para quem já assina, avisamos com antecedência." },
+               { q: "Os preços podem mudar?", a: "Os preços de novas contratações podem mudar. Para assinaturas regulares, avisamos com antecedência sobre reajustes. O preço de fundador vale enquanto a mesma assinatura permanecer ativa, inclusive nas renovações mensais ou anuais." },
                { q: "Posso cancelar minha assinatura quando quiser?", a: "Sim. A Proova não possui fidelidade. Você pode cancelar sua assinatura mensal diretamente no painel ou via suporte a qualquer momento, sem taxas ocultas." },
                { q: "O Proova AI melhora meu posicionamento no Google?", a: "Não prometemos posição no Google. O que o Proova faz é facilitar que seus clientes, de qualquer nota, deixem também uma avaliação genuína no seu perfil, e ajudar você a responder às avaliações. Avaliações constantes e reais ajudam sua reputação, mas o ranking é decidido pelo Google." },
-               { q: "O que acontece se eu cancelar ou trocar de plano?", a: "Nada é apagado. Seus depoimentos, a configuração da página e o Studio ficam salvos. Os recursos que o novo plano não cobre deixam de aparecer na sua página pública e voltam assim que você reativar o plano." },
+               { q: "O que acontece se eu cancelar ou trocar de plano?", a: "Se você é fundador, cancelar a assinatura ou trocar de plano encerra o desconto. Seus depoimentos, a configuração da página e o Studio ficam salvos. Os recursos que o novo plano não cobre deixam de aparecer na sua página pública e voltam assim que você reativar o plano." },
                { q: "Como funciona o suporte VIP?", a: "Clientes do plano Proova AI (mensal e anual) possuem fila prioritária em nosso chat de suporte e atendimento especializado por consultores estratégicos de prova social." }
              ].map((faq, idx) => (
                <AccordionItem key={idx} value={`item-${idx}`} className="border rounded-[1.5rem] px-5 md:px-6 bg-card shadow-sm overflow-hidden">
