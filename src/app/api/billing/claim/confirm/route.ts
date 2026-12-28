@@ -1,7 +1,8 @@
+import { queueSwitch, runSwitch } from '@/lib/billing/switches';
 import { closedRef, identity, ledgerPath, readLedger, retirePrevious } from '@/lib/billing/founders';
 import type { Plan } from '@/lib/billing/cakto';
 import { paymentOrigin } from '@/lib/attribution';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
   const claimRef = db.doc(`claim_codes/${uid}`);
   const userRef = db.doc(`users/${uid}`);
 
-  type Result = { status: number; body: Record<string, unknown>; orders?: string[]; attribution?: ReturnType<typeof paymentOrigin> };
+  type Result = { switchId?: string; status: number; body: Record<string, unknown>; orders?: string[]; attribution?: ReturnType<typeof paymentOrigin> };
   const result: Result = await db.runTransaction(async (tx): Promise<Result> => {
     const claim = (await tx.get(claimRef)).data();
     if (!claim?.codeHash || !claim.email || (claim.expiresAt?.toMillis?.() ?? 0) < Date.now()) {
@@ -50,10 +51,15 @@ export async function POST(req: Request) {
     const subscription = String(newest.get('subscription') || '');
     const previous = String(profile?.caktoSubscriptionId || '');
     const bind = plan === claimed && subscription && (plan !== current || !previous || subscription === previous);
+    let switchId: string | undefined;
     if (bind) {
       const [stop, ledger] = await tx.getAll(closedRef(db, 'sub:' + subscription), db.doc(ledgerPath));
       if (stop.exists) return { status: 409, body: { error: 'assinatura_encerrada' } };
       retirePrevious(tx, db, readLedger(ledger.data()), identity(uid, profile?.email), previous, subscription, claimed);
+      switchId = queueSwitch(tx, db, newest.get('event'), {
+        uid, previous, previousPlan:current, previousEmails:[profile?.email || '', profile?.billingEmail || ''],
+        email:claim.email, subscription, plan, order:String(newest.get('orderId') || ''),
+      });
     }
     const update: Record<string, unknown> = {
       membershipStatus: plan,
@@ -67,8 +73,11 @@ export async function POST(req: Request) {
     open.docs.forEach((d) => tx.update(d.ref, { status: 'claimed', claimedBy: uid, claimedAt: FieldValue.serverTimestamp() }));
     tx.delete(claimRef);
     const orders = open.docs.map((d) => String(d.data().orderId || d.id));
-    return { status: 200, body: { ok: true, plan }, orders, attribution };
+    return { switchId, status: 200, body: { ok: true, plan }, orders, attribution };
   });
+
+  const {switchId} = result;
+  if (switchId) after(async () => { await runSwitch(db, switchId); });
 
   // Boas-vindas (uma vez): a compra foi resgatada e o plano ativou.
   if (result.status === 200) await syncBusinessesPlan(uid);

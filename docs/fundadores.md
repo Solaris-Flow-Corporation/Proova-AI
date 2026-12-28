@@ -32,10 +32,22 @@ Compile tests/founders.test.ts com TypeScript em CommonJS, target ES2019, esModu
 
 ## Renovações, trocas e conferência do valor
 
-A renovação precisa corresponder à assinatura e ao plano da conta. Uma compra aprovada que substitui a assinatura encerra o vínculo anterior. O cancelamento, o estorno e o chargeback bloqueiam eventos posteriores da assinatura encerrada, mesmo sem o ID da oferta. O usuário continua contando entre os 100 fundadores históricos. Uma troca no Proova não cancela cobranças na Cakto. Confira o encerramento da assinatura antiga na plataforma de pagamento.
+A renovação precisa corresponder à assinatura e ao plano da conta. Uma compra aprovada que substitui a assinatura encerra o vínculo anterior. O cancelamento, o estorno e o chargeback bloqueiam eventos posteriores da assinatura encerrada, mesmo sem o ID da oferta. O usuário continua contando entre os 100 fundadores históricos. O cancelamento na Cakto depende da integração abaixo.
 
 No Firestore, confira o campo `priceAlert` dos documentos em `payment_events` e o aviso `[cakto] conferir valor de fundador` nos logs do servidor. Os valores são registrados em centavos. `missing_amount` indica valor ausente ou ilegível. `founder_price_mismatch` indica divergência de moeda ou de valor. Compare o pedido na Cakto antes de agir. O aviso não bloqueia o plano nem altera a cobrança.
 
 O valor esperado é o preço anunciado do plano salvo na adesão. Para registros anteriores sem esse campo, usa-se o preço de fundador do catálogo. Comparamos o valor cobrado com esse preço, aceitando juros discriminados e eventual acréscimo de R$ 0,99 quando explícito em `charged_fees`. Não deduzimos `fees`, que inclui custos do vendedor. Para parcelamento inteligente, usamos o total informado em `smart_installment.plan_amount`.
 
 Confira também eventos com resultado `mismatch` (assinatura ou plano divergente), `missing_id` (identificação insuficiente) ou `closed` (vínculo encerrado). Mantenha os IDs das ofertas configurados após encerrar a campanha.
+
+## Cancelar a assinatura anterior após uma troca
+
+1. Em [Integrações → Cakto API](https://app.cakto.com.br/dashboard/cakto-api), crie uma chave com `read orders`, `read subscriptions` e `write subscriptions`.
+2. Configure `CAKTO_CLIENT_ID`, `CAKTO_CLIENT_SECRET` e `CAKTO_AUTO_CANCEL_PREVIOUS=true` na Vercel somente em Production e faça um novo deploy. Mantenha `CAKTO_WEBHOOK_SECRET` e os identificadores dos planos. Use o mesmo `CRON_SECRET` na Vercel e no GitHub Actions. Nunca use prefixo NEXT_PUBLIC nessas credenciais.
+3. Confira o workflow **Conferir trocas de assinatura Cakto**. Ele chama a rota autenticada a cada meia hora e aceita execução manual. A execução manual também processa trocas reais pendentes.
+
+A integração começa desligada. Só novas trocas entre planos pagos com `purchase_approved` geram tarefas, inclusive quando a compra é resgatada por código. Não varre assinaturas antigas. Renovações, compras do mesmo plano e reenvios não disparam cancelamento. Desativar a campanha de fundadores não desativa esta integração.
+
+Após gravar a troca, o servidor consulta a Cakto e exige pedido de origem pago, nova assinatura ativa e mais recente, planos e e-mails correspondentes. Antes do cancelamento imediato e definitivo, confere novamente o vínculo da conta. A requisição é reservada uma única vez e o resultado é consultado na Cakto. Em caso de demora ou falha transitória, são feitas até três verificações no total. Após a reserva, mesmo se a resposta se perder, só são feitas consultas.
+
+No Firestore, confira `cakto_switches`. O estado `done` indica encerramento confirmado, `pending` indica verificação pendente e `review` exige intervenção. Para `review`, há também um evento `cakto_switch_review` em `payment_events` e um erro nos logs da Vercel. Confira os IDs `previous` e `subscription` na Cakto, o titular e o pagamento antes de encerrar manualmente qualquer recorrência. Uma pendência pode deixar duas cobranças ativas. Para pausar o processamento, defina o sinalizador como `false` e faça novo deploy. Tarefas pendentes voltam a ser verificadas ao reativar.

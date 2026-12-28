@@ -186,6 +186,11 @@ export default function PricingPage() {
       router.push('/signup');
       return;
     }
+    const currentPlan = status === 'pro' ? 'enterprise' : status;
+    if (['starter', 'gold', 'enterprise'].includes(currentPlan) && currentPlan !== plan.id) {
+      const benefit = state.badge ? ' O preço de fundador da assinatura anterior não será transferido.' : '';
+      if (!window.confirm('Após a confirmação do pagamento, o novo plano substituirá o atual e a assinatura anterior poderá ser cancelada imediatamente.' + benefit + ' Confira o cancelamento na Cakto para evitar cobranças em duplicidade. Continuar?')) return;
+    }
     if (!promo && expectedDeal && !window.confirm('O desconto não está disponível. Deseja seguir com o preço normal exibido?')) return;
     setBusy(true);
     setNotice('');
