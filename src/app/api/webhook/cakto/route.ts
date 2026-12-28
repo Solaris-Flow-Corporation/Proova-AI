@@ -1,3 +1,4 @@
+import { queueSwitch, runSwitch } from '@/lib/billing/switches';
 import { after } from 'next/server';
 import { metaPurchase } from '@/lib/meta-purchase';
 import { paymentOrigin } from '@/lib/attribution';
@@ -28,7 +29,7 @@ async function recordPendingPlan(db: Firestore, event: string, data: any, email:
     const ref = id ? col.doc(id) : col.doc();
     await ref.create({
       attribution: paymentOrigin(null, data),
-      email, plan, subscription: String(data.subscription?.id || ''), productName: data.product?.name || null, orderId: data.id || null,
+      event, email, plan, subscription: String(data.subscription?.id || ''), productName: data.product?.name || null, orderId: data.id || null,
       status: 'open', createdAt: FieldValue.serverTimestamp(),
     }).catch((e: any) => { if (e?.code !== 6) throw e; }); // 6 = já existe (reenvio da Cakto)
     return 'pending_claim';
@@ -173,8 +174,17 @@ export async function POST(request: Request) {
             ...update,
             ...(binding.plan !== decision.plan && {planActivatedAt: FieldValue.serverTimestamp()}),
           });
-          return {payment, blocked, expected: typeof recorded === 'string' ? undefined : recorded.priceCents};
+          const switchId = blocked ? undefined : queueSwitch(tx, db, event, {
+            uid:account.id, previous:binding.subscription, previousPlan:binding.plan,
+            previousEmails:[latest.get('email') || '', latest.get('billingEmail') || ''],
+            email:[latest.get('email'), latest.get('billingEmail')].some(value =>
+              value && String(value).trim().toLowerCase() === email?.toLowerCase()) ? email || '' : '',
+            order, subscription, plan:decision.plan,
+          });
+          return {payment, blocked, switchId, expected: typeof recorded === 'string' ? undefined : recorded.priceCents};
         });
+        const {switchId} = result;
+        if (switchId) after(async () => { await runSwitch(db, switchId); });
         founderResult = result.payment;
         if (founderResult === 'renewed') alert = priceAlert(data, decision.plan, result.expected);
         if (founderResult === 'duplicate' && current === decision.plan) {
