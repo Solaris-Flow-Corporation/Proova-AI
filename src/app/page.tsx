@@ -553,7 +553,7 @@ function PricingSection({ retry }: { retry: () => void }) {
         "Tudo do plano mensal",
         "Cobrança recorrente anual",
         ...(prices ? [promo ? "Economia de R$ 98,89 em relação a 12 mensalidades" : "Economia de R$ 179,89 em relação a 12 mensalidades"] : []),
-        "Preço travado por 12 meses",
+        ...(prices ? [prices.yearly.original ? "Preço fundador enquanto a mesma assinatura permanecer ativa" : "Preço travado por 12 meses"] : []),
       ],
     },
   ];
