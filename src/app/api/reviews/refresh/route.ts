@@ -45,7 +45,7 @@ async function handleRefresh(req: Request, statusOnly: boolean) {
   try {
     const result = statusOnly
       ? { started: false, lastAt: user.lastReviewSyncAt?.toMillis?.() ?? 0 }
-      : await startSyncForBusiness(owned.id, user.googlePlaceId, !user.reviewsBackfilled, 'manual');
+      : await startSyncForBusiness(owned.id, 'manual');
     const now = Date.now();
     const nextAt = nextSearchAt(result.lastAt, 'manual');
     const timing = { lastAt: result.lastAt, nextAt, now };

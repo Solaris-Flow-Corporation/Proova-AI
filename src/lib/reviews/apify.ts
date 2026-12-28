@@ -84,12 +84,13 @@ export async function startApifyRun(opts: RunOptions): Promise<{ runId: string }
   const { body, webhooks } = buildRunRequest(opts);
   const res = await fetch(`${API}/actors/${ACTOR}/runs?webhooks=${encodeURIComponent(webhooks)}`, {
     method: 'POST',
+    signal: AbortSignal.timeout(10000),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` },
     body: JSON.stringify(body),
   });
   if (!res.ok) {
     const message = `Apify ${res.status}: ${(await res.text()).slice(0, 200)}`;
-    if (res.status >= 400 && res.status < 500) throw new ApifyRejectedError(message);
+    if (res.status >= 400 && res.status < 500 && res.status !== 408) throw new ApifyRejectedError(message);
     throw new Error(message);
   }
   const json = await res.json();

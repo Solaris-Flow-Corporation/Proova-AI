@@ -1,3 +1,4 @@
+import { eligible, REVIEW_QUEUE, scheduledAt } from './queue';
 import { nextSearchAt, reviewDay } from './refresh-window';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { timingSafeEqual } from 'node:crypto';
@@ -26,49 +27,73 @@ function appUrl(): string {
 }
 
 /** Inicia a busca na Apify para uma empresa. O resultado volta pelo webhook. */
-export async function startSyncForBusiness(businessId: string, placeId: string, firstTime: boolean, mode: 'manual' | 'automatic') {
+export async function startSyncForBusiness(businessId: string, mode: 'manual' | 'automatic') {
   const secret = process.env.APIFY_WEBHOOK_SECRET;
-  if (!secret) throw new Error('APIFY_WEBHOOK_SECRET não configurado.');
-  const webhookUrl = `${appUrl()}/api/webhooks/apify?biz=${encodeURIComponent(businessId)}&secret=${encodeURIComponent(secret)}`;
   const db = adminDb();
   const ref = db.doc(`businesses/${businessId}`);
   // Documento privado, separado do perfil público. Buscas manuais não alteram a cota.
   const quota = db.doc(`rate_limits/auto_reviews_${businessId}`);
   // O cron e o botão disputam a mesma reserva. A transação pode ser repetida pelo Firestore.
+  const task = db.collection(REVIEW_QUEUE).doc(businessId);
   const slot = await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
-    if (!snap.exists) throw new Error('Empresa não encontrada.');
+    const now = Date.now();
     const previous = snap.get('lastReviewSyncAt') as Timestamp | undefined;
     const lastAt = previous?.toMillis() ?? 0;
-    const now = Date.now();
-    if (now < nextSearchAt(lastAt, mode)) return { started: false as const, lastAt };
+    const skip = { started: false as const, lastAt };
     if (mode === 'automatic') {
+      const job = await tx.get(task);
+      if (!job.exists || job.get('dueAt').toMillis() > now) return skip;
+      if (!eligible(snap.data())) {
+        tx.delete(task);
+        return skip;
+      }
       const day = reviewDay(now);
-      if ((await tx.get(quota)).get('day') === day) return { started: false as const, lastAt };
+      const used = (await tx.get(quota)).get('day') === day;
+      if (used || now < nextSearchAt(lastAt, mode)) {
+        const due = used ? scheduledAt(businessId, now, true, lastAt) : nextSearchAt(lastAt, mode);
+        tx.update(task, {dueAt:Timestamp.fromMillis(due)});
+        return skip;
+      }
+      // A próxima data, a cota e o intervalo são reservados na mesma transação.
+      tx.update(task, {
+        dueAt:Timestamp.fromMillis(scheduledAt(businessId, now, true, now)),
+        attemptedAt:Timestamp.fromMillis(now), runId:FieldValue.delete(), status:'reserved',
+      });
       tx.set(quota, { day, expireAt: new Date(now + 48 * 3600000) });
     }
+    if (mode === 'manual' && (!eligible(snap.data()) || now < nextSearchAt(lastAt, mode))) return skip;
     tx.update(ref, { lastReviewSyncAt: Timestamp.fromMillis(now) });
-    return { started: true as const, lastAt: now, previous };
+    return { started: true as const, lastAt: now, previous, placeId: snap.get('googlePlaceId'), firstTime: !snap.get('reviewsBackfilled') };
   });
   if (!slot.started) return slot;
 
   let runId: string;
   try {
+    if (!secret) throw new ApifyRejectedError('APIFY_WEBHOOK_SECRET não configurado.');
+    const webhookUrl = `${appUrl()}/api/webhooks/apify?biz=${encodeURIComponent(businessId)}&secret=${encodeURIComponent(secret)}`;
     const run = await startApifyRun({
-      placeId,
+      placeId:slot.placeId,
       webhookUrl,
       maxReviews: MAX_NEW_PER_RUN,
-      startDate: firstTime ? '30 days' : '3 days',
+      startDate: slot.firstTime ? '30 days' : '3 days',
     });
     runId = run.runId;
   } catch (error) {
     // Em timeout ou erro 5xx, o Apify pode ter aceitado a execução. Evita repetir a cobrança.
-    if (mode === 'automatic' && !(error instanceof ApifyRejectedError)) throw error;
-    // Restaura a busca anterior apenas se esta ainda for a reserva vigente.
+    if (mode === 'manual' && !(error instanceof ApifyRejectedError)) throw error;
     await db.runTransaction(async tx => {
       const current = (await tx.get(ref)).get('lastReviewSyncAt');
       if (current?.toMillis() === slot.lastAt) {
-        if (mode === 'automatic') tx.delete(quota);
+        if (mode === 'automatic') {
+          const job = await tx.get(task);
+          if (!(error instanceof ApifyRejectedError)) {
+            if (job.exists) tx.update(task, {status:'unconfirmed'});
+            return;
+          }
+          tx.delete(quota);
+          if (job.exists) tx.update(task, {status:'rejected', dueAt:Timestamp.fromMillis(Date.now()+3600000)});
+        }
         tx.update(ref, { lastReviewSyncAt: slot.previous ?? FieldValue.delete() });
       }
     });
@@ -76,6 +101,7 @@ export async function startSyncForBusiness(businessId: string, placeId: string, 
   }
   try {
     await ref.update({ lastReviewRunId: runId });
+    if (mode === 'automatic') await task.update({status:'started', runId});
   } catch (error) {
     console.error('[reviews] Falha ao registrar busca iniciada', businessId, runId, error);
   }
