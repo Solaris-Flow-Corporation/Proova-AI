@@ -62,7 +62,10 @@ const PAID = ['paid', 'approved', 'authorized'];
 
 /** Decide o que fazer com o plano do usuário a partir do evento. `currentStatus` = plano atual dele. */
 export function decide(event: string, data: Json, currentStatus: string | undefined, env: Record<string, string | undefined> = process.env): Decision {
-  const plan = resolvePlan(data, env);
+  return decidePlan(event, data, currentStatus, resolvePlan(data, env));
+}
+
+export function decidePlan(event: string, data: Json, currentStatus: string | undefined, plan: Plan | null): Decision {
   if (!plan) return { action: 'ignore', reason: 'produto_desconhecido' };
 
   switch (event) {
@@ -71,7 +74,9 @@ export function decide(event: string, data: Json, currentStatus: string | undefi
         ? { action: 'activate', plan }
         : { action: 'ignore', reason: 'compra_nao_paga' };
     case 'subscription_renewed':
-      return { action: 'activate', plan };
+      return data.status && !PAID.includes(String(data.status).toLowerCase())
+        ? { action: 'ignore', reason: 'renovacao_nao_paga' }
+        : { action: 'activate', plan };
     case 'refund':
     case 'chargeback':
     case 'subscription_canceled':

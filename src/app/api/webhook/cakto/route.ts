@@ -7,8 +7,9 @@ import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
 import { safeEqual } from '@/lib/safe-equal';
-import { identity, recordFounder } from '@/lib/billing/founders';
-import { customerOf, decide, resolvePlan, founderPlan } from '@/lib/billing/cakto';
+import { priceAlert } from '@/lib/billing/founder-price';
+import { identity, recordFounder, ledgerPath, readLedger, closedRef } from '@/lib/billing/founders';
+import { customerOf, decide, decidePlan, resolvePlan, founderPlan } from '@/lib/billing/cakto';
 
 export const maxDuration = 30;
 
@@ -27,14 +28,14 @@ async function recordPendingPlan(db: Firestore, event: string, data: any, email:
     const ref = id ? col.doc(id) : col.doc();
     await ref.create({
       attribution: paymentOrigin(null, data),
-      email, plan, productName: data.product?.name || null, orderId: data.id || null,
+      email, plan, subscription: String(data.subscription?.id || ''), productName: data.product?.name || null, orderId: data.id || null,
       status: 'open', createdAt: FieldValue.serverTimestamp(),
     }).catch((e: any) => { if (e?.code !== 6) throw e; }); // 6 = já existe (reenvio da Cakto)
     return 'pending_claim';
   }
   if (['refund', 'chargeback', 'subscription_canceled'].includes(event)) {
     const open = await col.where('email', '==', email).where('plan', '==', plan).where('status', '==', 'open').get();
-    await Promise.all(open.docs.map((d) => d.ref.update({ status: 'canceled', canceledAt: FieldValue.serverTimestamp() })));
+    await Promise.all(open.docs.filter(d => !d.get("subscription") || d.get("subscription") === String(data.subscription?.id || "")).map((d) => d.ref.update({ status: 'canceled', canceledAt: FieldValue.serverTimestamp() })));
   }
   return null;
 }
@@ -65,7 +66,10 @@ export async function POST(request: Request) {
   const { email, uid } = customerOf(data);
   const db = adminDb();
 
+  let subscription = String(data.subscription?.id || '').trim();
+  const order = String(data.id || data.refId || '').trim();
   const special = founderPlan(data);
+  let alert: ReturnType<typeof priceAlert> = null;
   const terminal = ['refund', 'chargeback', 'subscription_canceled'].includes(event);
   let founderResult: string | null = null;
   let outcome = 'ignored';
@@ -92,36 +96,65 @@ export async function POST(request: Request) {
       else if (q.size > 1) reason = 'email_duplicado';
     }
 
-    const sale = special && {
-      who: identity(userRef?.id || null, email), plan: special, event,
-      order: String(data.id || data.refId || ''), subscription: String(data.subscription?.id || ''),
-    };
+    if (terminal && !subscription && order) {
+      const book = readLedger((await db.doc(ledgerPath).get()).data());
+      subscription = book.members.find(m => m.order === order)?.subscription || '';
+    }
+    // A assinatura identifica a conta mesmo quando a Cakto omite a oferta ou o e-mail.
+    if (subscription && (terminal || event === 'subscription_renewed')) {
+      const matches = await db.collection('users').where('caktoSubscriptionId', '==', subscription).limit(2).get();
+      if (matches.size === 1) userRef = matches.docs[0].ref;
+      if (matches.size > 1) return NextResponse.json({ received:true, outcome:'assinatura_duplicada' });
+    }
+    const profile = userRef ? (await userRef.get()).data() : undefined;
+    const current = profile?.membershipStatus as string | undefined;
+    let plan = resolvePlan(data);
+    if (!plan && subscription && (terminal || event === 'subscription_renewed')) {
+      if (String(profile?.caktoSubscriptionId) === subscription &&
+          (current === 'starter' || current === 'gold' || current === 'enterprise')) plan = current;
+      else plan = readLedger((await db.doc(ledgerPath).get()).data()).members.find(m => m.subscription === subscription)?.plan ?? null;
+    }
+    // Um cancelamento pode chegar antes da aprovação, sem dados do produto.
+    if (terminal && !plan && subscription) {
+      await db.runTransaction(async tx => {
+        const ref = db.doc(ledgerPath);
+        const book = readLedger((await tx.get(ref)).data());
+        const member = book.members.find(m => m.subscription === subscription);
+        if (member) {
+          member.active = false;
+          tx.set(ref, book);
+        }
+        tx.set(closedRef(db, 'sub:' + subscription), {event});
+      });
+    }
+    const sale = plan && { who: identity(userRef?.id || null, email), plan, event, order, subscription };
+    const decision = decidePlan(event, data, current, plan);
+    if (special && decision.action === 'activate') alert = priceAlert(data, special);
     if (!userRef) {
       outcome = 'unmatched';
       reason = reason || 'usuario_nao_encontrado';
-      if (reason === 'usuario_nao_encontrado' && email) {
-        if (sale && (decide(event, data, undefined).action === 'activate' || terminal)) {
-          founderResult = await db.runTransaction(tx => recordFounder(tx, db, sale));
+      if (reason === 'usuario_nao_encontrado' && (email || terminal)) {
+        if (sale && (decision.action === 'activate' || terminal)) {
+          const result = await db.runTransaction(tx => recordFounder(tx, db, sale, {promotional: !!special}));
+          founderResult = typeof result === 'string' ? result : result.result;
+          if (typeof result !== 'string') alert = priceAlert(data, sale.plan, result.priceCents);
         }
-        const pendingOutcome = founderResult === 'closed' ? null : await recordPendingPlan(db, event, data, email.toLowerCase());
-        if (pendingOutcome) outcome = pendingOutcome;
+        if (email && !['closed', 'missing_id', 'mismatch'].includes(founderResult || '')) {
+          const pendingOutcome = await recordPendingPlan(db, event, data, email.toLowerCase());
+          if (pendingOutcome) outcome = pendingOutcome;
+        }
       }
     } else {
       matchedUid = userRef.id;
-      const profile = (await userRef.get()).data();
-      const current = profile?.membershipStatus as string | undefined;
       attribution = paymentOrigin(profile?.paymentAttribution ?? profile?.attribution, data);
-      const decision = decide(event, data, current);
 
-      if (decision.action === 'activate') {
+      if (decision.action === 'activate' && sale) {
         const update: Record<string, unknown> = {
           membershipStatus: decision.plan,
           ...(attribution && { paymentAttribution: attribution }),
           planUpdatedAt: FieldValue.serverTimestamp(),
         };
-        // Início do plano atual (base da garantia de 7 dias). Renovação do mesmo plano não reinicia.
-        if (current !== decision.plan) update.planActivatedAt = FieldValue.serverTimestamp();
-        if (data.subscription?.id) update.caktoSubscriptionId = data.subscription.id;
+        if (subscription) update.caktoSubscriptionId = subscription;
         // Próxima cobrança (base dos avisos de renovação): data informada pela Cakto ou, na falta dela, hoje + período.
         const sub = data.subscription || {};
         const next = sub.next_payment_date ? new Date(sub.next_payment_date) : null;
@@ -129,36 +162,46 @@ export async function POST(request: Request) {
         if (next && !isNaN(next.getTime()) && next.getTime() > Date.now()) update.planRenewsAt = Timestamp.fromDate(next);
         else if (period > 0) update.planRenewsAt = Timestamp.fromMillis(Date.now() + period * 86400000);
         else update.planRenewsAt = FieldValue.delete();
-        if (sale) {
-          const account = userRef;
-          founderResult = await db.runTransaction(async tx => {
-            const result = await recordFounder(tx, db, sale);
-            if (result !== 'closed' && result !== 'duplicate') tx.update(account, update);
-            return result;
+        const account = userRef;
+        const result = await db.runTransaction(async tx => {
+          const latest = await tx.get(account);
+          const binding = {plan: String(latest.get('membershipStatus')), subscription: String(latest.get('caktoSubscriptionId') || '')};
+          const recorded = await recordFounder(tx, db, sale, {promotional: !!special, current: binding});
+          const payment = typeof recorded === 'string' ? recorded : recorded.result;
+          const blocked = ['closed','duplicate','mismatch','missing_id'].includes(payment);
+          if (!blocked) tx.update(account, {
+            ...update,
+            ...(binding.plan !== decision.plan && {planActivatedAt: FieldValue.serverTimestamp()}),
           });
-        } else await userRef.update(update);
+          return {payment, blocked, expected: typeof recorded === 'string' ? undefined : recorded.priceCents};
+        });
+        founderResult = result.payment;
+        if (founderResult === 'renewed') alert = priceAlert(data, decision.plan, result.expected);
         if (founderResult === 'duplicate' && current === decision.plan) {
           await syncBusinessesPlan(userRef.id);
           await sendWelcomeEmailOnce(userRef, decision.plan);
         }
-        if (founderResult === 'closed' || founderResult === 'duplicate') {
-          return NextResponse.json({ received: true, outcome: founderResult });
+        if (result.blocked) {
+          outcome = result.payment;
+          reason = decision.plan;
+        } else {
+          await syncBusinessesPlan(userRef.id);
+          outcome = 'activated';
+          const accountId = userRef.id;
+          after(() => metaPurchase(db, accountId, profile?.email, event, data)
+            .catch(() => console.error('[meta] Falha ao enviar Purchase')));
+          await sendWelcomeEmailOnce(userRef, decision.plan);
+          reason = decision.plan;
         }
-        await syncBusinessesPlan(userRef.id);
-        outcome = 'activated';
-        const accountId = userRef.id;
-        after(() => metaPurchase(db, accountId, profile?.email, event, data)
-          .catch(() => console.error('[meta] Falha ao enviar Purchase')));
-        await sendWelcomeEmailOnce(userRef, decision.plan);
-        reason = decision.plan;
       } else if (decision.action === 'deactivate') {
         const account = userRef;
         const changed = await db.runTransaction(async tx => {
           const latest = await tx.get(account);
-          if (sale) await recordFounder(tx, db, sale);
-          const subscription = latest.get('caktoSubscriptionId');
+          const currentId = String(latest.get('caktoSubscriptionId') || '');
+          if (currentId === subscription && latest.get('membershipStatus') !== decision.plan) return false;
+          if (sale) await recordFounder(tx, db, sale, {promotional: !!special});
           if (latest.get('membershipStatus') !== decision.plan ||
-              (subscription && data.subscription?.id && String(subscription) !== String(data.subscription.id))) return false;
+              (currentId && currentId !== subscription)) return false;
           tx.update(account, { membershipStatus: 'expired', planUpdatedAt: FieldValue.serverTimestamp(), planRenewsAt: FieldValue.delete() });
           return true;
         });
@@ -171,8 +214,10 @@ export async function POST(request: Request) {
         outcome = 'deactivated';
         reason = decision.plan;
       } else {
-        if (sale && terminal) await db.runTransaction(tx => recordFounder(tx, db, sale));
-        reason = decision.reason;
+        if (sale && terminal && (!subscription || String(profile?.caktoSubscriptionId) !== subscription)) {
+          await db.runTransaction(tx => recordFounder(tx, db, sale, {promotional: !!special}));
+        }
+        reason = decision.action === 'ignore' ? decision.reason : 'produto_desconhecido';
       }
     }
   } catch (err) {
@@ -181,6 +226,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'processing failed' }, { status: 500 });
   }
 
+  if (alert) console.warn('[cakto] conferir valor de fundador', data.id, alert);
   if (founderResult === 'review') console.error('[cakto] revisar pagamento promocional fora do limite ou campanha inativa', data.id);
   // Registro para o painel admin (sem o segredo).
   const { secret: _secret, ...safePayload } = payload;
@@ -193,6 +239,7 @@ export async function POST(request: Request) {
     outcome,
     reason,
     founderResult,
+    ...(alert && {priceAlert: alert}),
     attribution,
     payload: safePayload,
     createdAt: FieldValue.serverTimestamp(),

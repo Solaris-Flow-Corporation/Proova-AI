@@ -1,7 +1,7 @@
 import type { CampaignState } from './read-campaign';
 import { PLAN_PRICE } from './pp-plans';
+import { founderCents } from './billing/founder-price';
 
-const founderPrices = { starter: 'R$ 19,99', monthly: 'R$ 49,49', yearly: 'R$ 494,99' };
 export const selection = { starter: 'starter', monthly: 'gold', yearly: 'enterprise' } as const;
 
 export type PlanPrice = {
@@ -19,7 +19,7 @@ export function planPrices(state: CampaignState | null) {
   function offer(key: keyof typeof PLAN_PRICE): PlanPrice {
     const regular = PLAN_PRICE[key];
     if (!promo && badge !== selection[key]) return { price: regular, original: null, discount: 0 };
-    return { price: founderPrices[key], original: regular, discount: key === 'starter' ? 20 : 45 };
+    return { price: 'R$ ' + (founderCents[selection[key]] / 100).toFixed(2).replace('.', ','), original: regular, discount: key === 'starter' ? 20 : 45 };
   }
   return { promo, starter: offer('starter'), monthly: offer('monthly'), yearly: offer('yearly') };
 }

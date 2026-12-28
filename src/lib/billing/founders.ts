@@ -1,4 +1,5 @@
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import { founderCents } from './founder-price';
 import { createHash } from 'node:crypto';
 import { founderKeys, type Plan } from './cakto';
 
@@ -33,7 +34,7 @@ export function identity(uid: string | null, email?: string | null) {
   return { uid: uid ? key(uid) : '', email: email ? key(email.trim().toLowerCase()) : '' };
 }
 type Identity = ReturnType<typeof identity>;
-type Member = Identity & {plan: Plan; subscription: string; order: string; active: boolean};
+type Member = Identity & {plan: Plan; subscription: string; order: string; active: boolean; priceCents?: number};
 type Hold = Identity & {until: number; plan: Plan};
 export type Ledger = {members: Member[]; holds: Hold[]};
 export function readLedger(data?: Partial<Ledger>, now = Date.now()): Ledger {
@@ -46,7 +47,7 @@ export function summary(book: Ledger, who?: Identity, billingEmail?: string, sub
   const reserved = book.holds.some(h => who && same(h, who));
   const enabled = Boolean(offers()) && count < LIMIT && !member;
   return {count, enabled, available: enabled && (reserved || count + book.holds.length < LIMIT),
-    badge: member?.active && (!subscription || !member.subscription || subscription === member.subscription) ? member.plan : null};
+    badge: member?.active && member.subscription && (subscription === undefined || subscription === member.subscription) ? member.plan : null};
 }
 export function reserve(book: Ledger, who: Identity, plan: Plan, now = Date.now()) {
   if (!summary(book, who).available) return false;
@@ -65,28 +66,92 @@ export function applyPayment(book: Ledger, payment: Payment) {
     return 'no_new_seat';
   }
   if (previous) return 'duplicate';
-  if (!who.email && !who.uid) return 'review';
+  if (!subscription || (!who.email && !who.uid)) return 'review';
   if (book.members.some(m => same(m, who))) return 'returning';
   const held = book.holds.some(h => same(h, who) && h.plan === plan);
   if ((!offers() && !held) || book.members.length >= LIMIT) return 'review';
   book.holds = book.holds.filter(h => !same(h, who));
-  book.members.push({...who, plan, order, subscription, active: true});
+  book.members.push({...who, plan, order, subscription, active: true, priceCents: founderCents[plan]});
   return 'accepted';
 }
 
-// Serializa confirmação e alteração do plano. Eventos terminais impedem reativação por reenvio.
-export async function recordFounder(tx: Transaction, db: Firestore, payment: Payment) {
+type Context = {
+  promotional: boolean;
+  current?: { plan: string; subscription: string };
+};
+
+export function closedRef(db: Firestore, id: string) {
+  return db.doc(ledgerPath).collection('closed').doc(key(id));
+}
+
+// Uma compra substitui o vínculo anterior. A vaga histórica continua ocupada.
+export function retirePrevious(tx: Transaction, db: Firestore, book: Ledger, who: Identity,
+  previous: string, subscription: string, plan: Plan) {
+  if (previous && previous !== subscription) tx.set(closedRef(db, 'sub:' + previous), {event:'replaced'});
+  let changed = false;
+  for (const m of book.members) {
+    if (!m.active || !(same(m, who) || (previous && m.subscription === previous))) continue;
+    if (m.subscription === subscription && m.plan === plan) continue;
+    m.active = false;
+    changed = true;
+    if (m.order) tx.set(closedRef(db, 'order:' + m.order), {event:'replaced'});
+    if (m.subscription && m.subscription !== subscription)
+      tx.set(closedRef(db, 'sub:' + m.subscription), {event:'replaced'});
+  }
+  if (changed) tx.set(db.doc(ledgerPath), book);
+}
+
+// Toda oferta passa pelas mesmas travas, mesmo quando o evento omite data.offer.
+export async function recordFounder(tx: Transaction, db: Firestore, payment: Payment,
+  context: Context = {promotional: true}) {
   const campaign = db.doc(ledgerPath);
-  const {order, subscription, event} = payment;
-  const ids = [order && 'order:' + order, subscription && 'sub:' + subscription].filter(Boolean);
-  if (!ids.length) throw new Error('Cakto sem identificador de pedido ou assinatura');
-  const closed = ids.map(id => campaign.collection('closed').doc(key(id)));
-  const [state, ...stops] = await tx.getAll(campaign, ...closed);
+  const {order, subscription, event, plan, who} = payment;
+  const {current, promotional} = context;
   const ending = ['refund','chargeback','subscription_canceled'].includes(event);
+  const ids = [order && 'order:' + order, subscription && 'sub:' + subscription].filter(Boolean);
+  if (!ids.length) return 'missing_id';
+  const closed = ids.map(id => closedRef(db, id));
+  const [state, ...stops] = await tx.getAll(campaign, ...closed);
   if (!ending && stops.some(s => s.exists)) return 'closed';
   const book = readLedger(state.data());
+  const member = book.members.find(m => subscription ? m.subscription === subscription : m.order === order);
+
+  if (ending) {
+    for (const ref of closed) tx.set(ref, {event});
+    if (member) {
+      member.active = false;
+      if (!subscription && member.subscription) tx.set(closedRef(db, 'sub:' + member.subscription), {event});
+      tx.set(campaign, book);
+    }
+    return 'no_new_seat';
+  }
+  if (member && member.uid && who.uid && member.uid !== who.uid) return 'mismatch';
+  if (event === 'subscription_renewed') {
+    // Resgates antigos podem não ter o ID no perfil. Só recupera o vínculo
+    // se o livro já associava a assinatura ativa à mesma conta e ao mesmo plano.
+    const legacy = current && !current.subscription && member?.active && same(member, who) && member.plan === plan;
+    if (!subscription || (current && ((!legacy && current.subscription !== subscription) || current.plan !== plan)))
+      return 'mismatch';
+    if (member?.active && member.plan === plan) return {result: 'renewed', priceCents: member.priceCents ?? founderCents[plan]} as const;
+    if (promotional && member) return 'closed';
+    return promotional ? 'review' : 'regular';
+  }
+  if (event !== 'purchase_approved') return 'mismatch';
+  if (!subscription && (promotional || current?.subscription)) return 'missing_id';
+  if (member && order && member.order === order) return 'duplicate';
+  if (member && !member.active && member.plan === plan && promotional) return 'closed';
+  if (member && member.active && member.plan === plan && promotional) return 'duplicate';
+  // Um reenvio da compra não pode substituir outra assinatura contratada depois.
+  if (order) {
+    const seen = campaign.collection('orders').doc(key(order));
+    const [prior] = await tx.getAll(seen);
+    if (prior.exists) return 'duplicate';
+    tx.set(seen, {plan, subscription});
+  }
+  if (current) retirePrevious(tx, db, book, who, current.subscription, subscription, plan);
+  if (!promotional) return 'regular';
+  if (member) return 'returning';
   const result = applyPayment(book, payment);
-  if (ending) for (const ref of closed) tx.set(ref, {event});
-  if (ending || result === 'accepted') tx.set(campaign, book);
+  if (result === 'accepted') tx.set(campaign, book);
   return result;
 }
