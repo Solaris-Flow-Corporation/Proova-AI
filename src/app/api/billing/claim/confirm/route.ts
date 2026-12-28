@@ -1,3 +1,5 @@
+import { closedRef, identity, ledgerPath, readLedger, retirePrevious } from '@/lib/billing/founders';
+import type { Plan } from '@/lib/billing/cakto';
 import { paymentOrigin } from '@/lib/attribution';
 import { NextResponse } from 'next/server';
 import { syncBusinessesPlan } from '@/lib/business-plan-sync';
@@ -37,16 +39,25 @@ export async function POST(req: Request) {
     if (open.empty) return { status: 404, body: { error: 'sem_compra' } };
 
     const newest = [...open.docs].sort((a, b) => (b.data().createdAt?.toMillis?.() ?? 0) - (a.data().createdAt?.toMillis?.() ?? 0))[0];
-    const claimed = newest.data().plan as string;
+    const claimed = newest.data().plan as Plan;
     // Nunca rebaixa: se a conta já tem um plano igual ou maior, mantém o atual.
-    const rank: Record<string, number> = { base: 0, lead: 0, gold: 1, enterprise: 2 };
+    const rank: Record<string, number> = { base: 0, lead: 0, starter: 1, gold: 2, enterprise: 3 };
     const profile = (await tx.get(userRef)).data();
     const current = (profile?.membershipStatus as string | undefined) || 'base';
     const attribution = paymentOrigin(profile?.paymentAttribution ?? profile?.attribution ?? newest.data().attribution, {});
     const plan = (rank[current] ?? 0) >= (rank[claimed] ?? 0) && current !== 'trial' ? current : claimed;
 
+    const subscription = String(newest.get('subscription') || '');
+    const previous = String(profile?.caktoSubscriptionId || '');
+    const bind = plan === claimed && subscription && (plan !== current || !previous || subscription === previous);
+    if (bind) {
+      const [stop, ledger] = await tx.getAll(closedRef(db, 'sub:' + subscription), db.doc(ledgerPath));
+      if (stop.exists) return { status: 409, body: { error: 'assinatura_encerrada' } };
+      retirePrevious(tx, db, readLedger(ledger.data()), identity(uid, profile?.email), previous, subscription, claimed);
+    }
     const update: Record<string, unknown> = {
       membershipStatus: plan,
+      ...(bind && { caktoSubscriptionId: subscription }),
       ...(attribution && { paymentAttribution: attribution }),
       planUpdatedAt: FieldValue.serverTimestamp(),
       ...(plan !== current ? { planActivatedAt: FieldValue.serverTimestamp() } : {}),

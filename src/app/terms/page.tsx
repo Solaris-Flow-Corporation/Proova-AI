@@ -64,7 +64,7 @@ export default function TermsPage() {
               <Scale className="w-3.5 h-3.5" /> Acordo de Serviço
            </div>
            <h1 className="text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase leading-tight">Termos de Uso</h1>
-           <p className="text-muted-foreground font-medium text-sm md:text-lg">Regras e diretrizes para o uso da plataforma Proova AI. Última atualização: 20 de dezembro de 2026.</p>
+           <p className="text-muted-foreground font-medium text-sm md:text-lg">Regras e diretrizes para o uso da plataforma Proova AI. Última atualização: 28 de dezembro de 2026.</p>
         </section>
 
         <div className="grid gap-6">
@@ -158,7 +158,13 @@ export default function TermsPage() {
             </CardHeader>
             <CardContent className="p-6 md:p-8 pt-0">
               <p className="text-sm md:text-base leading-relaxed text-muted-foreground font-medium">
-                O acesso aos recursos do Proova AI é regido pelo plano de assinatura contratado (<strong>Starter</strong>, <strong>Proova AI mensal</strong> ou <strong>Proova AI anual</strong>), cobrado de forma recorrente conforme o ciclo e o valor exibidos no checkout, além de eventuais taxas informadas no ato da adesão. Os pagamentos são processados pela plataforma <strong>Cakto</strong>; o Proova AI não armazena dados de cartão. O cancelamento pode ser solicitado a qualquer momento pelo e-mail <strong>contato@useproovaai.com.br</strong> ou pela plataforma de pagamento, sem multa rescisória, e o acesso aos recursos do plano pago é encerrado quando o cancelamento é processado. <strong>Garantia de 7 dias:</strong> o contratante pode solicitar o reembolso integral em até 7 dias corridos após a contratação, em Configurações → Garantia de 7 dias no painel ou pelo e-mail acima; confirmado o reembolso, a conta fica sem plano ativo.
+                O acesso aos recursos do Proova AI é regido pelo plano de assinatura contratado (<strong>Starter</strong>, <strong>Proova AI mensal</strong> ou <strong>Proova AI anual</strong>), cobrado de forma recorrente conforme o ciclo e o valor exibidos no checkout, além de eventuais taxas informadas no ato da adesão. Os pagamentos são processados pela plataforma <strong>Cakto</strong>. O Proova AI não armazena dados de cartão.
+              </p>
+              <p className="mt-4 text-sm md:text-base leading-relaxed text-muted-foreground font-medium">
+                <strong>Preço de fundador.</strong> Quem contratou a oferta de fundador mantém o preço promocional enquanto a mesma assinatura permanecer ativa. Essa condição vale para as renovações mensais ou anuais, mesmo após o fim da campanha. Cancelar a assinatura ou trocar de plano encerra o desconto.
+              </p>
+              <p className="mt-4 text-sm md:text-base leading-relaxed text-muted-foreground font-medium">
+                O cancelamento pode ser solicitado a qualquer momento pelo e-mail <strong>contato@useproovaai.com.br</strong> ou pela plataforma de pagamento, sem multa rescisória, e o acesso aos recursos do plano pago é encerrado quando o cancelamento é processado. <strong>Garantia de 7 dias:</strong> o contratante pode solicitar o reembolso integral em até 7 dias corridos após a contratação, em Configurações → Garantia de 7 dias no painel ou pelo e-mail acima; confirmado o reembolso, a conta fica sem plano ativo.
               </p>
             </CardContent>
           </Card>

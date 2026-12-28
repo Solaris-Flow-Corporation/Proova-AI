@@ -29,3 +29,13 @@ Acompanhe payment_events no Firestore. Se founderResult for review, confira a co
 ## Testes locais
 
 Compile tests/founders.test.ts com TypeScript em CommonJS, target ES2019, esModuleInterop e skipLibCheck, usando uma pasta temporária de saída. Execute node --test no arquivo compilado. Os testes são locais e não movimentam dinheiro.
+
+## Renovações, trocas e conferência do valor
+
+A renovação precisa corresponder à assinatura e ao plano da conta. Uma compra aprovada que substitui a assinatura encerra o vínculo anterior. O cancelamento, o estorno e o chargeback bloqueiam eventos posteriores da assinatura encerrada, mesmo sem o ID da oferta. O usuário continua contando entre os 100 fundadores históricos. Uma troca no Proova não cancela cobranças na Cakto. Confira o encerramento da assinatura antiga na plataforma de pagamento.
+
+No Firestore, confira o campo `priceAlert` dos documentos em `payment_events` e o aviso `[cakto] conferir valor de fundador` nos logs do servidor. Os valores são registrados em centavos. `missing_amount` indica valor ausente ou ilegível. `founder_price_mismatch` indica divergência de moeda ou de valor. Compare o pedido na Cakto antes de agir. O aviso não bloqueia o plano nem altera a cobrança.
+
+O valor esperado é o preço anunciado do plano salvo na adesão. Para registros anteriores sem esse campo, usa-se o preço de fundador do catálogo. Comparamos o valor cobrado com esse preço, aceitando juros discriminados e eventual acréscimo de R$ 0,99 quando explícito em `charged_fees`. Não deduzimos `fees`, que inclui custos do vendedor. Para parcelamento inteligente, usamos o total informado em `smart_installment.plan_amount`.
+
+Confira também eventos com resultado `mismatch` (assinatura ou plano divergente), `missing_id` (identificação insuficiente) ou `closed` (vínculo encerrado). Mantenha os IDs das ofertas configurados após encerrar a campanha.
