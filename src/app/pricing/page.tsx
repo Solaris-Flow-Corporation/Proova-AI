@@ -1,5 +1,8 @@
 'use client';
 
+import { pricingTour } from '@/lib/page-tours';
+
+import { OnboardingTour } from '@/components/onboarding-tour';
 import { trialDaysLeft } from '@/lib/trial';
 import { campaignFields, checkoutUrl, getAttribution } from '@/lib/attribution';
 import { trackEvent } from '@/lib/track';
@@ -99,6 +102,7 @@ const COMPARE_ROWS: { label: string; premium?: string | boolean; pro?: string | 
 
 export default function PricingPage() {
   const { user, loading: authLoading } = useUser();
+  const [showGuide, setShowGuide] = useState(false);
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
   const [preferred,setPreferred] = useState<string | null>(null);
@@ -310,6 +314,7 @@ export default function PricingPage() {
 
   return (
     <div className="min-h-screen bg-background font-body text-foreground flex flex-col overflow-x-hidden">
+      {showGuide && <OnboardingTour immediate steps={pricingTour} onFinish={() => setShowGuide(false)} />}
       <header className="bg-surface border-b h-16 md:h-28 flex items-center px-2 md:px-4 fixed top-0 w-full z-[100] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 md:gap-4 flex-1">
           <Link href={user ? plansBack : "/"} aria-label="Voltar">
@@ -355,6 +360,7 @@ export default function PricingPage() {
              Escolha o seu Nível de <br className="hidden sm:block" />
              <span className="inline-block bg-clip-text text-transparent bg-gradient-to-r from-primary via-orange-300 to-primary italic animate-text-shine bg-[length:200%_auto] pr-2">Autoridade.</span>
            </h1>
+           <button type="button" onClick={() => setShowGuide(true)} className="text-xs font-bold text-primary hover:underline">Como funciona</button>
            <p className="text-muted-foreground font-medium text-xs md:text-lg max-w-xl mx-auto leading-relaxed px-4">
              {preferred ? 'O plano que você escolheu aparece primeiro. Confira o valor e continue para a Cakto.' : 'Escolha o plano para sua empresa.'}
            </p>
@@ -382,13 +388,14 @@ export default function PricingPage() {
         {expectedDeal && state && !state.error && !promo && <p role="alert">Desconto indisponível para esta conta. Confira os preços normais antes de pagar.</p>}
         {notice && <p role="alert">{notice}</p>}
         <section className="space-y-4">
-          {plans.slice().sort((a,b) => Number(b.id === preferred) - Number(a.id === preferred)).map((plan) => {
+          {plans.slice().sort((a,b) => Number(b.id === preferred) - Number(a.id === preferred)).map((plan, index) => {
             const isExpanded = expandedPlan === plan.id;
             const isCurrent = status === plan.id || (plan.id === 'enterprise' && status === 'pro');
 
             return (
               <Collapsible
                 key={plan.id}
+                data-tour={index === 0 ? 'plans' : undefined}
                 open={isExpanded}
                 onOpenChange={() => setExpandedPlan(isExpanded ? null : plan.id)}
                 className="w-full"
@@ -506,7 +513,7 @@ export default function PricingPage() {
 
         <section className="space-y-4">
           <div className="text-center space-y-2">
-            <h2 className="text-xl md:text-2xl font-black font-headline uppercase tracking-tight">Compare os planos</h2>
+            <h2 data-tour="compare" className="text-xl md:text-2xl font-black font-headline uppercase tracking-tight">Compare os planos</h2>
             <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-widest">O que cada nível libera</p>
           </div>
           <Card className="rounded-[1.5rem] border shadow-sm overflow-hidden">
@@ -542,7 +549,7 @@ export default function PricingPage() {
 
         <section className="space-y-6 md:space-y-8 pt-4 md:pt-8">
            <div className="text-center space-y-2">
-              <h2 className="text-xl md:text-2xl font-black font-headline uppercase tracking-tight">Perguntas Frequentes</h2>
+              <h2 data-tour="plans-faq" className="text-xl md:text-2xl font-black font-headline uppercase tracking-tight">Perguntas Frequentes</h2>
               <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-widest">Esclareça suas dúvidas técnicas e comerciais</p>
            </div>
            

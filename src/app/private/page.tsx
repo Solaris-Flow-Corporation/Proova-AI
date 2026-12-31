@@ -1,5 +1,7 @@
 'use client';
 
+import { inboxTour } from '@/lib/page-tours';
+
 import { useInboxFeed } from '@/hooks/use-inbox-feed';
 import { changeInboxAction } from '@/app/actions/inbox-actions';
 import { vocabFor, capFirst } from '@/lib/business';
@@ -50,7 +52,7 @@ import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { InboxSkeleton } from '@/components/inbox-skeleton';
 import { signOut } from 'firebase/auth';
-import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { OnboardingTour } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { registerDevice } from '@/lib/push-devices-client';
 import { getPushToken, isPushOff, setPushOff } from '@/lib/push-client';
@@ -199,7 +201,7 @@ export default function PrivateInboxPage() {
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const bizRef = useMemo(() => (db && bizId ? doc(db, 'businesses', bizId) : null), [db, bizId]);
   useEffect(() => { if (active.hasNoBusiness && !bizParam && paramReady) router.replace('/settings?aba=empresa'); }, [active.hasNoBusiness, bizParam, paramReady, router]);
-  const tour = usePageTour(isMember ? null : userDocRef, active.userData, 'inboxTourV2Done');
+  const tour = usePageTour(isMember ? null : userDocRef, active.userData, 'inboxTourV2Done', { autoStart: !userDataLoading && !isMember });
 
   useEffect(() => {
     if (!authLoading && !user) { const o = new URLSearchParams(window.location.search).get('business'); router.replace(o ? `/login?convite=${encodeURIComponent(o)}` : '/login'); }
@@ -442,23 +444,6 @@ export default function PrivateInboxPage() {
     `Olá, ${String(name || '').split(' ')[0] || 'tudo bem'}! Aqui é da ${company}. Vimos o seu feedback e queremos entender melhor o que aconteceu para resolver. Pode nos contar mais?`;
 
   // Passos cujo alvo não existe na tela (ex.: motivos sem críticas, equipe para convidado) são pulados pelo tour.
-  const tourSteps: TourStep[] = useMemo(
-    () => [
-      { title: 'Seu Inbox 🛡️', text: 'Aqui sua equipe recebe as críticas de 1 a 3 estrelas enviadas pelo link do Proova. Quem enviou uma crítica também pode avaliar no Google.' },
-      { target: 'i-info', title: 'O que chega aqui', text: 'Críticas vão para a aba "Críticas". Avaliações de 4 e 5 estrelas só com nota (sem comentário) esperam sua aprovação na "Curadoria".' },
-      { target: 'i-stats', title: 'Seus números', text: 'Críticas dos últimos 30 dias, quantas foram resolvidas, o tempo médio para resolver e quantas estão abertas há mais de 24 horas.' },
-      { target: 'i-reasons', title: 'Motivos mais citados', text: `A IA identifica o motivo de cada crítica (espera, atendimento, preço…) e mostra o que mais incomoda seus ${vocab.clientes}.` },
-      { target: 'i-team', title: 'Equipe', text: 'Convide até 5 pessoas pelo e-mail Google para ajudar a responder. Elas veem só o Inbox, nada de planos ou configurações.' },
-      { target: 'i-tabs', title: 'Duas filas', text: `Críticas: ${vocab.clientes} que precisam de atenção. Curadoria: avaliações aguardando você aprovar antes de aparecerem no mural.`, onEnter: () => setTab('critics') },
-      { target: 'i-curation', title: 'Curadoria', text: 'Avaliações de 4 e 5 estrelas que vieram só com a nota ficam aqui. Você aprova antes de elas aparecerem no mural público.' },
-      { target: 'i-filters', title: 'Novas, resolvidas e urgentes', text: `Veja o que ainda precisa de resposta. "Mais urgentes" coloca no topo notas baixas, ${vocab.clientes} com contato e críticas paradas há mais tempo.` },
-      { target: 'i-search', title: 'Busque, filtre e exporte', text: 'Procure por nome, texto ou motivo, filtre por nota ou responsável e baixe em CSV todos os resultados do filtro, inclusive os que ainda não aparecem na tela.' },
-      { target: 'i-card', title: 'Cada crítica', text: 'Cada crítica é um card compacto: nome, estrelas e se já foi resolvida (e por quem). Toque no card para abrir o texto, os motivos, o contato, a mensagem com IA e os botões de resolver, reabrir e publicar. Depois de resolvida, a equipe fica travada.' },
-      { target: 'i-help', title: 'Pronto! 🎉', text: 'Para rever este tour quando quiser, toque no ? ao lado do título do Inbox.' },
-    ],
-    [vocab],
-  );
-
   if (authLoading || !user || userDataLoading) return <InboxSkeleton />;
   if (!userData && bizParam) return (
     <main className="mx-auto max-w-md px-6 py-20 text-center">
@@ -470,7 +455,7 @@ export default function PrivateInboxPage() {
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {tour.open && <OnboardingTour steps={inboxTour(isMember)} onFinish={tour.finish} />}
       <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
           {!isMember && (
@@ -525,7 +510,7 @@ export default function PrivateInboxPage() {
             <li>• Os relatos de <b className="text-foreground">1 a 3 estrelas</b> chegam ao Inbox privado e ficam fora da página pública do Proova.</li>
             <li>• Com o Google Maps vinculado, o convite para avaliar no Google aparece para todos, independentemente da nota.</li>
             <li>• Se o {vocab.cliente} deixou contato, responda em 1 toque pelo WhatsApp ou e-mail.</li>
-            <li>• Avaliações só com nota (sem comentário) esperam sua aprovação na <b className="text-foreground">Curadoria</b>.</li>
+            {!isMember && <li>• Avaliações de 4 ou 5 estrelas enviadas só com a nota aguardam aprovação na <b className="text-foreground">Curadoria</b>.</li>}
           </ul>
           {!isPaid && <p className="text-[11px] text-muted-foreground">Alertas no e-mail e no celular quando chega um feedback crítico estão nos planos <Link href="/pricing" className="underline text-primary font-bold">Proova AI mensal e anual</Link>.</p>}
         </Card>
@@ -572,7 +557,7 @@ export default function PrivateInboxPage() {
           </div>
         )}
 
-        <Tabs value={tab} onValueChange={setTab} className="w-full">
+        <Tabs value={tour.open ? 'critics' : tab} onValueChange={setTab} className="w-full">
           <TabsList data-tour="i-tabs" className="bg-surface border rounded-2xl h-14 p-1 gap-2 w-full">
             <TabsTrigger value="critics" className="flex-1 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2">
               <Shield className="w-4 h-4" /> Críticas
@@ -598,8 +583,8 @@ export default function PrivateInboxPage() {
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <div data-tour="i-search" className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[180px]">
+            <div data-tour="i-search" className="flex flex-wrap gap-2">
+              <div className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[180px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, texto, contato…" className="h-11 rounded-xl pl-9 bg-surface text-xs font-bold" />
               </div>
@@ -757,7 +742,7 @@ export default function PrivateInboxPage() {
               })
             )}
             {shown < visibleFeedbacks.length && (
-              <Button variant="outline" className="w-full rounded-xl" onClick={() => setShown(n => n + 25)}>
+              <Button data-tour="i-more" variant="outline" className="w-full rounded-xl" onClick={() => setShown(n => n + 25)}>
                 Carregar mais críticas ({shown} de {visibleFeedbacks.length})
               </Button>
             )}

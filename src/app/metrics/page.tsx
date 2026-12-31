@@ -1,5 +1,7 @@
 'use client';
 
+import { metricsTour } from '@/lib/page-tours';
+
 import { vocabFor, capFirst } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
 import { useMemo, useEffect, useState, useRef } from 'react';
@@ -72,7 +74,7 @@ import { sendWeeklyPerformanceReport } from '@/app/actions/report-actions';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { OnboardingTour } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
 
 function HelpTip({ text }: { text: string }) {
@@ -118,15 +120,6 @@ export default function MetricsPage() {
     } catch { toast({ variant: 'destructive', title: 'Não foi possível salvar' }); }
   };
   const tour = usePageTour(userDocRef, userData, 'metricsTourDone');
-  const tourSteps: TourStep[] = useMemo(() => [
-    { title: 'Entenda seus resultados 📊', text: 'Esta página mostra o impacto da sua prova social. Em 1 minuto você vai saber o que cada número quer dizer. Toque no ícone ? de qualquer card para rever a explicação.' },
-    { target: 'm-period', title: 'Período', text: 'Escolha 7 dias, 30 dias ou todo o período. O filtro vale para depoimentos, nota média e o gráfico de coleta.' },
-    { target: 'm-gboost', title: 'Convites ao Google', text: `Mostra quantos depoimentos você coletou, a nota média e quantos ${vocab.clientes} foram encaminhados para avaliar você no Google. Os cliques são acumulados desde o início.` },
-    { target: 'm-bio', title: 'Performance Link in Bio', text: 'Acompanha sua página pública: visitas, cliques no WhatsApp e a taxa de visitantes que viraram contato.' },
-    { target: 'm-charts', title: 'Gráficos', text: `À esquerda, quantos depoimentos chegaram por dia. À direita, a distribuição das notas: quanto mais 5 estrelas, melhor a percepção da ${vocab.suaEmpresa}.` },
-    { target: 'm-report', title: 'Relatório por e-mail', text: 'Receba o resumo completo de performance na sua caixa de entrada (planos Proova AI mensal e anual).' },
-  ], [vocab]);
-
   const isPremiumUser = useMemo(() => {
     const status = userData?.membershipStatus;
     return status === 'gold' || status === 'enterprise' || status === 'trial' || status === 'pilot';
@@ -283,7 +276,7 @@ export default function MetricsPage() {
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {tour.open && <OnboardingTour steps={metricsTour} onFinish={tour.finish} />}
       <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
           <button 
@@ -324,7 +317,7 @@ export default function MetricsPage() {
                 Proova AI Analytics
               </h1>
               <p className="text-xs md:text-sm text-muted-foreground font-medium">Análise de impacto e conversão da sua autoridade digital.</p>
-              <button type="button" onClick={tour.start} className="mt-1 text-[10px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5"><CircleHelp className="w-3.5 h-3.5" /> Como ler esta página</button>
+              <button type="button" onClick={tour.start} className="mt-1 text-[10px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5"><CircleHelp className="w-3.5 h-3.5" /> Como funciona</button>
             </div>
           </div>
 
@@ -491,9 +484,9 @@ export default function MetricsPage() {
           </div>
         </section>
 
-        <section data-tour="m-charts" className="grid gap-6 md:grid-cols-2">
+        <section className="grid gap-6 md:grid-cols-2">
           <Card className="border-none shadow-xl rounded-[2rem] overflow-hidden">
-             <CardHeader className="p-6 pb-0">
+             <CardHeader data-tour="m-charts" className="p-6 pb-0">
                 <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Volume de Coleta ({period === 'all' ? 'últimos 30 dias' : `${period} dias`})</CardTitle>
              </CardHeader>
              <CardContent className="p-6 h-[300px]">

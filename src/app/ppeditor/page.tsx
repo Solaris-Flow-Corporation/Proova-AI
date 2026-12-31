@@ -1,5 +1,7 @@
 'use client';
 
+import { editorTour } from '@/lib/page-tours';
+
 import { vocabFor, capFirst } from '@/lib/business';
 import { sanitizeHtml } from '@/lib/safe-html';
 import { AppSideMenu } from '@/components/app-menu';
@@ -57,7 +59,7 @@ import {
   Menu,
   CircleHelp
 } from 'lucide-react';
-import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { OnboardingTour } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { 
   Sheet, 
@@ -922,20 +924,6 @@ export default function PPEditorPage() {
   useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
   const tour = usePageTour(userDocRef, userData, 'editorTourDone');
   const swipe = useSwipeClose(() => setIsSheetOpen(false));
-  const tourSteps: TourStep[] = useMemo(() => {
-    const desktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    return [
-      { title: 'Seu Studio da página pública ✨', text: 'Aqui você monta o seu Link in Bio. Tudo o que mudar aparece na hora no celular ao lado. Vamos ver o essencial em 1 minuto.' },
-      desktop
-        ? { target: 'e-panel', title: 'Painel de edição', text: 'Cores, seleção de depoimentos, textos, blocos (Sobre, Horários, Perguntas, Mapa), layout e contato. Use as abas no topo do painel.' }
-        : { target: 'e-panel-btn', title: 'Menu de edição', text: 'Toque aqui para abrir cores, depoimentos, textos, blocos, layout e contato. As abas ficam no topo do menu. Para fechar, é só arrastar o menu para a esquerda (deslizar).' },
-      ...(desktop ? [] : [{ title: 'Fechar deslizando 👈', text: 'No celular, para fechar o menu de edição basta arrastar/deslizar o painel para a esquerda. Você também pode tocar no X.' }]),
-      { target: 'e-preview', title: 'Pré-visualização ao vivo', text: `É assim que seus ${vocab.clientes} verão a página no celular. Ela muda conforme você edita.` },
-      { target: 'e-view', title: 'Visualizar', text: 'Abre a página pública real, do jeito que está salva.' },
-      { target: 'e-save', title: 'Salvar', text: 'As mudanças só vão para o ar quando você salvar. Alguns recursos dependem do seu plano e aparecem com cadeado.' },
-    ] as TourStep[];
-  }, [vocab]);
-
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const ppRef = useMemo(() => {
     if (!db || !businessId || !activeSlug) return null;
@@ -1319,7 +1307,7 @@ export default function PPEditorPage() {
         </div>
       </header>
 
-      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {tour.open && <OnboardingTour steps={editorTour} onFinish={tour.finish} />}
       <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
 
       <main className="flex-1 flex overflow-hidden relative w-full h-full pt-16 md:pt-20">
@@ -1338,7 +1326,7 @@ export default function PPEditorPage() {
                  <div className="flex items-center gap-4">
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                       <SheetTrigger asChild>
-                         <Button data-tour="e-panel-btn" variant="outline" className="lg:hidden h-12 rounded-xl font-black uppercase tracking-widest text-xs gap-2 border-primary/20 text-primary shadow-sm bg-background"><Palette className="w-4 h-4" /> Menu de Edição</Button>
+                         <Button data-tour="e-panel" variant="outline" className="lg:hidden h-12 rounded-xl font-black uppercase tracking-widest text-xs gap-2 border-primary/20 text-primary shadow-sm bg-background"><Palette className="w-4 h-4" /> Menu de Edição</Button>
                       </SheetTrigger>
                       <SheetContent ref={swipe.ref} onTouchStart={swipe.onTouchStart} onTouchMove={swipe.onTouchMove} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} side="left" className="p-0 w-full sm:max-w-xs border-none shadow-2xl overflow-hidden">
                          <SheetHeader className="sr-only">

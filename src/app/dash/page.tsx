@@ -1,4 +1,6 @@
 'use client';
+
+import { dashboardTour } from '@/lib/page-tours';
 import { FounderBadge } from '@/components/founders';
 
 import { dashboardEntry, showWelcome } from '@/lib/dashboard-entry';
@@ -113,7 +115,7 @@ import { useUser, useFirestore, useDoc, useAuth, useCollection } from '@/firebas
 import { useActiveBusiness } from '@/hooks/use-business';
 import { changeCompanySlug } from '@/lib/slug-client';
 import { vocabFor } from '@/lib/business';
-import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { OnboardingTour } from '@/components/onboarding-tour';
 import { ReviewRefresh } from '@/components/review-refresh';
 import { REVIEW_RETENTION_DAYS, REVIEW_RETENTION_MS } from '@/lib/reviews/types';
 import { normalizeBrWhatsapp, whatsappLink, WHATSAPP_EXAMPLE } from '@/lib/whatsapp';
@@ -217,18 +219,6 @@ export default function DashPage() {
   const vocab = vocabFor((userData as any)?.businessType);
   const showTour = !activeHash && !!businessId && (manualTour ||
     (!tourClosed && !person?.isDemo && showWelcome(entry, person?.membershipStatus, userData?.onboardingDone)));
-  const tourSteps: TourStep[] = useMemo(() => [
-    { target: 'nav-overview', title: 'Visão geral', text: 'Este botão no menu inferior traz você de volta ao painel. Vamos conhecer os outros atalhos?' },
-    { target: 'nav-collect', title: 'Coleta', text: `Envie o link de avaliação aos seus ${vocab.clientes} pelo WhatsApp ou imprima o QR Code de balcão.` },
-    { target: 'nav-inbox', title: 'Inbox', text: 'Leia os relatos de 1 a 3 estrelas e responda a quem deixou contato. Todos podem avaliar também no Google.' },
-    { target: 'nav-public', title: 'Página pública', text: 'Copie o link da sua vitrine para a bio ou abra o editor para personalizar a página de depoimentos.' },
-    { target: 'nav-support', title: 'Suporte', text: 'Tire dúvidas sobre o Proova ou fale com a equipe de atendimento.' },
-    { target: 'menu', title: 'Menu lateral', text: 'Aqui ficam Métricas & ROI, Social Cards, planos e Configurações. Em Configurações, você pode vincular o Google Maps.' },
-    { target: 'metrics', title: 'Seus números', text: 'O período filtra os números e as listas pela data de coleta na Proova e de importação do Google. Cada avaliação com resposta de IA salva conta uma vez.' },
-    { target: 'reviews', title: 'Avaliações recentes e IA', text: `Revise as respostas sugeridas pela IA. As avaliações do Google ficam no painel por ${REVIEW_RETENTION_DAYS} dias. A publicação original continua no Google.` },
-    { target: 'review-refresh', title: 'Atualizar agora', text: 'Confirme a busca na janela que abrir. O intervalo é de 5 horas desde a última busca manual ou automática.' },
-    { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque no ícone de informação ao lado de “Painel de Controle”.' },
-  ], [vocab]);
   const finishTour = () => {
     if (manualTour) {
       setManualTour(false);
@@ -495,7 +485,7 @@ export default function DashPage() {
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {showTour && <OnboardingTour immediate={manualTour} steps={tourSteps} onFinish={finishTour} />}
+      {showTour && <OnboardingTour immediate={manualTour} steps={dashboardTour} onFinish={finishTour} />}
       {currentAnnouncement && !isAnnouncementDismissed && !activeHash && (
         <div className={cn(
           "w-full py-3 flex items-center relative overflow-hidden transition-all duration-500 z-[130] border-b border-white/10",
@@ -657,7 +647,7 @@ export default function DashPage() {
                   <h1 className="text-2xl sm:text-3xl md:text-5xl font-black font-headline tracking-tighter uppercase">Painel de Controle</h1>
                   <button
                     type="button"
-                    aria-label="Como funciona"
+                    data-tour="dash-help" aria-label="Como funciona"
                     title="Como funciona"
                     aria-haspopup="dialog"
                     onClick={() => setManualTour(true)}
@@ -671,7 +661,7 @@ export default function DashPage() {
               </div>
               <div className="self-start md:self-auto">
                 <Select value={period} onValueChange={(val: any) => setPeriod(val)}>
-                  <SelectTrigger aria-label="Período" className="h-8 w-auto gap-1.5 rounded-full border-none bg-transparent px-3 text-[10px] font-semibold text-muted-foreground shadow-none hover:bg-muted/40 focus:ring-0">
+                  <SelectTrigger data-tour="dash-period" aria-label="Período" className="h-8 w-auto gap-1.5 rounded-full border-none bg-transparent px-3 text-[10px] font-semibold text-muted-foreground shadow-none hover:bg-muted/40 focus:ring-0">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="end" className="bg-surface">

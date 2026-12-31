@@ -24,8 +24,13 @@ export function usePageTour(userDocRef: DocumentReference | null, userData: any,
   const start = useCallback(() => setOpen(true), []);
   const finish = useCallback(() => {
     setOpen(false);
-    if (userDocRef) updateDoc(userDocRef, { [field]: true }).catch(() => {});
-  }, [userDocRef, field]);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('tour') === '1') {
+      url.searchParams.delete('tour');
+      window.history.replaceState(window.history.state, '', url);
+    }
+    if (userDocRef && !done) updateDoc(userDocRef, { [field]: true }).catch(() => {});
+  }, [userDocRef, field, done]);
 
   return { open, start, finish };
 }

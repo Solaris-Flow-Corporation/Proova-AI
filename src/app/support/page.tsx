@@ -1,5 +1,7 @@
 'use client';
 
+import { supportTour } from '@/lib/page-tours';
+
 import { AppSideMenu } from '@/components/app-menu';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -67,7 +69,7 @@ import { toast } from '@/hooks/use-toast';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { registerDevice } from '@/lib/push-devices-client';
 import { getPushToken, isPushOff, setPushOff } from '@/lib/push-client';
-import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { OnboardingTour } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { formatMessage } from '@/components/support/format-message';
 import { SupportInfoPanel, SUPPORT_TOPICS } from '@/components/support/support-info-panel';
@@ -99,19 +101,7 @@ export default function SupportPage() {
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
-  const tour = usePageTour(userDocRef, userData, 'supportTourDone');
-  const tourSteps: TourStep[] = useMemo(() => {
-    const desktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    return [
-      { title: 'Suporte Proova AI 🎧', text: 'Aqui você tira dúvidas na hora com o assistente e, se precisar, fala com um atendente de verdade. Veja como funciona.' },
-      { target: 's-chips', title: 'Atalhos rápidos', text: 'Toque em um tópico (Coleta, Críticas, Página, IA e Google, Planos) ou em "Menu" para a resposta imediata.' },
-      { title: 'Outro', text: 'Não achou seu assunto? Toque em "Outro" para escrever. A IA responde e, se precisar de uma pessoa, abre um chamado para você.' },
-      desktop
-        ? { target: 's-info', title: 'Seu atendimento', text: 'Mostra seu plano, o protocolo do ticket (com botão de copiar), o andamento e a opção de encerrar o atendimento.' }
-        : { target: 's-info-btn', title: 'Ticket e tópicos', text: 'Toque no "i" para ver o protocolo do ticket, o andamento do atendimento e encerrar a conversa.' },
-    ] as TourStep[];
-  }, []);
-
+  const tour = usePageTour(userDocRef, userData, 'supportTourDone', { autoStart: false });
   const supportTicketQuery = useMemo(() => {
     if (!db || !user) return null;
     return query(collection(db, 'support_tickets'), where('userId', '==', user.uid), limit(1));
@@ -474,6 +464,7 @@ export default function SupportPage() {
     <div className="h-[calc(100dvh-76px-env(safe-area-inset-bottom))] flex flex-col font-body text-foreground overflow-hidden bg-muted/30">
 
 
+      {tour.open && <OnboardingTour steps={supportTour} onFinish={tour.finish} />}
       <main className="flex-1 min-h-0">
         <div className="h-full max-w-7xl mx-auto lg:p-6 lg:gap-6 flex">
           <aside data-tour="s-info" className="hidden lg:block w-[340px] shrink-0 overflow-y-auto">{infoPanel}</aside>
@@ -491,8 +482,9 @@ export default function SupportPage() {
                   <span className="text-[11px] font-medium text-muted-foreground truncate">{statusText}</span>
                 </div>
               </div>
+              <button type="button" onClick={tour.start} className="shrink-0 text-[11px] font-bold text-primary hover:underline">Como funciona</button>
               <ThemeToggle className="flex shrink-0 border-none bg-transparent shadow-none hover:bg-transparent" />
-              <Button data-tour="s-info-btn" type="button" variant="outline" size="icon" className="lg:hidden h-9 w-9 rounded-xl shrink-0 border-none bg-transparent text-muted-foreground" onClick={() => setIsInfoOpen(true)} aria-label="Ver ticket e tópicos">
+              <Button data-tour="s-info" type="button" variant="outline" size="icon" className="lg:hidden h-9 w-9 rounded-xl shrink-0 border-none bg-transparent text-muted-foreground" onClick={() => setIsInfoOpen(true)} aria-label="Ver ticket e tópicos">
                 <Info className="w-4 h-4" />
               </Button>
             </div>
