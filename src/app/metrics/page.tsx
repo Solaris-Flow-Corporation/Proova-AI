@@ -2,6 +2,7 @@
 
 import { metricsTour } from '@/lib/page-tours';
 
+import { metricsFor, canSendReport, baselineFor, parseBaseline } from '@/lib/metrics';
 import { vocabFor, capFirst } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
 import { useMemo, useEffect, useState, useRef } from 'react';
@@ -60,11 +61,10 @@ import {
   Cell
 } from 'recharts';
 import { useActiveBusiness } from '@/hooks/use-business';
-import { useUser, useFirestore, useDoc, useAuth, useCollection } from '@/firebase';
-import { doc, collection, query, where, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection } from '@/firebase';
+import { doc, collection, FieldPath, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useGoogleRating } from '@/hooks/use-google-rating';
 import { Input } from '@/components/ui/input';
-import { signOut } from 'firebase/auth';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -91,9 +91,13 @@ function HelpTip({ text }: { text: string }) {
 }
 
 export default function MetricsPage() {
+  const active = useActiveBusiness();
+  return <BusinessMetrics key={JSON.stringify([active.user?.uid, active.businessId, active.business?.googlePlaceId])} active={active} />;
+}
+
+function BusinessMetrics({ active }: { active: ReturnType<typeof useActiveBusiness> }) {
   const { user, loading: authLoading } = useUser();
   const db = useFirestore();
-  const auth = useAuth();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   
@@ -103,37 +107,38 @@ export default function MetricsPage() {
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
-  // Empresa ativa: userData = perfil da pessoa (plano) + campos da empresa (contadores, nome, link).
-  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
-  const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
-  const vocab = vocabFor((userData as any)?.businessType);
+  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = active;
+  const baseline = baselineFor(person?.googleBaselines, businessId ?? '', business?.googlePlaceId);
+  const vocab = vocabFor(business?.businessType);
   useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
-  const googleNow = useGoogleRating(user?.uid);
+  const googleNow = useGoogleRating(business?.googlePlaceId ? businessId : null);
   const [blRating, setBlRating] = useState('');
   const [blCount, setBlCount] = useState('');
   const saveBaseline = async () => {
-    const r = parseFloat(blRating.replace(',', '.')); const c = parseInt(blCount, 10);
-    if (!userDocRef || !(r >= 1 && r <= 5) || !(c >= 0)) { toast({ variant: 'destructive', title: 'Confira os valores', description: 'Nota de 1 a 5 e quantidade de avaliações (0 ou mais).' }); return; }
+    const values = parseBaseline(blRating, blCount);
+    if (!userDocRef || !businessId || !values) {
+      toast({ variant: 'destructive', title: 'Confira os valores', description: 'Informe a nota de 1 a 5 com até uma casa decimal e uma quantidade inteira de avaliações.' });
+      return;
+    }
     try {
-      await updateDoc(userDocRef, { baseline: { googleRating: Math.round(r * 10) / 10, googleReviewCount: c, source: 'self', at: serverTimestamp() } });
+      await updateDoc(userDocRef, new FieldPath('googleBaselines', businessId), {
+        ...values, placeId: business?.googlePlaceId ?? null, source: 'self', at: serverTimestamp(),
+      });
       toast({ title: 'Ponto de partida salvo' });
     } catch { toast({ variant: 'destructive', title: 'Não foi possível salvar' }); }
   };
-  const tour = usePageTour(userDocRef, userData, 'metricsTourDone');
-  const isPremiumUser = useMemo(() => {
-    const status = userData?.membershipStatus;
-    return status === 'gold' || status === 'enterprise' || status === 'trial' || status === 'pilot';
-  }, [userData]);
+  const tour = usePageTour(userDocRef, person, 'metricsTourDone');
+  const isPremiumUser = canSendReport(person);
 
   const testimonialsQuery = useMemo(() => {
     if (!db || !businessId) return null;
     return collection(db, 'businesses', businessId, 'testimonials');
   }, [db, businessId]);
 
-  const { data: rawTestimonials, loading: testimonialsLoading } = useCollection(testimonialsQuery);
+  const { data: rawTestimonials, loading: testimonialsLoading, error: publicError } = useCollection(testimonialsQuery);
   // Críticas privadas (Inbox) também entram na nota: a média tem que refletir a realidade.
   const privateQuery = useMemo(() => (db && businessId ? collection(db, 'businesses', businessId, 'private_feedbacks') : null), [db, businessId]);
-  const { data: rawPrivate } = useCollection(privateQuery);
+  const { data: rawPrivate, loading: privateLoading, error: privateError } = useCollection(privateQuery);
 
   const pendingTestimonialsCount = useMemo(() => {
     if (!rawTestimonials) return 0;
@@ -168,90 +173,18 @@ export default function MetricsPage() {
     }
   };
 
-  const stats = useMemo(() => {
-    if (!rawTestimonials) return { 
-      total: 0, 
-      allTime: 0,
-      avgRating: "0.0", 
-      chartData: [], 
-      pieData: []
-    };
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const stats = useMemo(() => metricsFor(rawTestimonials ?? [], rawPrivate ?? [], period, business?.purgedRatings, Math.max(now, Date.now())),
+    [rawTestimonials, rawPrivate, period, business?.purgedRatings, now]);
 
-    const approved = rawTestimonials
-      .filter((t: any) => t.status === 'approved')
-      .sort((a: any, b: any) => {
-        const da = a.createdAt?.toDate?.() || new Date(0);
-        const db = b.createdAt?.toDate?.() || new Date(0);
-        return db.getTime() - da.getTime();
-      });
-
-    const now = new Date();
-    const days = period === 'all' ? 365 : parseInt(period);
-    const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-
-    const filtered = approved.filter((t: any) => {
-      const date = t.createdAt?.toDate?.() || new Date();
-      return period === 'all' || date >= cutoff;
-    });
-
-    const privateFiltered = (rawPrivate || []).filter((t: any) => {
-      if (!t.rating) return false;
-      const date = t.createdAt?.toDate?.() || new Date();
-      return period === 'all' || date >= cutoff;
-    });
-    const rated = [...filtered, ...privateFiltered];
-    // Feedbacks do Inbox apagados pela retenção (mais de 24 meses) continuam na nota do período "todo o período".
-    const purged: Record<string, number> = period === 'all' ? ((userData as any)?.purgedRatings || {}) : {};
-    const purgedCount = [1, 2, 3, 4, 5].reduce((a, n) => a + (Number(purged[n]) || 0), 0);
-    const purgedSum = [1, 2, 3, 4, 5].reduce((a, n) => a + n * (Number(purged[n]) || 0), 0);
-    const sum = rated.reduce((acc, t: any) => acc + (t.rating || 0), 0) + purgedSum;
-    const avg = rated.length + purgedCount > 0 ? (sum / (rated.length + purgedCount)).toFixed(1) : "0.0";
-
-    const lastNDays = Array.from({ length: days > 30 ? 30 : days }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - ((days > 30 ? 30 : days) - 1 - i));
-      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    });
-
-    const dayCounts = filtered.reduce((acc: any, t: any) => {
-      const date = (t.createdAt?.toDate?.() || new Date()).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-      acc[date] = (acc[date] || 0) + 1;
-      return acc;
-    }, {});
-
-    const chartData = lastNDays.map(date => ({
-      date,
-      count: dayCounts[date] || 0
-    }));
-
-    const ratings = rated.reduce((acc: any, t: any) => {
-      const r = t.rating || 5;
-      acc[r] = (acc[r] || 0) + 1;
-      return acc;
-    }, {});
-    [1, 2, 3, 4, 5].forEach((n) => { if (purged[n]) ratings[n] = (ratings[n] || 0) + Number(purged[n]); });
-
-    const pieData = [
-      { name: '5 Estrelas', value: ratings[5] || 0, color: 'hsl(var(--primary))' },
-      { name: '4 Estrelas', value: ratings[4] || 0, color: 'rgba(249, 115, 22, 0.6)' },
-      { name: '3 Estrelas ou menos', value: (ratings[3] || 0) + (ratings[2] || 0) + (ratings[1] || 0), color: 'rgba(249, 115, 22, 0.2)' },
-    ].filter(d => d.value > 0);
-
-    return {
-      total: filtered.length,
-      allTime: approved.length,
-      avgRating: avg,
-      chartData,
-      pieData
-    };
-  }, [rawTestimonials, rawPrivate, period, userData]);
-
-  const ppConversionRate = useMemo(() => {
-    const visits = userData?.ppVisitCount || 0;
-    const clicks = userData?.whatsappClickCount || 0;
-    if (visits === 0) return 0;
-    return Math.round((clicks / visits) * 100);
-  }, [userData]);
+  const openings = business?.collectionViewCount || 0;
+  const visits = business?.ppVisitCount || 0;
+  const clicks = business?.whatsappClickCount || 0;
+  const received = business?.testimonialsCount || 0;
 
   const chartConfig: ChartConfig = {
     count: {
@@ -261,16 +194,19 @@ export default function MetricsPage() {
   };
 
   const membershipLabel = useMemo(() => {
-    const status = userData?.membershipStatus;
+    const status = person?.membershipStatus;
     if (status === 'enterprise') return 'ANUAL';
     if (status === 'gold') return 'MENSAL';
     if (status === 'starter') return 'STARTER';
     if (status === 'trial') return 'EM TESTE';
     if (status === 'expired') return 'EXPIRADO';
     return 'SEM PLANO';
-  }, [userData]);
+  }, [person]);
 
-  if (authLoading || userDataLoading || testimonialsLoading) {
+  if (publicError || privateError) {
+    return <main className="p-8 text-center">Não foi possível carregar as métricas. <Button onClick={() => window.location.reload()}>Tentar novamente</Button></main>;
+  }
+  if (authLoading || userDataLoading || testimonialsLoading || privateLoading || !business) {
     return <PageSkeleton />;
   }
 
@@ -304,7 +240,7 @@ export default function MetricsPage() {
         </div>
       </header>
 
-      <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} pendingCount={pendingTestimonialsCount} />
+      <AppSideMenu companySlug={business?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={business?.companyName} membershipLabel={membershipLabel} isAdmin={person?.isAdmin === true} pendingCount={pendingTestimonialsCount} />
 
       <main className="flex-1 p-4 md:p-8 space-y-12 max-w-7xl mx-auto w-full pt-24 md:pt-32 pb-12">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -345,7 +281,7 @@ export default function MetricsPage() {
             >
               {isSendingReport ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mail className="w-3 h-3" />} 
               {!isPremiumUser && <Lock className="w-2.5 h-2.5" />} 
-              Relatório Completo por E-mail
+              Relatório semanal por e-mail
             </button>
           </div>
         </header>
@@ -353,52 +289,52 @@ export default function MetricsPage() {
         <section data-tour="m-gboost" className="space-y-6">
           <div className="flex items-center gap-2">
             <Zap className="w-4 h-4 text-primary" />
-            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Convites ao Google</h2>
+            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Avaliações e convites ao Google</h2>
           </div>
           <div className="grid gap-4 md:gap-6 grid-cols-2 lg:grid-cols-4">
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem]">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 px-4 md:px-6">
-                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Volume Total</p><HelpTip text={`Quantos depoimentos de ${vocab.clientes} foram aprovados no período escolhido.`} /></div>
+                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Depoimentos aprovados</p><HelpTip text={`Depoimentos de ${vocab.clientes} recebidos no período escolhido e já aprovados.`} /></div>
                 <BarChart3 className="w-4 h-4 text-primary" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
                 <div className="text-2xl font-black">{stats.total}</div>
-                <p className="text-[9px] text-muted-foreground uppercase font-bold">Depoimentos aprovados</p>
+                <p className="text-[9px] text-muted-foreground uppercase font-bold">Recebidos no período</p>
               </CardContent>
             </Card>
 
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem]">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 px-4 md:px-6">
-                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Média Geral</p><HelpTip text="Nota média (de 1 a 5 estrelas) de todas as avaliações do período, inclusive as críticas privadas do Inbox. É a nota real do seu atendimento." /></div>
+                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Média do período</p><HelpTip text="Nota média (de 1 a 5 estrelas) de todas as avaliações do período, inclusive as críticas privadas do Inbox. É a nota real do seu atendimento." /></div>
                 <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
                 <div className="text-2xl font-black">{stats.avgRating}</div>
-                <p className="text-[9px] text-muted-foreground uppercase font-bold">Estrelas (Rating)</p>
+                <p className="text-[9px] text-muted-foreground uppercase font-bold">Aprovados e Inbox</p>
               </CardContent>
             </Card>
 
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem]">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 px-4 md:px-6">
-                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliques no Maps</p><HelpTip text={`Quantos ${vocab.clientes} foram encaminhados ao seu perfil do Google para deixar uma avaliação pública. Contagem acumulada desde o início.`} /></div>
+                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliques no Maps</p><HelpTip text={`Quantas vezes o link de avaliação do Google foi acionado. Contagem acumulada desde o início.`} /></div>
                 <MousePointer2 className="w-4 h-4 text-primary" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
-                <div className="text-2xl font-black">{userData?.googleRedirectCount || 0}</div>
-                <p className="text-[9px] text-muted-foreground uppercase font-bold">Encaminhados ao Google</p>
+                <div className="text-2xl font-black">{business?.googleRedirectCount || 0}</div>
+                <p className="text-[9px] text-muted-foreground uppercase font-bold">Cliques acumulados</p>
               </CardContent>
             </Card>
 
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem] bg-primary/5 border border-primary/10">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 px-4 md:px-6">
-                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-primary">Conversão estimada para o Google</p><HelpTip text={`Proporção entre os ${vocab.clientes} encaminhados ao Google e os depoimentos coletados (acumulado). Quanto maior, mais ${vocab.clientes} estão indo avaliar você no Google.`} /></div>
+                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-primary">Cliques por 100 envios</p><HelpTip text={`Cliques no Google em relação a todos os envios, inclusive privados e pendentes. A publicação no Google não é confirmada.`} /></div>
                 <TrendingUp className="w-4 h-4 text-primary" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
                 <div className="text-2xl font-black text-primary">
-                  {stats.allTime > 0 ? Math.min(100, Math.round(((userData?.googleRedirectCount || 0) / stats.allTime) * 100)) : 0}%
+                  {received ? Math.round(((business.googleRedirectCount || 0) / received) * 100) : '—'}
                 </div>
-                <p className="text-[9px] text-primary/60 uppercase font-bold">Cliques no Google ÷ depoimentos (acumulado)</p>
+                <p className="text-[9px] text-primary/60 uppercase font-bold">Google · acumulado</p>
               </CardContent>
             </Card>
           </div>
@@ -407,7 +343,7 @@ export default function MetricsPage() {
         <section data-tour="m-bio" className="space-y-6">
           <div className="flex items-center gap-2">
             <Globe className="w-4 h-4 text-primary" />
-            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Performance Link in Bio</h2>
+            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Link na bio · acumulado</h2>
           </div>
           <div className="grid gap-4 md:gap-6 grid-cols-2 lg:grid-cols-4">
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem]">
@@ -416,46 +352,46 @@ export default function MetricsPage() {
                 <Globe className="w-4 h-4 text-primary" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
-                <div className="text-2xl font-black">{userData?.ppVisitCount || 0}</div>
+                <div className="text-2xl font-black">{business?.ppVisitCount || 0}</div>
                 <p className="text-[9px] text-muted-foreground uppercase font-bold">Visualizações da página</p>
               </CardContent>
             </Card>
 
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem]">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 px-4 md:px-6">
-                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliques WhatsApp</p><HelpTip text="Quantas pessoas tocaram no botão de WhatsApp da sua página pública. Contagem acumulada." /></div>
+                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cliques WhatsApp</p><HelpTip text="Quantas vezes tocaram no botão de WhatsApp da sua página pública. Contagem acumulada." /></div>
                 <MessageCircle className="w-4 h-4 text-green-500" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
-                <div className="text-2xl font-black">{userData?.whatsappClickCount || 0}</div>
+                <div className="text-2xl font-black">{business?.whatsappClickCount || 0}</div>
                 <p className="text-[9px] text-muted-foreground uppercase font-bold">Intenções de contato</p>
               </CardContent>
             </Card>
 
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem] bg-green-500/5 border border-green-500/10 col-span-2">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 px-4 md:px-6">
-                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-green-600">Conversão Link in Bio</p><HelpTip text="Entre os visitantes da sua página pública, a porcentagem que clicou para falar com você no WhatsApp." /></div>
+                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-green-600">Cliques por 100 visitas</p><HelpTip text="Cliques no WhatsApp por 100 visitas acumuladas. Uma pessoa pode clicar mais de uma vez." /></div>
                 <TrendingUp className="w-4 h-4 text-green-600" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
                 <div className="flex items-end gap-3">
-                  <div className="text-3xl font-black text-green-600">{ppConversionRate}%</div>
-                  <Badge variant="outline" className="mb-1 text-[8px] font-black uppercase bg-green-500/10 text-green-600 border-none">Taxa de Lead</Badge>
+                  <div className="text-3xl font-black text-green-600">{visits ? Math.round(clicks / visits * 100) : '—'}</div>
+                  <Badge variant="outline" className="mb-1 text-[8px] font-black uppercase bg-green-500/10 text-green-600 border-none">Acumulado</Badge>
                 </div>
-                <p className="text-[9px] text-green-600/60 uppercase font-bold mt-1">Visitas que se tornaram contatos reais</p>
+                <p className="text-[9px] text-green-600/60 uppercase font-bold mt-1">Cliques acumulados no WhatsApp</p>
               </CardContent>
             </Card>
 
             <Card className="border-none shadow-sm overflow-hidden rounded-[1.5rem] bg-primary/5 border border-primary/10 col-span-2 lg:col-span-4">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 px-4 md:px-6">
-                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-primary">Seu link de coleta</p><HelpTip text="Quantas pessoas abriram o seu link de avaliação e quantas enviaram. Só conta aberturas feitas depois que este recurso entrou no ar; a sua própria visita e a pré-visualização do WhatsApp não entram." /></div>
+                <div className="flex items-center gap-1.5"><p className="text-[10px] font-black uppercase tracking-widest text-primary">Seu link de coleta</p><HelpTip text="Totais acumulados de aberturas e envios. Os envios podem incluir registros anteriores ao início da contagem de aberturas. Só conta aberturas feitas depois que este recurso entrou no ar; a sua própria visita e a pré-visualização do WhatsApp não entram." /></div>
                 <Link2 className="w-4 h-4 text-primary" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
                 <div className="grid grid-cols-3 gap-3 text-center sm:text-left">
-                  <div><div className="text-2xl font-black">{userData?.collectionViewCount || 0}</div><p className="text-[9px] text-muted-foreground uppercase font-bold">Aberturas</p></div>
-                  <div><div className="text-2xl font-black">{userData?.testimonialsCount || 0}</div><p className="text-[9px] text-muted-foreground uppercase font-bold">Avaliações recebidas</p></div>
-                  <div><div className="text-2xl font-black text-primary">{(userData?.collectionViewCount || 0) > 0 ? `${Math.min(100, Math.round(((userData?.testimonialsCount || 0) / userData.collectionViewCount) * 100))}%` : '—'}</div><p className="text-[9px] text-muted-foreground uppercase font-bold">Abriram e avaliaram</p></div>
+                  <div><div className="text-2xl font-black">{business?.collectionViewCount || 0}</div><p className="text-[9px] text-muted-foreground uppercase font-bold">Aberturas</p></div>
+                  <div><div className="text-2xl font-black">{business?.testimonialsCount || 0}</div><p className="text-[9px] text-muted-foreground uppercase font-bold">Avaliações recebidas</p></div>
+                  <div><div className="text-2xl font-black text-primary">{openings ? Math.round((received / openings) * 100) : '—'}</div><p className="text-[9px] text-muted-foreground uppercase font-bold">Envios por 100 aberturas</p></div>
                 </div>
               </CardContent>
             </Card>
@@ -466,14 +402,15 @@ export default function MetricsPage() {
                 <TrendingUp className="w-4 h-4 text-primary" />
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4">
-                {userData?.baseline ? (
+                {baseline ? (
                   <div className="grid grid-cols-2 gap-3">
-                    <div><p className="text-[9px] text-muted-foreground uppercase font-bold">Nota no Google</p><div className="text-2xl font-black">{userData.baseline.googleRating?.toString().replace('.', ',')} <span className="text-muted-foreground">→</span> <span className="text-primary">{googleNow ? googleNow.rating.toString().replace('.', ',') : '—'}</span></div></div>
-                    <div><p className="text-[9px] text-muted-foreground uppercase font-bold">Avaliações no Google</p><div className="text-2xl font-black">{userData.baseline.googleReviewCount} <span className="text-muted-foreground">→</span> <span className="text-primary">{googleNow ? googleNow.count : '—'}</span>{googleNow && <span className="ml-2 text-xs font-black text-green-600">{googleNow.count - userData.baseline.googleReviewCount >= 0 ? '+' : ''}{googleNow.count - userData.baseline.googleReviewCount}</span>}</div></div>
-                    <p className="col-span-2 text-[10px] text-muted-foreground font-medium">Ponto de partida informado por você. Hoje: dados do Google (atualizam a cada poucas horas). {!googleNow && 'Vincule sua empresa em Configurações para ver o valor atual.'}</p>
+                    <div><p className="text-[9px] text-muted-foreground uppercase font-bold">Nota no Google</p><div className="text-2xl font-black">{baseline.googleRating?.toString().replace('.', ',')} <span className="text-muted-foreground">→</span> <span className="text-primary">{googleNow ? googleNow.rating.toString().replace('.', ',') : '—'}</span></div></div>
+                    <div><p className="text-[9px] text-muted-foreground uppercase font-bold">Avaliações no Google</p><div className="text-2xl font-black">{baseline.googleReviewCount} <span className="text-muted-foreground">→</span> <span className="text-primary">{googleNow ? googleNow.count : '—'}</span>{googleNow && <span className="ml-2 text-xs font-black text-green-600">{googleNow.count - baseline.googleReviewCount >= 0 ? '+' : ''}{googleNow.count - baseline.googleReviewCount}</span>}</div></div>
+                    <p className="col-span-2 text-[10px] text-muted-foreground font-medium">Ponto de partida informado por você. Hoje: dados do Google (atualizam a cada poucas horas). {!business.googlePlaceId && 'Vincule sua empresa em Configurações para ver o valor atual.'}</p>
                   </div>
                 ) : (
                   <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+                    {person?.baseline && !person?.googleBaselines?.[business.id] && <p className="text-xs sm:max-w-40">Registro antigo da conta sem empresa identificada. Confirme a nota {person.baseline.googleRating} e as {person.baseline.googleReviewCount} avaliações antes de preencher.</p>}
                     <div className="flex-1"><p className="text-[9px] text-muted-foreground uppercase font-bold mb-1">Nota atual no Google</p><Input inputMode="decimal" placeholder="Ex.: 4,3" value={blRating} onChange={(e) => setBlRating(e.target.value)} className="h-11 rounded-xl" /></div>
                     <div className="flex-1"><p className="text-[9px] text-muted-foreground uppercase font-bold mb-1">Nº de avaliações no Google</p><Input inputMode="numeric" placeholder="Ex.: 37" value={blCount} onChange={(e) => setBlCount(e.target.value)} className="h-11 rounded-xl" /></div>
                     <Button onClick={saveBaseline} className="h-11 rounded-xl font-black uppercase text-[10px] tracking-widest">Salvar ponto de partida</Button>
@@ -487,7 +424,7 @@ export default function MetricsPage() {
         <section className="grid gap-6 md:grid-cols-2">
           <Card className="border-none shadow-xl rounded-[2rem] overflow-hidden">
              <CardHeader data-tour="m-charts" className="p-6 pb-0">
-                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Volume de Coleta ({period === 'all' ? 'últimos 30 dias' : `${period} dias`})</CardTitle>
+                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Aprovados por dia ({period === 'all' ? 'últimos 30 dias' : `${period} dias`})</CardTitle>
              </CardHeader>
              <CardContent className="p-6 h-[300px]">
                 <ChartContainer config={chartConfig} className="h-full w-full">

@@ -152,7 +152,7 @@ export default function AdminGrowthPage() {
       signups: cohort.length,
       linkShared: cohort.filter((u) => !!u.firstLinkSharedAt).length,
       firstApproved: cohort.filter((u) => !!u.firstApprovedAt).length,
-      baseline: cohort.filter((u) => !!u.baseline).length,
+      baseline: cohort.filter((u) => !!u.baseline || Object.keys(u.googleBaselines ?? {}).length > 0).length,
       firstFeedback: cohort.filter((u) => !!u.firstFeedbackAt || (u.testimonialsCount || 0) > 0).length,
     };
     return { activation, total: rows.length, mrr, paying: paying.length, inPeriod: inPeriod.length, convPaid: convPaid.length, byPlan, sources, daily, recentPaying, tracked };
