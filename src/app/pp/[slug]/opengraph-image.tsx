@@ -53,7 +53,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'linear-gradient(135deg, #0b0b0f 0%, #17171d 100%)', color: '#fff', padding: '56px 72px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
           {logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={logo} width={104} height={104} style={{ width: 104, height: 104, borderRadius: 28, objectFit: 'cover' }} alt="" />
           ) : (
             <div style={{ width: 104, height: 104, borderRadius: 28, background: color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 58, fontWeight: 800 }}>{initial}</div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Plus, Trash2, MapPin, Loader2, Wand2, Info, ArrowUp, ArrowDown, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import type { PPCaps } from '@/lib/pp-plans';
 
 interface Props {
   studio: StudioData;
-  setStudio: (s: StudioData) => void;
+  setStudio: React.Dispatch<React.SetStateAction<StudioData>>;
   googlePlaceId?: string;
   caps: PPCaps;
 }
@@ -68,19 +68,27 @@ function Chips<T extends string>({ label, value, options, onChange }: { label: s
 /** Aba "Blocos" do editor: Sobre, Horários, Perguntas frequentes, Redes sociais e Mapa. */
 export function StudioPanel({ studio, setStudio, googlePlaceId, caps }: Props) {
   const [loadingAddr, setLoadingAddr] = useState(false);
-  const set = <K extends keyof StudioData>(key: K, patch: Partial<StudioData[K]>) =>
-    setStudio({ ...studio, [key]: { ...studio[key], ...patch } });
+  const addressRequest = useRef({ version: 0 }).current;
+  useEffect(() => {
+    setLoadingAddr(false);
+    return () => { addressRequest.version++; };
+  }, [googlePlaceId, addressRequest]);
+  const set = <K extends Exclude<keyof StudioData, 'order' | 'showRating'>>(key: K, patch: Partial<StudioData[K]>) =>
+    setStudio(current => ({ ...current, [key]: { ...current[key], ...patch } }));
 
   const fillAddress = async () => {
     if (!googlePlaceId) return;
+    const request = ++addressRequest.version;
     setLoadingAddr(true);
     try {
       const addr = await getPlaceAddress(googlePlaceId);
+      if (request !== addressRequest.version) return;
       if (addr) { set('map', { address: addr }); toast({ title: 'Endereço preenchido', description: 'Confira e ajuste se precisar.' }); }
       else toast({ variant: 'destructive', title: 'Sem endereço no Google', description: 'Digite o endereço manualmente.' });
     } catch (e: any) {
+      if (request !== addressRequest.version) return;
       toast({ variant: 'destructive', title: 'Não foi possível buscar', description: e?.message });
-    } finally { setLoadingAddr(false); }
+    } finally { if (request === addressRequest.version) setLoadingAddr(false); }
   };
 
   const order = normalizeOrder(studio.order);
@@ -215,7 +223,11 @@ export function StudioPanel({ studio, setStudio, googlePlaceId, caps }: Props) {
           <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
             <div className="space-y-1">
               <Label className="text-xs font-black uppercase ml-1 opacity-60">Endereço completo</Label>
-              <Input value={studio.map.address} maxLength={250} onChange={(e) => set('map', { address: e.target.value })} placeholder="Rua, número, bairro, cidade - UF" className="h-11 rounded-xl text-xs" />
+              <Input value={studio.map.address} maxLength={250} onChange={(e) => {
+                addressRequest.version++;
+                setLoadingAddr(false);
+                set('map', { address: e.target.value });
+              }} placeholder="Rua, número, bairro, cidade - UF" className="h-11 rounded-xl text-xs" />
             </div>
             {googlePlaceId && (
               <Button variant="outline" onClick={fillAddress} disabled={loadingAddr} className="w-full h-10 rounded-xl text-xs font-black uppercase tracking-widest gap-2 border-primary/20 text-primary">

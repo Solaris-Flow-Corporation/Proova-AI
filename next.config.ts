@@ -2,13 +2,6 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   // Página antiga removida: o plano agora é ativado pelo webhook da Cakto, no servidor.
   async redirects() {
     return [{ source: '/payment-success', destination: '/dash', permanent: false }];
