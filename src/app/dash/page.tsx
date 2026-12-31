@@ -118,7 +118,7 @@ import { ReviewRefresh } from '@/components/review-refresh';
 import { REVIEW_RETENTION_DAYS, REVIEW_RETENTION_MS } from '@/lib/reviews/types';
 import { normalizeBrWhatsapp, whatsappLink, WHATSAPP_EXAMPLE } from '@/lib/whatsapp';
 import { WhatsappInput } from '@/components/whatsapp-input';
-import { doc, collection, query, updateDoc, orderBy, limit, where, getDocs, startAfter, getCountFromServer, Timestamp, serverTimestamp, arrayUnion, deleteField } from 'firebase/firestore';
+import { doc, collection, updateDoc, serverTimestamp, arrayUnion, deleteField } from 'firebase/firestore';
 import Link from 'next/link';
 import { signOut } from 'firebase/auth';
 import { toast as shadcnToast } from '@/hooks/use-toast';
@@ -134,8 +134,23 @@ import { PageSkeleton } from '@/components/page-skeleton';
 import { regenerateReplyAction } from '@/app/actions/ai-reply-actions';
 import { getTestimonialContactsAction } from '@/app/actions/testimonial-actions';
 
-/** Quantos depoimentos aparecem por vez no painel (e quantos "Carregar mais" traz). */
-const TESTIMONIALS_PAGE_SIZE = 15;
+import { useDashboardFeed } from '@/hooks/use-dashboard-feed';
+
+function PageControls({ feed, label, retry }: {
+  feed: ReturnType<typeof useDashboardFeed>['google'];
+  label: string;
+  retry: () => void;
+}) {
+  if (feed.error) return <p role="alert" className="text-center text-sm">
+    Falha ao carregar {label}. <Button variant="link" onClick={retry}>Tentar novamente</Button>
+  </p>;
+  if (feed.loading) return <div role="status" className="flex justify-center py-4">
+    <Loader2 className="size-5 animate-spin text-primary" /><span className="sr-only">Carregando {label}</span>
+  </div>;
+  return feed.more ? <Button variant="outline" className="w-full rounded-xl" onClick={feed.loadMore}>
+    Carregar mais {label}
+  </Button> : null;
+}
 
 /** Dias restantes até a avaliação do Google ser apagada (null se ainda não há data do servidor). */
 function reviewDaysLeft(r: any): number | null {
@@ -143,11 +158,6 @@ function reviewDaysLeft(r: any): number | null {
   if (!ms) return null;
   return Math.max(0, Math.ceil((ms + REVIEW_RETENTION_MS - Date.now()) / 86400000));
 }
-function reviewExpired(r: any): boolean {
-  const left = reviewDaysLeft(r);
-  return left !== null && left <= 0;
-}
-
 export default function DashPage() {
   const { user, loading: authLoading } = useUser();
   // Marca este navegador como "do dono": as aberturas do próprio link de coleta não entram na contagem
@@ -171,7 +181,6 @@ export default function DashPage() {
 
   // Avaliações do Google Maps (preenchidas pelo servidor: Apify hoje, API oficial depois)
   const [isRegenerating, setIsRegenerating] = useState<string | null>(null);
-  const [localReplies, setLocalReplies] = useState<Record<string, string>>({});
   // Contato (WhatsApp/e-mail) de clientes de 4 e 5 estrelas: não fica no depoimento (público), vem do servidor.
   const [contacts, setContacts] = useState<Record<string, string>>({});
 
@@ -215,7 +224,7 @@ export default function DashPage() {
     { target: 'nav-public', title: 'Página pública', text: 'Copie o link da sua vitrine para a bio ou abra o editor para personalizar a página de depoimentos.' },
     { target: 'nav-support', title: 'Suporte', text: 'Tire dúvidas sobre o Proova ou fale com a equipe de atendimento.' },
     { target: 'menu', title: 'Menu lateral', text: 'Aqui ficam Métricas & ROI, Social Cards, planos e Configurações. Em Configurações, você pode vincular o Google Maps.' },
-    { target: 'metrics', title: 'Seus números', text: 'Use o filtro de período para acompanhar os resultados da sua empresa.' },
+    { target: 'metrics', title: 'Seus números', text: 'O período filtra os números e as listas pela data de coleta na Proova e de importação do Google. Cada avaliação com resposta de IA salva conta uma vez.' },
     { target: 'reviews', title: 'Avaliações recentes e IA', text: `Revise as respostas sugeridas pela IA. As avaliações do Google ficam no painel por ${REVIEW_RETENTION_DAYS} dias. A publicação original continua no Google.` },
     { target: 'review-refresh', title: 'Atualizar agora', text: 'Confirme a busca na janela que abrir. O intervalo é de 5 horas desde a última busca manual ou automática.' },
     { title: 'Tudo pronto!', text: 'Comece por Coleta para pedir uma avaliação. Para rever este guia, toque no ícone de informação ao lado de “Painel de Controle”.' },
@@ -231,17 +240,6 @@ export default function DashPage() {
   };
 
   const { permission, requestPermission, isSupported: pushSupported } = useNotifications(user?.uid);
-
-  const googleReviewsQuery = useMemo(
-    () => (db && businessId ? query(collection(db, 'businesses', businessId, 'googleReviews'), orderBy('fetchedAt', 'desc'), limit(30)) : null),
-    [db, user]
-  );
-  const { data: googleReviews, loading: isLoadingApi } = useCollection(googleReviewsQuery);
-  // Só as que ainda precisam de atenção do dono
-  const apiSuggestions = useMemo(
-    () => (googleReviews || []).filter((r: any) => !!business?.googlePlaceId && r.placeId === business.googlePlaceId && (r.status === 'pending' || r.status === 'copied') && !reviewExpired(r)),
-    [googleReviews, business?.googlePlaceId]
-  );
 
   // Deep Linking Logic
   useEffect(() => {
@@ -298,100 +296,11 @@ export default function DashPage() {
       })[0] || null;
   }, [announcementsList]);
 
-  // Depoimentos do link de coleta: nunca lemos a coleção inteira (cada documento lido é cobrado).
-  // A 1ª página (15, mais novos primeiro) fica em tempo real; "Carregar mais" busca as próximas 15 por vez.
-  // Índice composto necessário no Firestore (testimonials): status ASC + createdAt DESC.
-  const testimonialsCol = useMemo(() => (db && businessId ? collection(db, 'businesses', businessId, 'testimonials') : null), [db, businessId]);
-  const firstPageQuery = useMemo(
-    () => (testimonialsCol ? query(testimonialsCol, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), limit(TESTIMONIALS_PAGE_SIZE)) : null),
-    [testimonialsCol]
-  );
-  const { data: firstPageTestimonials, loading: testimonialsLoading } = useCollection(firstPageQuery);
-  const [olderTestimonials, setOlderTestimonials] = useState<any[]>([]);
-  const [loadingMoreTestimonials, setLoadingMoreTestimonials] = useState(false);
-  const [reachedEndOfTestimonials, setReachedEndOfTestimonials] = useState(false);
-
-  const approvedTestimonials = useMemo(() => {
-    const byId = new Map<string, any>();
-    // A 1ª página (tempo real) entra por último e vence em caso de id repetido.
-    [...olderTestimonials, ...((firstPageTestimonials as any[]) || [])].forEach((t) => byId.set(t.id, t));
-    return Array.from(byId.values()).sort((a: any, b: any) => {
-      const dateA = a.createdAt?.toDate?.() || new Date(0);
-      const dateB = b.createdAt?.toDate?.() || new Date(0);
-      return dateB.getTime() - dateA.getTime();
-    });
-  }, [firstPageTestimonials, olderTestimonials]);
-
-  const hasMoreTestimonials = !reachedEndOfTestimonials && ((firstPageTestimonials as any[] | null)?.length ?? 0) >= TESTIMONIALS_PAGE_SIZE;
-
-  const loadMoreTestimonials = async () => {
-    if (!testimonialsCol || loadingMoreTestimonials || !hasMoreTestimonials) return;
-    const last = approvedTestimonials[approvedTestimonials.length - 1];
-    if (!last?.createdAt) return;
-    setLoadingMoreTestimonials(true);
-    try {
-      const snap = await getDocs(query(testimonialsCol, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), startAfter(last.createdAt), limit(TESTIMONIALS_PAGE_SIZE)));
-      setOlderTestimonials((prev) => [...prev, ...snap.docs.map((d) => ({ id: d.id, ...d.data() }))]);
-      if (snap.size < TESTIMONIALS_PAGE_SIZE) setReachedEndOfTestimonials(true);
-    } catch {
-      shadcnToast({ variant: "destructive", title: "Não foi possível carregar mais", description: "Tente novamente em instantes." });
-    } finally {
-      setLoadingMoreTestimonials(false);
-    }
-  };
-
-  // Lista única do painel: avaliações do Google primeiro, depois os depoimentos. O limite de 15 vale para o total
-  // visível (Google + depoimentos); "Carregar mais" mostra +15 e só busca mais depoimentos no Firestore quando precisa.
-  const [visibleFeedCount, setVisibleFeedCount] = useState(TESTIMONIALS_PAGE_SIZE);
-  const feedTotal = apiSuggestions.length + approvedTestimonials.length;
-  const visibleGoogleCount = Math.min(visibleFeedCount, apiSuggestions.length);
-  const visibleTestimonialsCount = Math.max(0, visibleFeedCount - apiSuggestions.length);
-  const hasMoreFeed = visibleFeedCount < feedTotal || hasMoreTestimonials;
-
-  const handleLoadMoreFeed = async () => {
-    const next = visibleFeedCount + TESTIMONIALS_PAGE_SIZE;
-    if (next > feedTotal && hasMoreTestimonials) await loadMoreTestimonials();
-    setVisibleFeedCount(next);
-  };
-
-  // As páginas carregadas por "Carregar mais" não são em tempo real: ao editar um depoimento, atualiza a cópia local também.
-  const patchLoadedTestimonial = (id: string, patch: Record<string, any>) =>
-    setOlderTestimonials((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-
-  // Contadores por agregação (1 leitura a cada 1.000 documentos), em vez de baixar todos os depoimentos.
-  const [pendingTestimonialsCount, setPendingTestimonialsCount] = useState(0);
-  const [aiTestimonialsCount, setAiTestimonialsCount] = useState<number | null>(null);
-  const [periodTestimonialsCount, setPeriodTestimonialsCount] = useState<number | null>(null);
-  const newestApprovedId = (firstPageTestimonials as any[] | null)?.[0]?.id;
-
-  useEffect(() => {
-    if (!testimonialsCol) return;
-    let cancelled = false;
-    getCountFromServer(query(testimonialsCol, where('status', '==', 'pending')))
-      .then((s) => { if (!cancelled) setPendingTestimonialsCount(s.data().count); })
-      .catch(() => {});
-    // Índice composto: status ASC + aiReply ASC. Sem ele, cai no que já está carregado.
-    getCountFromServer(query(testimonialsCol, where('status', '==', 'approved'), where('aiReply', '>', '')))
-      .then((s) => { if (!cancelled) setAiTestimonialsCount(s.data().count); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [testimonialsCol, newestApprovedId]);
-
-  useEffect(() => {
-    if (!testimonialsCol || period === 'all') { setPeriodTestimonialsCount(null); return; }
-    let cancelled = false;
-    const cutoff = Timestamp.fromMillis(Date.now() - parseInt(period) * 24 * 60 * 60 * 1000);
-    getCountFromServer(query(testimonialsCol, where('status', '==', 'approved'), where('createdAt', '>=', cutoff)))
-      .then((s) => { if (!cancelled) setPeriodTestimonialsCount(s.data().count); })
-      .catch(() => { if (!cancelled) setPeriodTestimonialsCount(null); });
-    return () => { cancelled = true; };
-  }, [testimonialsCol, period, newestApprovedId]);
-
-  const aiRepliesCount = useMemo(() => {
-    const firestoreCount = aiTestimonialsCount ?? approvedTestimonials.filter((t: any) => !!t.aiReply).length;
-    const apiCount = apiSuggestions.filter((r: any) => !!r.aiReply).length;
-    return firestoreCount + apiCount;
-  }, [aiTestimonialsCount, approvedTestimonials, apiSuggestions]);
+  const { google, proova, counts, retry } = useDashboardFeed(db, businessId, business?.googlePlaceId, period);
+  const apiSuggestions = google.rows;
+  const approvedTestimonials = proova.rows;
+  const pendingTestimonialsCount = counts?.inbox ?? 0;
+  useEffect(() => setContacts({}), [businessId]);
 
   useEffect(() => {
     if (!user) return;
@@ -403,7 +312,7 @@ export default function DashPage() {
       setContacts((prev) => { const next = { ...prev }; need.forEach((id: string) => { next[id] = m[id] ?? ''; }); return next; });
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [user, approvedTestimonials, contacts]);
+  }, [user, businessId, approvedTestimonials, contacts]);
 
   const membershipLabel = useMemo(() => {
     const status = userData?.membershipStatus;
@@ -468,7 +377,7 @@ export default function DashPage() {
 
   const copyReviewReply = (id: string, reply: string) => {
     copyToClipboard(reply, "Resposta");
-    const current = (googleReviews || []).find((r: any) => r.id === id) as any;
+    const current = apiSuggestions.find((r: any) => r.id === id) as any;
     if (current?.status === 'pending') setReviewStatus(id, 'copied');
   };
 
@@ -497,7 +406,6 @@ export default function DashPage() {
     if (!db || !user) return;
     try {
       await updateDoc(doc(db, 'businesses', businessId!, 'testimonials', id), { aiReply: draft, aiReplyDraft: deleteField() });
-      patchLoadedTestimonial(id, { aiReply: draft, aiReplyDraft: undefined });
       shadcnToast({ title: "Resposta publicada", description: "Ela já aparece na sua página pública." });
     } catch { shadcnToast({ variant: "destructive", title: "Erro ao publicar" }); }
   };
@@ -505,7 +413,6 @@ export default function DashPage() {
     if (!db || !user) return;
     try {
       await updateDoc(doc(db, 'businesses', businessId!, 'testimonials', id), { aiReplyDraft: deleteField() });
-      patchLoadedTestimonial(id, { aiReplyDraft: undefined });
     }
     catch { shadcnToast({ variant: "destructive", title: "Erro ao descartar" }); }
   };
@@ -560,12 +467,10 @@ export default function DashPage() {
       if (!user) return;
       const idToken = await user.getIdToken();
       const sharedContact = !!contacts[id];
-      const result = await regenerateReplyAction(idToken, { businessId: businessId || undefined, authorName: name, testimonialText: text, rating: stars, clientSharedContact: sharedContact, mode: isApi ? 'public' : 'message' });
+      const result = await regenerateReplyAction(idToken, { googleReviewId: isApi ? id : undefined, businessId: businessId || undefined, authorName: name, testimonialText: text, rating: stars, clientSharedContact: sharedContact, mode: isApi ? 'public' : 'message' });
       if (!result.ok) throw new Error(result.error);
 
-      if (isApi) {
-        setLocalReplies(prev => ({ ...prev, [id]: result.reply }));
-      } else {
+      if (!isApi) {
         if (!db || !user) return;
         const tRef = doc(db, 'businesses', businessId!, 'testimonials', id);
         // Nota baixa ainda sem resposta publicada: a nova versão continua sendo rascunho.
@@ -573,7 +478,6 @@ export default function DashPage() {
         const stayDraft = stars <= 3 && !current?.aiReply;
         const patch = stayDraft ? { aiReplyDraft: result.reply } : { aiReply: result.reply };
         await updateDoc(tRef, patch);
-        patchLoadedTestimonial(id, patch);
       }
 
       shadcnToast({ title: "Resposta Atualizada ✨", description: `Nova sugestão gerada. Restam ${result.remaining} de ${result.limit} respostas por IA neste mês.` });
@@ -584,14 +488,6 @@ export default function DashPage() {
       setIsRegenerating(null);
     }
   };
-
-  const filteredMetrics = useMemo(() => {
-    if (period === 'all') return { count: (userData?.testimonialsCount || 0) + apiSuggestions.length, label: 'Total acumulado' };
-    const cutoff = new Date(Date.now() - parseInt(period) * 24 * 60 * 60 * 1000);
-    // Contagem por agregação; enquanto ela não chega (ou se falhar), usa o que já está carregado.
-    const firestoreCount = periodTestimonialsCount ?? (approvedTestimonials || []).filter((t: any) => (t.createdAt?.toDate?.() || new Date()) >= cutoff).length;
-    return { count: firestoreCount + apiSuggestions.length, label: `Últimos ${period} dias` };
-  }, [approvedTestimonials, period, userData, apiSuggestions, periodTestimonialsCount]);
 
   if (needsSetup || authLoading || userDataLoading || !userData) return <PageSkeleton />;
 
@@ -787,39 +683,28 @@ export default function DashPage() {
               </div>
             </header>
 
-            {/* Topo Compacto: Métricas Lado a Lado */}
-            <div className="grid grid-cols-2 gap-3 md:gap-6 !mt-3 md:!mt-6" data-tour="metrics">
-              {/* Card 1: Elogios Coletados */}
-              <Card className="border-none shadow-xl rounded-2xl p-3 md:p-4 transition-all group relative overflow-hidden bg-surface">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
-                <div className="flex items-center justify-between mb-2 relative z-10">
-                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary"><Star className="w-3.5 h-3.5 fill-primary" /></div>
-                  <Badge variant="outline" className="hidden min-[400px]:flex text-[7px] md:text-[9px] font-black uppercase border-primary/30 text-primary">{filteredMetrics.label}</Badge>
-                </div>
-                <div className="flex items-baseline gap-2 relative z-10">
-                  <span className="text-2xl md:text-4xl font-black tracking-tighter">{filteredMetrics.count}</span>
-                  <div className="space-y-0">
-                    <span className="text-[10px] md:text-xs font-black uppercase block">Elogios</span>
-                    <p className="text-[7px] md:text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Via Proova</p>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5 !mt-3 md:!mt-6" data-tour="metrics" aria-busy={!counts}>
+              {[
+                { icon: Star, title: 'Depoimentos', detail: 'Aprovados na Proova', value: counts?.proova },
+                { icon: MapPin, title: 'Google', detail: 'Avaliações importadas', value: counts?.google },
+                { icon: Clock, title: 'A responder', detail: 'Pendentes no Google', value: counts?.awaiting },
+                { icon: Sparkles, title: 'Com resposta de IA', detail: 'Proova e Google', value: counts?.answered },
+              ].map(({ icon: Icon, title, detail, value }) => (
+                <Card key={title} className="border-none shadow-xl rounded-2xl p-3 md:p-4 bg-surface">
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    {value === undefined ? <span className="h-8 w-12 rounded bg-muted animate-pulse" /> :
+                      <span className="text-2xl md:text-3xl font-black tracking-tight">{value ?? '—'}</span>}
+                    <Icon className="size-4 text-primary" />
                   </div>
-                </div>
-              </Card>
-
-              {/* Card 2: Respostas IA (Automação Ativa) */}
-              <Card className="border-none shadow-xl rounded-2xl p-3 md:p-4 transition-all group relative overflow-hidden bg-surface border border-primary/10">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16" />
-                <div className="flex items-center justify-between mb-2 relative z-10">
-                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary"><Bot className="w-3.5 h-3.5" /></div>
-                  <Badge variant="secondary" className="hidden min-[400px]:flex text-[7px] md:text-[9px] font-black uppercase bg-primary text-white border-none">100% IA</Badge>
-                </div>
-                <div className="flex items-baseline gap-2 relative z-10">
-                  <span className="text-2xl md:text-4xl font-black tracking-tighter text-primary">{aiRepliesCount}</span>
-                  <div className="space-y-0">
-                    <span className="text-[10px] md:text-xs font-black uppercase block">Respostas</span>
-                    <p className="text-[7px] md:text-[9px] font-bold text-primary/60 uppercase tracking-widest">Pilotadas via IA</p>
-                  </div>
-                </div>
-              </Card>
+                  <h3 className="text-[10px] md:text-xs font-black uppercase">{title}</h3>
+                  <p className="text-[11px] text-muted-foreground">{detail}</p>
+                </Card>
+              ))}
+              {counts && Object.values(counts).includes(null) && (
+                <p role="alert" className="col-span-full text-sm">Algumas contagens estão indisponíveis.
+                  <Button variant="link" onClick={retry}>Tentar novamente</Button>
+                </p>
+              )}
             </div>
 
             {/* Seção Principal: Avaliações Recentes & IA (O Coração do Produto) */}
@@ -834,22 +719,12 @@ export default function DashPage() {
                     <ReviewRefresh key={businessId} user={user} businessId={businessId} lastSync={(business?.lastReviewSyncAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0} />
                   )}
                 </div>
-                <p className="basis-full text-[10px] font-medium text-muted-foreground leading-snug">O painel exibe as avaliações do Google por {REVIEW_RETENTION_DAYS} dias. A publicação original fica no Google. Os depoimentos coletados pelo seu link não expiram.</p>
+                <p className="basis-full text-[10px] font-medium text-muted-foreground leading-snug">O filtro usa a data de coleta na Proova e a de importação do Google. As avaliações do Google ficam aqui por {REVIEW_RETENTION_DAYS} dias. A contagem de IA inclui sugestões salvas, mesmo antes da publicação.</p>
               </div>
 
               <div className="space-y-4">
-                {(isLoadingApi || testimonialsLoading) && (
-                   <div className="flex flex-col items-center justify-center py-10 gap-3">
-                      <Loader2 className="animate-spin h-8 w-8 text-primary" />
-                      <p className="text-[10px] font-black uppercase tracking-widest opacity-40">Processando Inteligência Digital...</p>
-                   </div>
-                )}
-
-                {!isLoadingApi && apiSuggestions.length === 0 && approvedTestimonials.length === 0 && (
-                  <Card className="px-4 py-6 text-center border border-dashed rounded-[2rem] text-muted-foreground bg-muted/20">
-                     <MessageSquare className="size-8 mx-auto mb-2" />
-                     <p className="text-xs font-bold uppercase tracking-widest">Aguardando as primeiras avaliações...</p>
-                  </Card>
+                {!google.loading && !proova.loading && !google.error && !proova.error && !apiSuggestions.length && !approvedTestimonials.length && (
+                  <p className="py-8 text-center text-sm text-muted-foreground">Nenhum depoimento aprovado ou avaliação do Google pendente neste período.</p>
                 )}
 
                 {(Number(userData?.inboxNewCount) || 0) > 0 && (
@@ -861,8 +736,9 @@ export default function DashPage() {
                 )}
 
                 {/* Avaliações do Google Maps com rascunho de resposta da IA */}
-                {apiSuggestions.slice(0, visibleGoogleCount).map((r: any) => {
-                  const reply: string = localReplies[r.id] ?? r.aiReply ?? '';
+                {apiSuggestions.length > 0 && <h3 className="font-bold text-sm">Google · A responder</h3>}
+                {apiSuggestions.map((r: any) => {
+                  const reply: string = r.aiReply ?? '';
                   return (
                   <Card key={r.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-surface group hover:shadow-xl transition-all border-l-4 border-l-primary/30">
                      <CardContent className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
@@ -942,8 +818,10 @@ export default function DashPage() {
                   );
                 })}
 
-                {/* Renderizar Depoimentos do Firestore */}
-                {approvedTestimonials.slice(0, visibleTestimonialsCount).map((t: any) => (
+                <PageControls feed={google} label="avaliações do Google" retry={retry} />
+
+                {approvedTestimonials.length > 0 && <h3 className="font-bold text-sm">Proova · Depoimentos aprovados</h3>}
+                {approvedTestimonials.map((t: any) => (
                   <Card key={t.id} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-surface group hover:shadow-xl transition-all">
                      <CardContent className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1051,23 +929,7 @@ export default function DashPage() {
                   </Card>
                 ))}
 
-                {(hasMoreFeed || feedTotal > TESTIMONIALS_PAGE_SIZE) && (
-                  hasMoreFeed ? (
-                    <Button
-                      variant="outline"
-                      onClick={handleLoadMoreFeed}
-                      disabled={loadingMoreTestimonials}
-                      className="w-full h-12 rounded-2xl text-[11px] font-black uppercase tracking-widest gap-2"
-                    >
-                      {loadingMoreTestimonials && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Carregar mais
-                    </Button>
-                  ) : (
-                    <p className="py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                      Você chegou ao fim das avaliações
-                    </p>
-                  )
-                )}
+                <PageControls feed={proova} label="depoimentos da Proova" retry={retry} />
               </div>
             </section>
           </div>
