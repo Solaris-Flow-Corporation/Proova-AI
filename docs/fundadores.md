@@ -51,3 +51,13 @@ A integração começa desligada. Só novas trocas entre planos pagos com `purch
 Após gravar a troca, o servidor consulta a Cakto e exige pedido de origem pago, nova assinatura ativa e mais recente, planos e e-mails correspondentes. Antes do cancelamento imediato e definitivo, confere novamente o vínculo da conta. A requisição é reservada uma única vez e o resultado é consultado na Cakto. Em caso de demora ou falha transitória, são feitas até três verificações no total. Após a reserva, mesmo se a resposta se perder, só são feitas consultas.
 
 No Firestore, confira `cakto_switches`. O estado `done` indica encerramento confirmado, `pending` indica verificação pendente e `review` exige intervenção. Para `review`, há também um evento `cakto_switch_review` em `payment_events` e um erro nos logs da Vercel. Confira os IDs `previous` e `subscription` na Cakto, o titular e o pagamento antes de encerrar manualmente qualquer recorrência. Uma pendência pode deixar duas cobranças ativas. Para pausar o processamento, defina o sinalizador como `false` e faça novo deploy. Tarefas pendentes voltam a ser verificadas ao reativar.
+
+## Confirmação e resgate de cobrança
+
+Somente `purchase_approved` e `subscription_renewed` com `data.status=paid`, pedido e assinatura identificados podem liberar acesso. Uma autorização isolada não altera o plano. O processamento espera o webhook definitivo. Se ele não chegar, confira o pedido na Cakto antes de intervir. Reenvios do mesmo pedido não iniciam outro ciclo.
+
+O código de resgate vale para o pedido e a assinatura identificados no envio. Códigos anteriores à atualização precisam ser solicitados novamente. Em caso de múltiplas compras abertas, vínculo divergente, assinatura ativa incompatível ou pendência antiga sem confirmação registrada, confira `payment_events` com `outcome=manual_review`. Verifique titular, pedidos e recorrências na Cakto antes de resolver. Os pedidos ficam preservados, sem cancelamento automático por ambiguidade.
+
+A data de renovação informada pela Cakto tem prioridade. Sem ela, a interface estima um mês ou um ano de calendário conforme o plano, e o servidor omite avisos de cobrança estimada. O deploy não altera o histórico de assinaturas.
+
+Publique também o arquivo `firestore.rules` pelo processo do Firebase para proteger as datas de cobrança. O deploy da Vercel, por si só, não publica as regras. Não há novas variáveis. Para executar o teste de integração local, use apenas o emulador em 127.0.0.1 com a variável FIRESTORE_EMULATOR_HOST configurada e rode `npx tsx --test tests/billing-emulator.test.ts`.

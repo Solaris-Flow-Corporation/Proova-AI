@@ -132,6 +132,10 @@ export async function recordFounder(tx: Transaction, db: Firestore, payment: Pay
     const legacy = current && !current.subscription && member?.active && same(member, who) && member.plan === plan;
     if (!subscription || (current && ((!legacy && current.subscription !== subscription) || current.plan !== plan)))
       return 'mismatch';
+    if (!order) return 'missing_id';
+    const renewal = campaign.collection('orders').doc(key(order));
+    if ((await tx.getAll(renewal))[0].exists) return 'duplicate';
+    tx.set(renewal, {plan, subscription});
     if (member?.active && member.plan === plan) return {result: 'renewed', priceCents: member.priceCents ?? founderCents[plan]} as const;
     if (promotional && member) return 'closed';
     return promotional ? 'review' : 'regular';

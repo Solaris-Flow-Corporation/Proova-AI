@@ -34,9 +34,9 @@ export async function POST(req: Request) {
     sendCount: limit.next.sendCount,
   };
 
-  const open = await db.collection('pending_plans').where('email', '==', email).where('status', '==', 'open').limit(1).get();
+  const open = await db.collection('pending_plans').where('email', '==', email).where('status', '==', 'open').limit(2).get();
   if (open.empty) {
-    await ref.set(rate, { merge: true }); // conta a tentativa mesmo sem compra
+    await ref.set(rate); // conta a tentativa mesmo sem compra
     return NextResponse.json({ ok: true });
   }
 
@@ -44,6 +44,8 @@ export async function POST(req: Request) {
   await ref.set({
     ...rate,
     email,
+    pendingId: open.size === 1 ? open.docs[0].id : null,
+    subscription: open.size === 1 ? open.docs[0].get('subscription') || null : null,
     codeHash: hashCode(uid, email, code),
     expiresAt: Timestamp.fromMillis(Date.now() + CODE_TTL_MS),
     attempts: 0,

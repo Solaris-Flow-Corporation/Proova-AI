@@ -1,5 +1,6 @@
 'use client';
 
+import { daysUntilRenewal, renewalDate } from '@/lib/billing/renewal';
 import { vocabFor } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -255,6 +256,8 @@ export default function SettingsPage() {
       } else {
         const msg: Record<string, string> = {
           codigo_invalido: "Código incorreto.", codigo_expirado: "Código expirado. Peça um novo.",
+          revisao_necessaria: "Precisamos conferir a compra. Seu plano foi mantido. Fale com o suporte e informe o número do pedido.",
+          assinatura_encerrada: "Essa assinatura foi encerrada. Confira o pedido com o suporte.",
           tentativas: "Muitas tentativas. Peça um novo código.", sem_compra: "Nenhuma compra encontrada para esse e-mail.",
         };
         toast({ variant: "destructive", title: "Não foi possível ativar", description: msg[data.error] || "Tente novamente." });
@@ -709,16 +712,15 @@ export default function SettingsPage() {
                           <p className="text-xs text-muted-foreground font-medium">Sua conta possui acesso {userData?.membershipStatus === 'base' ? 'limitado' : 'premium'} aos recursos estratégicos.</p>
                           {(() => {
                             if (!['starter', 'gold', 'enterprise'].includes(userData?.membershipStatus)) return null;
-                            const exact = userData?.planRenewsAt?.toMillis?.();
-                            const last = userData?.planUpdatedAt?.toMillis?.() || userData?.planActivatedAt?.toMillis?.();
-                            const ms = exact || (last ? last + 30 * 86400000 : 0);
-                            if (!ms) return null;
-                            const date = new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', timeZone: 'America/Fortaleza' });
-                            const days = Math.ceil((ms - Date.now()) / 86400000);
+                            const renewal = renewalDate(userData);
+                            if (!renewal || renewal.ms <= Date.now()) return null;
+                            const { ms, estimated } = renewal;
+                            const date = new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Fortaleza' });
+                            const days = daysUntilRenewal(ms);
                             return (
                               <p className="text-xs font-bold mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 text-primary px-3 py-1">
                                 <Clock className="w-3.5 h-3.5" />
-                                {exact ? 'Próxima renovação' : 'Renovação prevista'}: {date}{days >= 0 && days <= 30 ? ` (${days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`})` : ''}
+                                {estimated ? 'Renovação prevista' : 'Próxima renovação'}: {date}{days >= 0 && days <= 30 ? ` (${days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`})` : ''}
                               </p>
                             );
                           })()}
