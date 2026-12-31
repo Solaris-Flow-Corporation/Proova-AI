@@ -119,12 +119,19 @@ export async function submitTestimonialAction(data: {
     };
 
     const collectionName = isShield ? 'private_feedbacks' : 'testimonials';
-    await bizRef.update({ testimonialsCount: FieldValue.increment(1) });
-    const created = await db.collection(`businesses/${data.businessId}/${collectionName}`).add(testimonialData);
-    // Contato do cliente (4 e 5 estrelas): coleção só do servidor; o dono lê pela ação getTestimonialContactsAction.
-    if (contactInfo && collectionName === 'testimonials') {
-      await db.doc(`businesses/${data.businessId}/testimonial_contacts/${created.id}`).set({ contact: contactInfo, createdAt: FieldValue.serverTimestamp() });
+    const created = bizRef.collection(collectionName).doc();
+    const batch = db.batch();
+    batch.update(bizRef, {
+      testimonialsCount: FieldValue.increment(1),
+      ...(isShield ? { inboxNewCount: FieldValue.increment(1) } : {}),
+    });
+    batch.create(created, testimonialData);
+    if (contactInfo && !isShield) {
+      batch.create(bizRef.collection('testimonial_contacts').doc(created.id), {
+        contact: contactInfo, createdAt: FieldValue.serverTimestamp(),
+      });
     }
+    await batch.commit();
 
     // Ativação: 1ª avaliação recebida pela empresa (alimenta o funil em /admin/growth)
     if (!(userData.testimonialsCount > 0)) {
@@ -147,7 +154,7 @@ export async function submitTestimonialAction(data: {
       } catch { /* métrica nunca bloqueia o envio */ }
     }
 
-    // Aviso no Inbox (contador + push nos planos pagos) e e-mail (Premium).
+    // Aviso no Inbox (push nos planos pagos) e e-mail (Premium).
     // Roda DEPOIS da resposta ao cliente (after): a avaliação é gravada e o cliente segue, e o aviso não depende do tempo da IA.
     after(async () => {
       const docRef = created;
@@ -156,6 +163,7 @@ export async function submitTestimonialAction(data: {
         if (isShield) await notifyOwnerNewFeedback(ownerUid, data.businessId, { clientName: testimonialData.userName, rating: data.rating, push: bizData.ownerPlan === 'pro' });
         if (isPremium && isShield) {
           await sendFeedbackAlert({
+            businessId: data.businessId,
             ownerEmail: userData.email,
             companyName: userData.companyName,
             clientName: testimonialData.userName,

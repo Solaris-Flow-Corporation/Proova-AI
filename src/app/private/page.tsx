@@ -1,5 +1,7 @@
 'use client';
 
+import { useInboxFeed } from '@/hooks/use-inbox-feed';
+import { changeInboxAction } from '@/app/actions/inbox-actions';
 import { vocabFor, capFirst } from '@/lib/business';
 import { categoriesOf, categoryLabel } from '@/lib/critic-categories';
 import { markFirstApproved } from '@/lib/activation';
@@ -219,15 +221,11 @@ export default function PrivateInboxPage() {
     return query(collection(db, 'businesses', bizId, 'testimonials'), where('status', '==', 'pending'), orderBy('createdAt', 'desc'));
   }, [db, user, bizId]);
 
-  const privateFeedbacksQuery = useMemo(() => {
-    if (!db || !user || !bizId) return null;
-    return query(collection(db, 'businesses', bizId, 'private_feedbacks'), orderBy('createdAt', 'desc'), limit(200));
-  }, [db, user, bizId]);
-
   const { data: pendingList, loading: pendingLoading } = useCollection(testimonialsPendingQuery);
-  const { data: rawFeedbacks, loading: feedbackLoading } = useCollection(privateFeedbacksQuery);
-  // Arquivados somem do Inbox (lista, contadores e filtros), mas continuam no banco e entram na nota média das métricas.
-  const feedbackList = useMemo(() => (rawFeedbacks ? rawFeedbacks.filter((f: any) => f.archived !== true) : rawFeedbacks), [rawFeedbacks]);
+  const { data: feedbackList, loading: feedbackLoading, error: feedbackError, retry } = useInboxFeed(
+    db, user?.uid, userDataLoading ? null : bizId, filter !== 'open'
+  );
+  const [shown, setShown] = useState(25);
 
   // Resultados do Inbox nos últimos 30 dias (calculado no navegador a partir das críticas já carregadas).
   const inboxStats = useMemo(() => {
@@ -254,7 +252,7 @@ export default function PrivateInboxPage() {
   const [ratingF, setRatingF] = useState<'all' | '1' | '2' | '3'>('all');
   const [assigneeF, setAssigneeF] = useState('all');
   // Os cards sempre começam fechados e só abrem quando a pessoa toca; trocar de aba, filtro ou busca fecha o que estava aberto.
-  useEffect(() => { setExpandedId(null); }, [tab, filter, sort, q, ratingF, assigneeF]);
+  useEffect(() => { setExpandedId(null); setShown(25); }, [bizId, tab, filter, sort, q, ratingF, assigneeF]);
   const people = useMemo(() => Array.from(new Set((feedbackList || []).map((f: any) => String(f.assignee || '').trim()).filter(Boolean))).sort() as string[], [feedbackList]);
   // Urgência: nota baixa, cliente que deixou contato e tempo parado. Em aberto vem antes de resolvido.
   const urgencyOf = (f: any) => {
@@ -295,12 +293,16 @@ export default function PrivateInboxPage() {
     return { rows, max: Math.max(1, ...rows.map((r) => r[1])) };
   }, [feedbackList]);
 
-  // O selo do menu lê `inboxNewCount` do perfil (sem leituras extras): aqui ele se corrige sozinho.
+  // Corrige contadores antigos sem gravar o tamanho de um cache parcial no Firestore.
+  const badge = Number(business?.inboxNewCount) || 0;
   useEffect(() => {
-    if (!bizRef || !userData || feedbackLoading || !feedbackList) return;
-    if (!isMember && (Number(userData.inboxNewCount) || 0) !== openCount) updateDoc(bizRef, { inboxNewCount: openCount }).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openCount, feedbackLoading, !!userData]);
+    if (!user || !bizId || isMember || feedbackLoading || feedbackError || badge === openCount) return;
+    const timer = setTimeout(() => {
+      user.getIdToken().then(token => changeInboxAction(token, bizId, 'recount'))
+        .catch(() => console.warn('Não foi possível atualizar o contador do Inbox.'));
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [user, bizId, isMember, feedbackLoading, feedbackError, badge, openCount]);
 
   // Avisos push: se já autorizado, só renova o token; se ainda não, oferece ativar (planos pagos).
   const sendTokenToServer = async (token: string) => {
@@ -373,7 +375,7 @@ export default function PrivateInboxPage() {
     setIsProcessing(f.id);
     try {
       const nowResolved = !isResolved(f);
-      await updateDoc(doc(db, 'businesses', bizId, 'private_feedbacks', f.id), nowResolved ? { status: 'resolved', resolvedAt: serverTimestamp(), resolvedBy: String(f.assignee || user.displayName || user.email?.split('@')[0] || '').slice(0, 60) || null } : { status: 'new', resolvedAt: null, resolvedBy: null });
+      await changeInboxAction(await user.getIdToken(), bizId, nowResolved ? 'resolve' : 'reopen', f.id);
       toast({ title: nowResolved ? 'Marcado como resolvido' : 'Reaberto', description: nowResolved ? `Boa! Esse ${vocab.cliente} foi atendido.` : 'O feedback voltou para as novas.' });
     } catch {
       toast({ variant: 'destructive', title: 'Erro ao atualizar' });
@@ -400,7 +402,7 @@ export default function PrivateInboxPage() {
       ], { duration: 520, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
     }
     try {
-      await Promise.all([updateDoc(doc(db, 'businesses', bizId, 'private_feedbacks', id), { archived: true, archivedAt: serverTimestamp() }), anim ? anim.finished.catch(() => {}) : Promise.resolve()]);
+      await Promise.all([changeInboxAction(await user.getIdToken(), bizId, 'archive', id), anim ? anim.finished.catch(() => {}) : Promise.resolve()]);
       setExpandedId((cur) => (cur === id ? null : cur));
       toast({ title: 'Arquivado', description: 'O feedback saiu do Inbox e continua contando na nota média.' });
     } catch {
@@ -450,14 +452,21 @@ export default function PrivateInboxPage() {
       { target: 'i-tabs', title: 'Duas filas', text: `Críticas: ${vocab.clientes} que precisam de atenção. Curadoria: avaliações aguardando você aprovar antes de aparecerem no mural.`, onEnter: () => setTab('critics') },
       { target: 'i-curation', title: 'Curadoria', text: 'Avaliações de 4 e 5 estrelas que vieram só com a nota ficam aqui. Você aprova antes de elas aparecerem no mural público.' },
       { target: 'i-filters', title: 'Novas, resolvidas e urgentes', text: `Veja o que ainda precisa de resposta. "Mais urgentes" coloca no topo notas baixas, ${vocab.clientes} com contato e críticas paradas há mais tempo.` },
-      { target: 'i-search', title: 'Busque, filtre e exporte', text: 'Procure por nome, texto ou motivo, filtre por nota ou responsável e baixe tudo em CSV para o Excel.' },
+      { target: 'i-search', title: 'Busque, filtre e exporte', text: 'Procure por nome, texto ou motivo, filtre por nota ou responsável e baixe em CSV todos os resultados do filtro, inclusive os que ainda não aparecem na tela.' },
       { target: 'i-card', title: 'Cada crítica', text: 'Cada crítica é um card compacto: nome, estrelas e se já foi resolvida (e por quem). Toque no card para abrir o texto, os motivos, o contato, a mensagem com IA e os botões de resolver, reabrir e publicar. Depois de resolvida, a equipe fica travada.' },
       { target: 'i-help', title: 'Pronto! 🎉', text: 'Para rever este tour quando quiser, toque no ? ao lado do título do Inbox.' },
     ],
     [vocab],
   );
 
-  if (authLoading || !paramReady || userDataLoading || (user && !userData)) return <InboxSkeleton />;
+  if (authLoading || !user || userDataLoading) return <InboxSkeleton />;
+  if (!userData && bizParam) return (
+    <main className="mx-auto max-w-md px-6 py-20 text-center">
+      <p>Este Inbox está indisponível. Confira se a empresa ainda existe e se você tem acesso.</p>
+      <Button className="mt-4" onClick={() => router.replace('/dash')}>Voltar ao painel</Button>
+    </main>
+  );
+  if (!userData) return <InboxSkeleton />;
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
@@ -534,7 +543,7 @@ export default function PrivateInboxPage() {
             { label: 'Abertas há +24 h', value: String(inboxStats.stale), warn: inboxStats.stale > 0 },
           ].map((s) => (
             <Card key={s.label} className="rounded-2xl border-none shadow-sm p-4 bg-surface">
-              <p className={cn('text-xl md:text-2xl font-black tabular-nums', (s as any).warn && 'text-amber-600')}>{s.value}</p>
+              <p className={cn('text-xl md:text-2xl font-black tabular-nums', (s as any).warn && 'text-amber-600')}>{feedbackLoading || feedbackError ? '—' : s.value}</p>
               <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground mt-1">{s.label}</p>
             </Card>
           ))}
@@ -578,7 +587,7 @@ export default function PrivateInboxPage() {
           {/* ---------------- Críticas (Inbox privado) ---------------- */}
           <TabsContent value="critics" className="pt-5 space-y-4">
             <div data-tour="i-filters" className="sticky top-[4.25rem] md:top-24 z-30 -mx-4 px-4 py-2 bg-background/95 backdrop-blur flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {([['open', `Novas${openCount ? ` (${openCount})` : ''}`], ['resolved', `Resolvidas${resolvedCount ? ` (${resolvedCount})` : ''}`], ['all', 'Todas']] as const).map(([k, label]) => (
+              {([['open', `Novas${openCount ? ` (${openCount})` : ''}`], ['resolved', `Resolvidas${filter !== 'open' && resolvedCount ? ` (${resolvedCount})` : ''}`], ['all', 'Todas']] as const).map(([k, label]) => (
                 <button key={k} type="button" onClick={() => setFilter(k)}
                   className={cn('shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-wide transition-all', filter === k ? 'bg-primary text-white border-primary shadow-md' : 'bg-surface hover:border-primary/30')}>
                   {label}
@@ -606,18 +615,22 @@ export default function PrivateInboxPage() {
               <Button type="button" variant="outline" onClick={exportCsv} disabled={visibleFeedbacks.length === 0} className="h-11 rounded-xl gap-2 text-[10px] font-black uppercase tracking-widest" aria-label="Exportar CSV"><Download className="w-3.5 h-3.5" /><span className="hidden sm:inline">CSV</span></Button>
             </div>
 
-            {feedbackLoading ? (
+            {feedbackError ? (
+              <div role="alert" className="text-center text-sm">Não foi possível carregar as críticas.
+                <Button variant="link" onClick={retry}>Tentar novamente</Button>
+              </div>
+            ) : feedbackLoading ? (
               <div className="flex justify-center py-16"><Loader2 className="animate-spin h-9 w-9 text-primary/30" /></div>
             ) : visibleFeedbacks.length === 0 ? (
               <Card className="p-10 md:p-14 text-center border-2 border-dashed rounded-[2rem] bg-muted/20 shadow-none">
                 <CheckCircle2 className="w-11 h-11 mx-auto mb-3 text-green-500" />
-                <p className="text-sm font-black uppercase tracking-widest">{filter === 'resolved' ? 'Nenhum resolvido ainda' : 'Tudo em dia!'}</p>
+                <p className="text-sm font-black uppercase tracking-widest">{q.trim() || ratingF !== 'all' || assigneeF !== 'all' ? 'Nenhum resultado com estes filtros' : filter === 'resolved' ? 'Nenhum resolvido ainda' : 'Tudo em dia!'}</p>
                 <p className="text-xs text-muted-foreground mt-2 max-w-xs mx-auto leading-relaxed">
                   {filter === 'resolved' ? 'Os feedbacks que você marcar como resolvidos aparecem aqui.' : 'Quando alguém der de 1 a 3 estrelas pelo seu link de coleta, você e sua equipe poderão ler o relato aqui.'}
                 </p>
               </Card>
             ) : (
-              visibleFeedbacks.map((f: any, idx: number) => {
+              visibleFeedbacks.slice(0, shown).map((f: any, idx: number) => {
                 const c = contactOf(f);
                 const date: Date | null = f.createdAt?.toDate?.() || null;
                 const resolved = isResolved(f);
@@ -742,6 +755,11 @@ export default function PrivateInboxPage() {
                   </Card>
                 );
               })
+            )}
+            {shown < visibleFeedbacks.length && (
+              <Button variant="outline" className="w-full rounded-xl" onClick={() => setShown(n => n + 25)}>
+                Carregar mais críticas ({shown} de {visibleFeedbacks.length})
+              </Button>
             )}
           </TabsContent>
 

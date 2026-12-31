@@ -2,3 +2,7 @@
 export const SITE_URL = 'https://www.useproovaai.com.br';
 /** Mesmo endereço sem "https://", para textos exibidos na tela. */
 export const SITE_HOST = SITE_URL.replace(/^https?:\/\//, '');
+
+export function inboxUrl(businessId: string) {
+  return `${SITE_URL}/private?business=${encodeURIComponent(businessId)}`;
+}
