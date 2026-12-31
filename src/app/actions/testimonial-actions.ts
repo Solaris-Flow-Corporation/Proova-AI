@@ -1,5 +1,6 @@
 'use server';
 
+import { contactFields } from '@/lib/feedback-contact';
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -94,18 +95,15 @@ export async function submitTestimonialAction(data: {
     // Nota baixa: a resposta da IA vira rascunho (não aparece na página pública até o dono aprovar).
     const isLowRating = data.rating <= 3;
     // Motivos da crítica (IA, com palavras-chave como reserva): alimentam os resumos do Inbox.
+    const { fields, separate } = contactFields(isShield, data.userEmail, contactInfo);
     const testimonialData = {
       userName: data.userName?.trim() || 'Cliente',
-      userEmail: (data.userEmail || '').trim().toLowerCase(),
+      ...fields,
       rating: data.rating,
       text: data.text.trim(),
       videoUrl: data.videoUrl || null,
       photoUrl: data.photoUrl || null,
       status: initialStatus,
-      // O documento do depoimento é legível por qualquer pessoa (widgets públicos): o contato NÃO fica nele, só um aviso de que existe.
-      hasContact: !!contactInfo,
-      // Crítica (Inbox privado, que só o dono e a equipe leem): o contato já vai junto, como se tivesse sido deixado depois do envio.
-      ...(shieldEarly && contactInfo ? { contactInfo, contactAt: new Date() } : {}),
       aiReply: null,
       aiReplyDraft: null,
       categories: null,
@@ -126,11 +124,7 @@ export async function submitTestimonialAction(data: {
       ...(isShield ? { inboxNewCount: FieldValue.increment(1) } : {}),
     });
     batch.create(created, testimonialData);
-    if (contactInfo && !isShield) {
-      batch.create(bizRef.collection('testimonial_contacts').doc(created.id), {
-        contact: contactInfo, createdAt: FieldValue.serverTimestamp(),
-      });
-    }
+    if (separate) batch.create(bizRef.collection('testimonial_contacts').doc(created.id), separate);
     await batch.commit();
 
     // Ativação: 1ª avaliação recebida pela empresa (alimenta o funil em /admin/growth)

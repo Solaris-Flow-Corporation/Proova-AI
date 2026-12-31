@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { sendFeedbackAlert } from '@/lib/feedback-alert';
 import { normalizeBrWhatsapp } from '@/lib/whatsapp';
+import { attachFeedbackContact } from '@/lib/feedback-contact';
 
-const WINDOW_MS = 30 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
@@ -29,30 +29,27 @@ export async function POST(req: Request) {
 
   try {
     const db = adminDb();
-    const ref = db.doc(`businesses/${businessId}/${colName}/${testimonialId}`);
-    const snap = await ref.get();
-    const t = snap.data();
-    if (!t) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-    const created = t.createdAt?.toMillis?.() ?? 0;
-    if (!created || Date.now() - created > WINDOW_MS) return NextResponse.json({ error: 'expired' }, { status: 410 });
-    if (t.contactInfo) return NextResponse.json({ error: 'already_sent' }, { status: 409 });
-    if ((t.rating ?? 5) > 3) return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
+    const t = await attachFeedbackContact(db, businessId, colName, testimonialId, contact);
+    if (t.error) return NextResponse.json({ error: t.error }, { status: t.status });
 
-    await ref.update({ contactInfo: contact, contactAt: new Date() });
+    // A gravação já foi confirmada. Uma falha no aviso não deve induzir o cliente a reenviar.
+    try {
+      const biz = (await db.doc(`businesses/${businessId}`).get()).data();
+      const owner = biz?.ownerUid ? (await db.doc(`users/${biz.ownerUid}`).get()).data() : undefined;
 
-    const biz = (await db.doc(`businesses/${businessId}`).get()).data();
-    const owner = biz?.ownerUid ? (await db.doc(`users/${biz.ownerUid}`).get()).data() : undefined;
-
-    if (biz && owner && (biz.ownerPlan === 'premium' || biz.ownerPlan === 'pro')) {
-      await sendFeedbackAlert({
-        businessId,
-        ownerEmail: owner.email,
-        companyName: biz.companyName || '',
-        clientName: t.userName || 'Cliente',
-        rating: t.rating,
-        clientContact: contact,
-        kind: 'contact',
-      });
+      if (biz && owner && (biz.ownerPlan === 'premium' || biz.ownerPlan === 'pro')) {
+        await sendFeedbackAlert({
+          businessId,
+          ownerEmail: owner.email,
+          companyName: biz.companyName || '',
+          clientName: t.userName || 'Cliente',
+          rating: t.rating,
+          clientContact: contact,
+          kind: 'contact',
+        });
+      }
+    } catch {
+      console.error('[feedback-contact] Falha no alerta após salvar contato');
     }
     return NextResponse.json({ ok: true });
   } catch (e) {

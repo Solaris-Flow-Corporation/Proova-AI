@@ -32,7 +32,7 @@ Admin ──► /admin (inclui /admin/growth)
 
 ## Inbox privado
 
-- Notas de 1 a 3 estrelas nunca vão para a página pública: caem em `users/{uid}/private_feedbacks` (status `new`) e geram aviso (contador `inboxNewCount`, push e e-mail nos planos pagos, via `src/lib/inbox-alert.ts`).
+- Notas de 1 a 3 estrelas ficam em `businesses/{businessId}/private_feedbacks` (status `new`) e geram aviso (contador `inboxNewCount`, push e e-mail nos planos pagos, via `src/lib/inbox-alert.ts`).
 - O dono pode responder pelo WhatsApp/e-mail, marcar como resolvido ou promover para público (consentimento verificado).
 - A nota média em `/metrics` e no relatório semanal **inclui** os feedbacks privados.
 
@@ -87,3 +87,11 @@ Genkit + Gemini em `src/ai/` (`reply.ts` gera respostas, `resilience.ts` faz fal
 - Publicar manualmente as regras do Firestore após cada mudança.
 - `docs/backend.json` e `docs/blueprint.md` não foram revisados contra o código atual.
 - Revisão jurídica do texto de consentimento e dos Termos (LGPD e regras de publicidade em saúde).
+
+## Contatos e retenção do Inbox
+
+Os formulários salvam o contato de depoimentos públicos em `businesses/{businessId}/testimonial_contacts/{id}`. O painel do proprietário consulta esses dados no servidor. O contato de uma crítica fica no próprio Inbox privado. O envio posterior aceita um contato em até 30 minutos para as notas de 1 a 3.
+
+O cron diário `/api/cron/review-reminder` percorre dez empresas por lote e até 30 críticas por empresa em cada transação. Após 90 dias da resolução, remove o nome e os campos de contato. Após 730 dias da criação, exclui a crítica e preserva apenas a contagem da nota válida. Essa remoção de campos não analisa dados que o cliente escreveu no texto livre.
+
+O documento `cron_progress/inbox_retention` registra a posição no fim de cada transação. Se o tempo acabar, a próxima execução retoma o lote. Na primeira varredura, os campos antigos de contato e e-mail dos depoimentos públicos são transferidos para a coleção privada. O campo `migrationDone` fica verdadeiro ao concluir essa passagem. Os totais `checked`, `migrated`, `anonymized` e `deleted` no resultado `retention` são da execução atual. Em bases grandes, uma passagem pode exigir vários dias.
