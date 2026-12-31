@@ -1,12 +1,17 @@
 'use server';
 
+import { canSendReport, stars } from '@/lib/metrics';
 import { categoriesOf, categoryLabel } from '@/lib/critic-categories';
 import { SITE_URL } from '@/lib/site';
 import { mailFrom } from '@/lib/mail';
 import { Resend } from 'resend';
-import { Timestamp } from 'firebase-admin/firestore';
+import { weeklyMetrics } from '@/lib/weekly-metrics';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { ownedBusiness } from '@/lib/owner-business';
+
+function htmlText(value: unknown) {
+  return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
 
 /**
  * @fileOverview Lógica para geração e envio de relatórios de performance via e-mail.
@@ -30,53 +35,12 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
     if (!userSnap.exists) return { success: false, error: "Sua conta não foi localizada." };
     const biz = await ownedBusiness(uid, userSnap.data(), businessId);
     if (!biz) return { success: false, error: "Empresa não localizada." };
-    const userId = biz.id; // id da empresa (as coleções do relatório ficam nela)
-    // Perfil da pessoa (nome, e-mail) + dados da empresa (nome, contadores).
-    const userData = { ...userSnap.data(), ...biz.data } as Record<string, any>;
-
-    // Restrição de Plano
-    const isPremium = biz.data.ownerPlan === 'premium' || biz.data.ownerPlan === 'pro';
-    if (!isPremium) {
-      return { success: false, error: "Relatórios avançados disponíveis apenas nos planos Proova AI mensal e anual." };
+    const person = userSnap.data()!;
+    const company = biz.data;
+    if (!canSendReport(person)) {
+      return { success: false, error: 'Relatório indisponível para esta assinatura.' };
     }
-
-    const now = new Date();
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-
-    const currentRef = adminDb().collection(`businesses/${userId}/testimonials`);
-    const currentSnap = await currentRef
-      .where('createdAt', '>=', Timestamp.fromDate(sevenDaysAgo))
-      .orderBy('createdAt', 'desc').get();
-    const currentDocs = currentSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-    const previousSnap = await currentRef
-      .where('createdAt', '>=', Timestamp.fromDate(fourteenDaysAgo))
-      .where('createdAt', '<', Timestamp.fromDate(sevenDaysAgo)).get();
-
-    const currentCount = currentDocs.length;
-    const previousCount = previousSnap.docs.length;
-
-    // Cálculo de Crescimento
-    let growth = 0;
-    if (previousCount > 0) {
-      growth = Math.round(((currentCount - previousCount) / previousCount) * 100);
-    } else if (currentCount > 0) {
-      growth = 100;
-    }
-
-    // Média da Semana
-    // Inclui as críticas privadas do Inbox: a média precisa ser a real.
-    let privateDocs: any[] = [];
-    try {
-      const { adminDb } = await import('@/lib/firebase-admin');
-      const privSnap = await adminDb().collection(`businesses/${userId}/private_feedbacks`)
-        .where('createdAt', '>=', Timestamp.fromDate(sevenDaysAgo)).get();
-      privateDocs = privSnap.docs.map(d => d.data());
-    } catch {}
-    const ratedWeek = [...currentDocs, ...privateDocs];
-    const sumRating = ratedWeek.reduce((acc, t: any) => acc + (t.rating || 0), 0);
-    const avgRatingWeek = ratedWeek.length > 0 ? (sumRating / ratedWeek.length).toFixed(1) : "0.0";
+    const { currentDocs, privateDocs, currentCount, avgRatingWeek, growth } = await weeklyMetrics(adminDb(), biz.id);
 
     // Motivos mais citados nas críticas da semana
     const reasonCount: Record<string, number> = {};
@@ -89,15 +53,15 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
     // Melhor Depoimento
     let topT: any = null;
     if (currentDocs.length > 0) {
-      topT = currentDocs.sort((a: any, b: any) => (b.rating || 0) - (a.rating || 0))[0];
+      topT = currentDocs.sort((a: any, b: any) => stars(b.rating) - stars(a.rating))[0];
     }
 
-    const userFirstName = userData.name ? userData.name.split(' ')[0] : 'Parceiro';
+    const userFirstName = person.name ? person.name.split(' ')[0] : 'Parceiro';
     
     const { data, error } = await resend.emails.send({
       from: mailFrom('Proova AI Relatórios'),
-      to: [userData.email],
-      subject: `📊 Sumário Executivo: ${userData.companyName}`,
+      to: [person.email],
+      subject: `📊 Sumário Executivo: ${company.companyName}`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -122,7 +86,7 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
                         <tr>
                           <td>
                             <h1 style="color: #ffffff; margin: 0; font-size: 11px; font-weight: 900; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.6;">Relatório Semanal</h1>
-                            <p style="color: #ffffff; margin: 8px 0 0 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em;">${userData.companyName}</p>
+                            <p style="color: #ffffff; margin: 8px 0 0 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em;">${htmlText(company.companyName)}</p>
                           </td>
                           <td align="right">
                             <span style="display: inline-block; background-color: rgba(249, 115, 22, 0.15); color: #f97316; padding: 6px 12px; border-radius: 8px; font-size: 10px; font-weight: 900; border: 1px solid rgba(249, 115, 22, 0.2);">VIP STATUS</span>
@@ -135,8 +99,8 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
                   <!-- INTRO -->
                   <tr>
                     <td style="padding: 48px 48px 24px 48px;">
-                      <p style="font-size: 16px; color: #1e293b; font-weight: 600; margin: 0 0 12px 0;">Prezado(a) ${userFirstName},</p>
-                      <p style="font-size: 14px; color: #64748b; line-height: 1.6; margin: 0;">O desempenho da sua marca nos últimos 7 dias foi consolidado. Seus clientes continuam alimentando sua autoridade digital.</p>
+                      <p style="font-size: 16px; color: #1e293b; font-weight: 600; margin: 0 0 12px 0;">Prezado(a) ${htmlText(userFirstName)},</p>
+                      <p style="font-size: 14px; color: #64748b; line-height: 1.6; margin: 0;">O volume inclui os depoimentos aprovados recebidos nos últimos 7 dias, incluindo hoje no horário de Brasília. A média também considera as notas do Inbox.</p>
                     </td>
                   </tr>
 
@@ -146,17 +110,17 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
                       <table width="100%" cellspacing="0" cellpadding="0">
                         <tr>
                           <td width="48%" style="background-color: #f1f5f9; border-radius: 20px; padding: 24px; border: 1px solid #e2e8f0;">
-                            <p style="margin: 0; font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em;">Novas Reviews</p>
+                            <p style="margin: 0; font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em;">Depoimentos aprovados</p>
                             <p style="margin: 8px 0; font-size: 36px; font-weight: 900; color: #0f172a;">${currentCount}</p>
-                            <div style="font-size: 11px; font-weight: 700; color: ${growth >= 0 ? '#059669' : '#dc2626'};">
-                              ${growth >= 0 ? '▲' : '▼'} ${Math.abs(growth)}% vs. anterior
+                            <div style="font-size: 11px; font-weight: 700; color: ${growth === null || growth >= 0 ? '#059669' : '#dc2626'};">
+                              ${growth === null ? 'Sem base anterior' : `${growth > 0 ? '+' : ''}${growth}% vs. semana anterior`}
                             </div>
                           </td>
                           <td width="4%"></td>
                           <td width="48%" style="background-color: #f1f5f9; border-radius: 20px; padding: 24px; border: 1px solid #e2e8f0;">
                             <p style="margin: 0; font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em;">Nota Média</p>
                             <p style="margin: 8px 0; font-size: 36px; font-weight: 900; color: #0f172a;">${avgRatingWeek}</p>
-                            <div style="font-size: 11px; font-weight: 700; color: #f97316;">Score Semanal</div>
+                            <div style="font-size: 11px; font-weight: 700; color: #f97316;">Média com o Inbox</div>
                           </td>
                         </tr>
                       </table>
@@ -169,7 +133,7 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
                       <div style="background-color: #f8fafc; border-radius: 16px; padding: 16px 24px; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase;">Impacto Acumulado</span>
                         <span style="font-size: 14px; font-weight: 800; color: #0f172a;">
-                          ${userData.testimonialsCount || 0} Depoimentos • ${userData.googleRedirectCount || 0} G-Clicks
+                          ${Number(company.testimonialsCount) || 0} envios • ${Number(company.googleRedirectCount) || 0} cliques no Google
                         </span>
                       </div>
                     </td>
@@ -182,8 +146,8 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
                     <td style="padding: 24px 48px;">
                       <div style="background-color: #fff7ed; border-radius: 24px; padding: 32px; border: 1px solid #fdba74;">
                         <p style="margin: 0 0 16px 0; font-size: 10px; font-weight: 900; color: #ea580c; text-transform: uppercase; letter-spacing: 0.2em;">🏆 Destaque da Semana</p>
-                        <p style="margin: 0; font-size: 16px; color: #431407; font-style: italic; line-height: 1.6; font-weight: 500;">"${topT.text}"</p>
-                        <p style="margin: 16px 0 0 0; font-size: 13px; font-weight: 700; color: #9a3412;">— ${topT.userName}</p>
+                        <p style="margin: 0; font-size: 16px; color: #431407; font-style: italic; line-height: 1.6; font-weight: 500;">"${htmlText(topT.text)}"</p>
+                        <p style="margin: 16px 0 0 0; font-size: 13px; font-weight: 700; color: #9a3412;">— ${htmlText(topT.userName)}</p>
                       </div>
                     </td>
                   </tr>` : ''}
@@ -197,8 +161,8 @@ export async function sendWeeklyPerformanceReport(idToken: string, businessId?: 
                             <h3 style="margin: 0 0 8px 0; font-size: 13px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.1em;">Dica do Consultor Proova AI</h3>
                             <p style="margin: 0; font-size: 14px; color: #64748b; line-height: 1.6;">
                               ${currentCount > 0 
-                                ? "Seu fluxo de coleta está estável. Considere gerar novos Social Cards para as redes sociais para manter o engajamento em alta." 
-                                : "Notamos que não houve novas coletas esta semana. Que tal enviar o seu link de coleta via WhatsApp para os seus últimos 5 clientes?"}
+                                ? "Aproveite os depoimentos aprovados para criar Social Cards."
+                                : "Não há depoimentos aprovados recebidos nesta semana. Que tal enviar o seu link de coleta via WhatsApp para os seus últimos 5 clientes?"}
                             </p>
                           </td>
                         </tr>

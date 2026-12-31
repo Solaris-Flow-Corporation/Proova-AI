@@ -112,7 +112,7 @@ export const metricsTour: TourStep[] = [
   {
     target: 'm-period',
     title: 'Período da coleta',
-    text: 'Escolha 7 dias, 30 dias ou todo o período para analisar os depoimentos e as notas.',
+    text: 'Os últimos 7 ou 30 dias incluem hoje, no horário de Brasília. O filtro vale para os depoimentos aprovados e as notas. Visitas e cliques são acumulados.',
   },
   {
     target: 'm-gboost',
@@ -132,7 +132,7 @@ export const metricsTour: TourStep[] = [
   {
     target: 'm-report',
     title: 'Relatório por e-mail',
-    text: 'Solicite o resumo por e-mail. Se aparecer um cadeado, consulte os planos que incluem o relatório.',
+    text: 'O e-mail resume os últimos 7 dias, seja qual for o período selecionado. Se aparecer um cadeado, consulte os planos que incluem o relatório.',
   },
 ];
 
