@@ -1,6 +1,6 @@
 import { Resend } from 'resend';
 import { mailFrom } from '@/lib/mail';
-import { SITE_URL } from '@/lib/site';
+import { inboxUrl } from '@/lib/site';
 
 export function escapeHtml(s: string) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -11,6 +11,7 @@ export function escapeHtml(s: string) {
  * Nunca lança: falha de e-mail não pode derrubar o envio do depoimento.
  */
 export async function sendFeedbackAlert(opts: {
+  businessId: string;
   ownerEmail?: string;
   companyName: string;
   clientName: string;
@@ -36,7 +37,7 @@ export async function sendFeedbackAlert(opts: {
     if (opts.kind === 'new' && !opts.clientContact && !opts.clientEmail) {
       lines.push('<p style="color:#666">O cliente não deixou contato. Se ele pedir retorno, você será avisado por e-mail.</p>');
     }
-    lines.push(`<p><a href="${SITE_URL}/dash" style="background:#f97316;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Abrir painel e responder</a></p>`);
+    lines.push(`<p><a href="${inboxUrl(opts.businessId)}" style="background:#f97316;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Abrir Inbox e responder</a></p>`);
     await resend.emails.send({
       from: mailFrom('Proova AI Alertas'),
       to: [opts.ownerEmail],

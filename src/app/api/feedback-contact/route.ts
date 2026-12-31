@@ -45,6 +45,7 @@ export async function POST(req: Request) {
 
     if (biz && owner && (biz.ownerPlan === 'premium' || biz.ownerPlan === 'pro')) {
       await sendFeedbackAlert({
+        businessId,
         ownerEmail: owner.email,
         companyName: biz.companyName || '',
         clientName: t.userName || 'Cliente',
