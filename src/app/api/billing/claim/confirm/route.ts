@@ -125,7 +125,7 @@ export async function POST(req: Request) {
       plan,
       order,
     });
-    const update: Record<string, unknown> = {
+    const update = {
       membershipStatus: plan,
       caktoSubscriptionId: subscription,
       planPaidAt: paidAt ? Timestamp.fromMillis(paidAt) : pending.get('createdAt'),

@@ -270,7 +270,7 @@ export default function PrivateInboxPage() {
       .filter((f: any) => !needle || [f.userName, f.text, f.contactInfo, f.userEmail, f.assignee, f.internalNote, ...categoriesOf(f).map(categoryLabel)].some((v) => String(v || '').toLowerCase().includes(needle)));
     if (sort === 'recent') return list;
     return [...list].sort((a: any, b: any) => (Number(isResolved(a)) - Number(isResolved(b))) || (isResolved(a) ? 0 : urgencyOf(b) - urgencyOf(a)));
-  }, [feedbackList, filter, sort, q, ratingF, assigneeF]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [feedbackList, filter, sort, q, ratingF, assigneeF]);
 
   // Exporta o que está na tela (já com busca e filtros) em CSV para o Excel (separador ;).
   const exportCsv = () => {

@@ -343,7 +343,12 @@ const PublicPageSettings = ({
   approvedCount,
   isDirty,
   setSelection
-}: any) => {
+}: Record<string, any> & {
+  customSections: CustomSection[];
+  setCustomSections: React.Dispatch<React.SetStateAction<CustomSection[]>>;
+  studio: StudioData;
+  setStudio: React.Dispatch<React.SetStateAction<StudioData>>;
+}) => {
   const colors = ['#f97316', '#D4AF37', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6', '#e11d48', '#0d9488', '#7c3aed', '#475569', '#000000', '#ffffff'];
   const router = useRouter();
   const [tab, setTab] = useState('geral');
@@ -683,7 +688,7 @@ const PublicPageSettings = ({
                                    <Label className="text-[10px] font-black uppercase">Título</Label>
                                    <Input aria-label="Título da seção" value={section.title} onChange={(e) => {
                                       const newSections = [...customSections];
-                                      newSections[index].title = e.target.value;
+                                      newSections[index] = { ...section, title: e.target.value };
                                       setCustomSections(newSections);
                                    }} className="h-9 rounded-xl" />
                                 </div>
@@ -691,7 +696,7 @@ const PublicPageSettings = ({
                                    <Label className="text-[10px] font-black uppercase">Subtítulo</Label>
                                    <RichTextEditor value={section.subtitle} onChange={(val) => {
                                       const newSections = [...customSections];
-                                      newSections[index].subtitle = val;
+                                      newSections[index] = { ...section, subtitle: val };
                                       setCustomSections(newSections);
                                    }} allowColor={isGoldPlan} placeholder="Subtítulo opcional" />
                                 </div>
@@ -699,7 +704,7 @@ const PublicPageSettings = ({
                                    <Label className="text-[10px] font-black uppercase">Texto</Label>
                                    <Textarea value={section.content} onChange={(e) => {
                                       const newSections = [...customSections];
-                                      newSections[index].content = e.target.value;
+                                      newSections[index] = { ...section, content: e.target.value };
                                       setCustomSections(newSections);
                                    }} className="rounded-xl min-h-[100px] text-[11px]" />
                                 </div>
@@ -708,7 +713,7 @@ const PublicPageSettings = ({
                                       <Label className="text-[10px] font-black uppercase">Botão</Label>
                                       <Input aria-label="Texto do botão da seção" value={section.buttonText} onChange={(e) => {
                                          const newSections = [...customSections];
-                                         newSections[index].buttonText = e.target.value;
+                                         newSections[index] = { ...section, buttonText: e.target.value };
                                          setCustomSections(newSections);
                                       }} placeholder="Opcional" className="h-9 rounded-xl text-[11px]" />
                                    </div>
@@ -716,7 +721,7 @@ const PublicPageSettings = ({
                                       <Label className="text-[10px] font-black uppercase">URL</Label>
                                       <Input aria-label="Endereço do botão da seção" value={section.buttonUrl} onChange={(e) => {
                                          const newSections = [...customSections];
-                                         newSections[index].buttonUrl = e.target.value;
+                                         newSections[index] = { ...section, buttonUrl: e.target.value };
                                          setCustomSections(newSections);
                                       }} placeholder="https://..." className="h-9 rounded-xl text-[11px]" />
                                    </div>
@@ -725,7 +730,7 @@ const PublicPageSettings = ({
                                    <Label className="text-[10px] font-black uppercase">Estilo</Label>
                                    <Select value={section.variant} onValueChange={(val: any) => {
                                       const newSections = [...customSections];
-                                      newSections[index].variant = val;
+                                      newSections[index] = { ...section, variant: val };
                                       setCustomSections(newSections);
                                    }}>
                                       <SelectTrigger className="h-9 rounded-xl text-[11px] font-bold">
@@ -1000,7 +1005,7 @@ export default function PPEditorPage() {
       setActiveSlug(userData.companySlug);
       setSlugEdit(userData.companySlug);
     }
-  }, [userData]);
+  }, [userData?.companySlug]);
 
   // O formulário é preenchido UMA vez por página (link). Atualizações seguintes do Firestore (inclusive as do
   // próprio salvamento) não sobrescrevem o que a pessoa está digitando.
@@ -1295,7 +1300,8 @@ export default function PPEditorPage() {
             data-tour="e-view"
             variant="outline"
             className="flex h-10 md:h-12 px-3 md:px-6 rounded-xl font-bold gap-2 border-primary/20 text-primary hover:bg-primary/5 shadow-sm transition-all active:scale-95"
-            onClick={() => router.push(`/pp/${encodeURIComponent(activeSlug)}?voltar=1`)}
+            disabled={!activeSlug}
+            onClick={() => activeSlug && router.push(`/pp/${encodeURIComponent(activeSlug)}?voltar=1`)}
           >
             <Eye className="w-4 h-4" />
             <span className="hidden xs:inline">Visualizar</span>

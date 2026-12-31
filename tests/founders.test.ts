@@ -31,7 +31,7 @@ test('oferta prevalece sobre produto compartilhado e compra não paga é ignorad
 });
 test('vagas compartilhadas, expiração, reenvio, renovação e cancelamento',()=>{
   const previous = process.env;
-  process.env = {...config};
+  process.env = {NODE_ENV: 'test', ...config};
   try {
     const book = readLedger();
     for(let i=0;i<99;i++) assert.equal(applyPayment(book,payment(i,i%2?'starter':'gold')),'accepted');

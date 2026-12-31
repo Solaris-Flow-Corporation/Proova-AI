@@ -207,9 +207,7 @@ export default function SettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [businessId, business?.companyName, business?.companySlug, business?.googlePlaceId, business?.googleMapsUrl]);
 
-  const isAgency = useMemo(() => {
-    return biz.businessType === 'agencia';
-  }, [business]);
+  const isAgency = biz.businessType === 'agencia';
 
   // Resgate de plano (comprou com outro e-mail)
   const [claimEmail, setClaimEmail] = useState('');
