@@ -1,3 +1,4 @@
+import { paymentDate } from '@/lib/billing/renewal';
 import { queueSwitch, runSwitch } from '@/lib/billing/switches';
 import { after } from 'next/server';
 import { metaPurchase } from '@/lib/meta-purchase';
@@ -5,42 +6,14 @@ import { paymentOrigin } from '@/lib/attribution';
 import { NextResponse } from 'next/server';
 import { syncBusinessesPlan } from '@/lib/business-plan-sync';
 import { sendWelcomeEmailOnce } from '@/lib/welcome-email';
-import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
 import { safeEqual } from '@/lib/safe-equal';
 import { priceAlert } from '@/lib/billing/founder-price';
-import { identity, recordFounder, ledgerPath, readLedger, closedRef } from '@/lib/billing/founders';
-import { customerOf, decide, decidePlan, resolvePlan, founderPlan } from '@/lib/billing/cakto';
+import { identity, recordFounder, ledgerPath, readLedger, closedRef, key } from '@/lib/billing/founders';
+import { customerOf, decidePlan, resolvePlan, founderPlan } from '@/lib/billing/cakto';
 
 export const maxDuration = 30;
-
-/**
- * Compra sem conta correspondente: guarda como "pendente" para o cliente resgatar depois
- * (por código enviado ao e-mail da compra). Reembolso/cancelamento fecha a compra pendente.
- */
-async function recordPendingPlan(db: Firestore, event: string, data: any, email: string): Promise<string | null> {
-  const plan = resolvePlan(data);
-  if (!plan) return null;
-  const decision = decide(event, data, undefined);
-  const col = db.collection('pending_plans');
-
-  if (decision.action === 'activate') {
-    const id = String(data.id || data.refId || '').replace(/\//g, '_');
-    const ref = id ? col.doc(id) : col.doc();
-    await ref.create({
-      attribution: paymentOrigin(null, data),
-      event, email, plan, subscription: String(data.subscription?.id || ''), productName: data.product?.name || null, orderId: data.id || null,
-      status: 'open', createdAt: FieldValue.serverTimestamp(),
-    }).catch((e: any) => { if (e?.code !== 6) throw e; }); // 6 = já existe (reenvio da Cakto)
-    return 'pending_claim';
-  }
-  if (['refund', 'chargeback', 'subscription_canceled'].includes(event)) {
-    const open = await col.where('email', '==', email).where('plan', '==', plan).where('status', '==', 'open').get();
-    await Promise.all(open.docs.filter(d => !d.get("subscription") || d.get("subscription") === String(data.subscription?.id || "")).map((d) => d.ref.update({ status: 'canceled', canceledAt: FieldValue.serverTimestamp() })));
-  }
-  return null;
-}
-
 
 /**
  * Webhook da Cakto. É AQUI que o plano é ativado ou removido, no servidor.
@@ -69,6 +42,7 @@ export async function POST(request: Request) {
 
   let subscription = String(data.subscription?.id || '').trim();
   const order = String(data.id || data.refId || '').trim();
+  const blockedResults = ['closed', 'duplicate', 'mismatch', 'missing_id'];
   const special = founderPlan(data);
   let alert: ReturnType<typeof priceAlert> = null;
   const terminal = ['refund', 'chargeback', 'subscription_canceled'].includes(event);
@@ -100,11 +74,20 @@ export async function POST(request: Request) {
     if (terminal && !subscription && order) {
       const book = readLedger((await db.doc(ledgerPath).get()).data());
       subscription = book.members.find(m => m.order === order)?.subscription || '';
+      if (!subscription) {
+        const receipt = await db.doc(ledgerPath).collection('orders').doc(key(order)).get();
+        subscription = String(receipt.get('subscription') || '');
+      }
     }
     // A assinatura identifica a conta mesmo quando a Cakto omite a oferta ou o e-mail.
-    if (subscription && (terminal || event === 'subscription_renewed')) {
+    if (subscription && (terminal || event === 'subscription_renewed' || event === 'purchase_approved')) {
       const matches = await db.collection('users').where('caktoSubscriptionId', '==', subscription).limit(2).get();
-      if (matches.size === 1) userRef = matches.docs[0].ref;
+      if (matches.size === 1) {
+        if (event === 'purchase_approved' && userRef && userRef.id !== matches.docs[0].id) {
+          return NextResponse.json({received:true, outcome:'assinatura_divergente'});
+        }
+        userRef = matches.docs[0].ref;
+      }
       if (matches.size > 1) return NextResponse.json({ received:true, outcome:'assinatura_duplicada' });
     }
     const profile = userRef ? (await userRef.get()).data() : undefined;
@@ -131,18 +114,36 @@ export async function POST(request: Request) {
     const sale = plan && { who: identity(userRef?.id || null, email), plan, event, order, subscription };
     const decision = decidePlan(event, data, current, plan);
     if (special && decision.action === 'activate') alert = priceAlert(data, special);
-    if (!userRef) {
+    if (decision.action === 'activate' && (!order || order.includes('/') || !subscription)) {
+      outcome = 'manual_review';
+      reason = 'missing_id';
+    } else if (!userRef) {
       outcome = 'unmatched';
       reason = reason || 'usuario_nao_encontrado';
       if (reason === 'usuario_nao_encontrado' && (email || terminal)) {
         if (sale && (decision.action === 'activate' || terminal)) {
-          const result = await db.runTransaction(tx => recordFounder(tx, db, sale, {promotional: !!special}));
+          const result = await db.runTransaction(async tx => {
+            const pending = db.collection('pending_plans');
+            const open = terminal && subscription
+              ? await tx.get(pending.where('subscription', '==', subscription).where('status', '==', 'open'))
+              : null;
+            const payment = await recordFounder(tx, db, sale, {promotional: !!special});
+            if (terminal) {
+              open?.docs.forEach(d => tx.update(d.ref, {status:'canceled', canceledAt:FieldValue.serverTimestamp()}));
+            } else if (email && typeof payment === 'string' && !blockedResults.includes(payment)) {
+              // A reserva do pedido e o resgate pendente precisam sobreviver juntos a reenvios.
+              tx.create(pending.doc(order), {
+                attribution: paymentOrigin(null, data), event, email: email.toLowerCase(), plan:sale.plan,
+                subscription, productName:data.product?.name || null, orderId:order, paymentStatus:'paid',
+                paidAt:paymentDate(data.paidAt), nextPaymentAt:paymentDate(data.subscription?.next_payment_date),
+                status:'open', createdAt:FieldValue.serverTimestamp(),
+              });
+            }
+            return payment;
+          });
           founderResult = typeof result === 'string' ? result : result.result;
           if (typeof result !== 'string') alert = priceAlert(data, sale.plan, result.priceCents);
-        }
-        if (email && !['closed', 'missing_id', 'mismatch'].includes(founderResult || '')) {
-          const pendingOutcome = await recordPendingPlan(db, event, data, email.toLowerCase());
-          if (pendingOutcome) outcome = pendingOutcome;
+          else if (email && !terminal && !blockedResults.includes(result)) outcome = 'pending_claim';
         }
       }
     } else {
@@ -156,20 +157,24 @@ export async function POST(request: Request) {
           planUpdatedAt: FieldValue.serverTimestamp(),
         };
         if (subscription) update.caktoSubscriptionId = subscription;
-        // Próxima cobrança (base dos avisos de renovação): data informada pela Cakto ou, na falta dela, hoje + período.
-        const sub = data.subscription || {};
-        const next = sub.next_payment_date ? new Date(sub.next_payment_date) : null;
-        const period = Number(sub.recurrence_period);
-        if (next && !isNaN(next.getTime()) && next.getTime() > Date.now()) update.planRenewsAt = Timestamp.fromDate(next);
-        else if (period > 0) update.planRenewsAt = Timestamp.fromMillis(Date.now() + period * 86400000);
-        else update.planRenewsAt = FieldValue.delete();
+        const next = paymentDate(data.subscription?.next_payment_date);
+        const paidAt = paymentDate(data.paidAt);
+        update.planPaidAt = paidAt ? Timestamp.fromMillis(paidAt) : FieldValue.delete();
+        update.planRenewsAt = next ? Timestamp.fromMillis(next) : FieldValue.delete();
         const account = userRef;
         const result = await db.runTransaction(async tx => {
           const latest = await tx.get(account);
           const binding = {plan: String(latest.get('membershipStatus')), subscription: String(latest.get('caktoSubscriptionId') || '')};
+          if (binding.plan === decision.plan && binding.subscription && binding.subscription !== subscription && event === 'purchase_approved') {
+            return {payment:'manual_review', blocked:true};
+          }
+          const previousPaidAt = latest.get('planPaidAt')?.toMillis?.();
+          if (paidAt && previousPaidAt && paidAt < previousPaidAt) {
+            return {payment:'stale', blocked:true};
+          }
           const recorded = await recordFounder(tx, db, sale, {promotional: !!special, current: binding});
           const payment = typeof recorded === 'string' ? recorded : recorded.result;
-          const blocked = ['closed','duplicate','mismatch','missing_id'].includes(payment);
+          const blocked = blockedResults.includes(payment);
           if (!blocked) tx.update(account, {
             ...update,
             ...(binding.plan !== decision.plan && {planActivatedAt: FieldValue.serverTimestamp()}),
@@ -187,13 +192,13 @@ export async function POST(request: Request) {
         if (switchId) after(async () => { await runSwitch(db, switchId); });
         founderResult = result.payment;
         if (founderResult === 'renewed') alert = priceAlert(data, decision.plan, result.expected);
-        if (founderResult === 'duplicate' && current === decision.plan) {
+        if (founderResult === 'duplicate' && event === 'purchase_approved' && current === decision.plan && profile?.caktoSubscriptionId === subscription) {
           await syncBusinessesPlan(userRef.id);
           await sendWelcomeEmailOnce(userRef, decision.plan);
         }
         if (result.blocked) {
           outcome = result.payment;
-          reason = decision.plan;
+          reason = result.payment === 'manual_review' ? 'segunda_assinatura_mesmo_plano' : decision.plan;
         } else {
           await syncBusinessesPlan(userRef.id);
           outcome = 'activated';
@@ -243,9 +248,10 @@ export async function POST(request: Request) {
   await db.collection('payment_events').add({
     externalId: matchedUid || uid || 'unknown',
     customerEmail: email || 'unknown@email.com',
-    status: data.status || event,
+    status: outcome === 'manual_review' ? 'Revisão necessária' : data.status || event,
     productName: data.product?.name || 'Plano Proova',
     eventType: event,
+    orderId: order,
     outcome,
     reason,
     founderResult,

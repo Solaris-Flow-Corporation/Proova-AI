@@ -58,7 +58,7 @@ export type Decision =
   | { action: 'deactivate'; plan: Plan }
   | { action: 'ignore'; reason: string };
 
-const PAID = ['paid', 'approved', 'authorized'];
+export const isPaid = (status: unknown) => typeof status === 'string' && status.trim().toLowerCase() === 'paid';
 
 /** Decide o que fazer com o plano do usuário a partir do evento. `currentStatus` = plano atual dele. */
 export function decide(event: string, data: Json, currentStatus: string | undefined, env: Record<string, string | undefined> = process.env): Decision {
@@ -70,11 +70,11 @@ export function decidePlan(event: string, data: Json, currentStatus: string | un
 
   switch (event) {
     case 'purchase_approved':
-      return PAID.includes(String(data.status || '').toLowerCase())
+      return isPaid(data.status)
         ? { action: 'activate', plan }
         : { action: 'ignore', reason: 'compra_nao_paga' };
     case 'subscription_renewed':
-      return data.status && !PAID.includes(String(data.status).toLowerCase())
+      return !isPaid(data.status)
         ? { action: 'ignore', reason: 'renovacao_nao_paga' }
         : { action: 'activate', plan };
     case 'refund':

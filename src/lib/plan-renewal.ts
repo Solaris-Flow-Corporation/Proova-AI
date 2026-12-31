@@ -1,3 +1,4 @@
+import { daysUntilRenewal, renewalDate } from './billing/renewal';
 import { findDeadTokens, getPushTokens, prunePushTokens, setPushDiag } from '@/lib/push-devices';
 import { Resend } from 'resend';
 import { getMessaging } from 'firebase-admin/messaging';
@@ -6,24 +7,14 @@ import { mailFrom } from '@/lib/mail';
 import { SITE_URL } from '@/lib/site';
 import { escapeHtml } from '@/lib/feedback-alert';
 
-const DAY = 86400000;
+
 const PLAN_NAME: Record<string, string> = { starter: 'Starter', gold: 'Proova AI (mensal)', enterprise: 'Proova AI (anual)' };
-const FALLBACK_CYCLE_DAYS = 30;
-
-/** Próxima cobrança: a data gravada pelo webhook (planRenewsAt) ou, para quem assinou antes disso, a última cobrança + 30 dias. */
-export function renewalDate(u: any): { ms: number; estimated: boolean } | null {
-  const exact = u?.planRenewsAt?.toMillis?.();
-  if (exact) return { ms: exact, estimated: false };
-  const last = u?.planUpdatedAt?.toMillis?.() || u?.planActivatedAt?.toMillis?.();
-  return last ? { ms: last + FALLBACK_CYCLE_DAYS * DAY, estimated: true } : null;
-}
-
 function fmtDate(ms: number) {
   return new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Fortaleza' });
 }
 function daysWord(n: number) { return n <= 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`; }
 
-async function sendEmail(to: string, plan: string, days: number, dateStr: string, estimated: boolean) {
+async function sendEmail(to: string, plan: string, days: number, dateStr: string) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || !to) return false;
   try {
@@ -32,7 +23,7 @@ async function sendEmail(to: string, plan: string, days: number, dateStr: string
       to: [to],
       subject: `Sua assinatura Proova AI ${plan} será renovada ${daysWord(days)}`,
       html: `<p>Olá!</p>
-<p>Sua assinatura <b>Proova AI ${escapeHtml(plan)}</b> será renovada <b>${daysWord(days)}</b>${estimated ? ' (por volta de ' : ' ('}<b>${dateStr}</b>).</p>
+<p>Sua assinatura <b>Proova AI ${escapeHtml(plan)}</b> será renovada <b>${daysWord(days)}</b> (<b>${dateStr}</b>).</p>
 <p>Confira se há saldo ou limite disponível no meio de pagamento cadastrado, para evitar pendências e a interrupção dos recursos do seu plano.</p>
 <p><a href="${SITE_URL}/settings" style="background:#f97316;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Ver minha assinatura</a></p>
 <p style="color:#666;font-size:12px">Se você já cancelou a assinatura ou ela foi renovada, desconsidere este aviso. Dúvidas: contato@useproovaai.com.br</p>`,
@@ -80,8 +71,8 @@ export async function runRenewalNotices(deadlineMs: number) {
     const u = d.data();
     out.checked++;
     const r = renewalDate(u);
-    if (!r) { out.skipped++; continue; }
-    const days = Math.ceil((r.ms - now) / DAY);
+    if (!r || r.estimated || r.ms <= now) { out.skipped++; continue; }
+    const days = daysUntilRenewal(r.ms, now);
     if (days < 0 || days > 3) { out.skipped++; continue; }
     const stage = days <= 1 ? 1 : 3;
     const sameCycle = u.renewalNoticeFor === r.ms;
@@ -89,7 +80,7 @@ export async function runRenewalNotices(deadlineMs: number) {
     const plan = PLAN_NAME[u.membershipStatus] || 'Proova';
     const dateStr = fmtDate(r.ms);
     const [mailed, pushed] = await Promise.all([
-      sendEmail(u.email || '', plan, days, dateStr, r.estimated),
+      sendEmail(u.email || '', plan, days, dateStr),
       sendPush(d.id, plan, days, dateStr),
     ]);
     if (mailed || pushed) {
