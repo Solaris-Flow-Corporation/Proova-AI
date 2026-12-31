@@ -27,7 +27,7 @@ function friendlyAiError(e: unknown): string {
  */
 export async function regenerateReplyAction(
   idToken: string,
-  input: { authorName: string; testimonialText: string; rating: number; clientSharedContact?: boolean; mode?: 'public' | 'message'; businessId?: string },
+  input: { googleReviewId?: string; authorName: string; testimonialText: string; rating: number; clientSharedContact?: boolean; mode?: 'public' | 'message'; businessId?: string },
 ): Promise<ReplyResult> {
   let uid: string;
   try { uid = (await adminAuth().verifyIdToken(idToken)).uid; }
@@ -38,6 +38,20 @@ export async function regenerateReplyAction(
   const user = snap.data()!;
   const biz = await ownedBusiness(uid, user, input.businessId);
   if (!biz) return { ok: false, error: 'Cadastre sua empresa em Configurações para usar a IA.' };
+
+  const db = adminDb();
+  const company = db.doc(`businesses/${biz.id}`);
+  let review: FirebaseFirestore.DocumentSnapshot | undefined;
+  if (input.googleReviewId !== undefined) {
+    const id = input.googleReviewId;
+    if (typeof id !== 'string' || !id || id.includes('/') || !biz.data.googlePlaceId)
+      return { ok: false, error: 'Avaliação inválida.' };
+    review = await company.collection('googleReviews').doc(id).get();
+    const data = review.data();
+    if (!data || data.placeId !== biz.data.googlePlaceId || (data.aiPending && Date.now() - data.fetchedAt?.toMillis() < 60000))
+      return { ok: false, error: 'Avaliação indisponível.' };
+    input = { authorName: data.authorName, testimonialText: data.text, rating: data.rating, mode: 'public' };
+  }
 
   const quota = await reserveAiReplies(uid, user.membershipStatus, 1);
   if (!quota.ok) return { ok: false, error: QUOTA_MESSAGE };
@@ -54,6 +68,16 @@ export async function regenerateReplyAction(
       clientSharedContact: input.clientSharedContact === true,
       mode: input.mode === 'message' ? 'message' : 'public',
     });
+    if (review) {
+      const original = review;
+      await db.runTransaction(async tx => {
+        const [active, current] = await tx.getAll(company, original.ref);
+        if (active.get('ownerUid') !== uid || active.get('googlePlaceId') !== biz.data.googlePlaceId ||
+            current.get('placeId') !== biz.data.googlePlaceId || !current.updateTime?.isEqual(original.updateTime!))
+          throw new Error('A avaliação mudou. Atualize o painel.');
+        tx.update(original.ref, { aiReply: reply, aiPending: false });
+      });
+    }
     return { ok: true, reply, remaining: quota.remaining, limit: quota.limit };
   } catch (e) {
     console.error('[regenerateReplyAction]', e);
