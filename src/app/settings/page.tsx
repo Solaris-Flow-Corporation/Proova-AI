@@ -1,5 +1,7 @@
 'use client';
 
+import { settingsTour } from '@/lib/page-tours';
+
 import { daysUntilRenewal, renewalDate } from '@/lib/billing/renewal';
 import { vocabFor } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
@@ -84,7 +86,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { SettingsSkeleton } from '@/components/page-skeleton';
-import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { OnboardingTour } from '@/components/onboarding-tour';
 import { dashboardEntry, paymentReturn } from '@/lib/dashboard-entry';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { saveGooglePlace } from '@/lib/google-place-client';
@@ -132,6 +134,7 @@ export default function SettingsPage() {
   // Dados da empresa ativa (nome, link, Google, contadores). O perfil/plano continuam em userData.
   const biz: any = business || {};
   const vocab = vocabFor(biz.businessType);
+  const [tourTab, setTourTab] = useState('perfil');
   const [settingsTab, setSettingsTab] = useState('perfil');
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -162,15 +165,6 @@ export default function SettingsPage() {
   const tour = usePageTour(userDocRef, userData, 'settingsTourDone', {
     autoStart: !bizLoading && !configuring && !afterPayment && !directTab,
   });
-  const tourSteps: TourStep[] = useMemo(() => [
-    { title: 'Conheça as Configurações ⚙️', text: `Aqui você ajusta seus dados, a identidade ${vocab.daEmpresa} e a conexão com o Google. Vamos passar pelas 3 áreas em 1 minuto.` },
-    { target: 's-tabs', title: 'Três áreas', text: 'Perfil (seus dados e plano), Empresa (identidade e links) e Google (conexão com o Maps). Troque de área tocando nas abas.', onEnter: () => setSettingsTab('perfil') },
-    { target: 's-plan', title: 'Seu plano', text: 'Veja o plano ativo e faça upgrade quando quiser. Se pagou com outro e-mail ou precisa da garantia de 7 dias, as opções aparecem logo abaixo.', onEnter: () => setSettingsTab('perfil') },
-    { target: 's-business', title: 'Identidade comercial', text: 'Nome da empresa, link da página pública, setor, cidade e UF. Atenção: ao mudar o link (slug), os links e QR Codes já divulgados podem deixar de funcionar.', onEnter: () => setSettingsTab('negocio') },
-    { target: 's-google', title: 'Conexão com o Google', text: `Vincule o perfil ${vocab.daEmpresa} no Google Maps. Assim, todos os ${vocab.clientes} recebem o convite para avaliar no Google, independentemente da nota. No plano completo, a conexão também permite buscar avaliações.`, onEnter: () => setSettingsTab('google') },
-    { target: 's-save', title: 'Salve suas alterações', text: 'Depois de editar, use este botão para guardar. Você pode rever este tour quando quiser em "Como funciona".' },
-  ], [vocab]);
-
   // Estados dos Campos
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -602,7 +596,7 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-muted/20 flex flex-col font-body text-foreground overflow-x-hidden">
-      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {tour.open && <OnboardingTour steps={settingsTour(setTourTab)} onFinish={tour.finish} />}
       <header className="bg-surface border-b h-16 md:h-20 flex items-center px-2 md:px-4 fixed top-0 w-full z-[120] shadow-sm backdrop-blur-md bg-surface/95">
         <div className="flex items-center gap-2 flex-1">
           <button
@@ -649,7 +643,7 @@ export default function SettingsPage() {
           </Button>
         </header>
 
-        <Tabs value={settingsTab} onValueChange={setSettingsTab} className="w-full">
+        <Tabs value={tour.open ? tourTab : settingsTab} onValueChange={setSettingsTab} className="w-full">
            <TabsList data-tour="s-tabs" className="bg-surface border rounded-2xl h-auto p-1.5 gap-1 mb-8 shadow-sm flex flex-wrap md:flex-row md:h-16">
               <TabsTrigger value="perfil" className="flex-1 min-w-[90px] rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest gap-2 py-3 data-[state=active]:bg-primary/5 data-[state=active]:text-primary transition-all">
                  <User className="w-3.5 h-3.5 md:w-4 md:h-4" /> Perfil
@@ -806,7 +800,7 @@ export default function SettingsPage() {
 
            <TabsContent value="negocio" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
               <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
-                 <CardHeader className="p-6 md:p-8 pb-3">
+                 <CardHeader data-tour="s-companies" className="p-6 md:p-8 pb-3">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Suas empresas</CardTitle>
                     <CardDescription className="text-xs font-medium">
                       {businesses.length === 0 ? 'Depois de criar a empresa, complete a localização e escolha se quer vincular o Google Maps.' : `${businesses.length} de ${maxBiz} ${maxBiz === 1 ? 'empresa' : 'empresas'} no seu plano.`}
@@ -837,8 +831,8 @@ export default function SettingsPage() {
                  </CardContent>
               </Card>
               {businesses.length > 0 && (<>
-              <Card data-tour="s-business" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
-                 <CardHeader className="p-6 md:p-8 pb-4">
+              <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
+                 <CardHeader data-tour="s-business" className="p-6 md:p-8 pb-4">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" /> Identidade Comercial</CardTitle>
                     <CardDescription className="text-xs font-medium">Como sua empresa é vista na web e seus links oficiais.</CardDescription>
                  </CardHeader>
@@ -907,7 +901,7 @@ export default function SettingsPage() {
                              </div>
                           </div>
 
-                          <div className="space-y-3">
+                          <div data-tour="s-whatsapp" className="space-y-3">
                              <Label className="text-[10px] font-black uppercase ml-1 opacity-60">WhatsApp de contato {vocab.daEmpresa}</Label>
                              <WhatsappInput value={contactWhatsapp} onValueChange={setContactWhatsapp} className="h-12 rounded-xl bg-muted/20 border-transparent font-bold" />
                              <p className="text-[10px] text-muted-foreground font-medium ml-1">Quem deixou uma crítica pode falar com você ou sua equipe por este número e também avaliar no Google. A IA pode incluir o número na resposta sugerida.</p>
@@ -930,8 +924,8 @@ export default function SettingsPage() {
            </TabsContent>
 
            <TabsContent value="google" className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 outline-none">
-              <Card data-tour="s-google" className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
-                 <CardHeader className="p-6 md:p-8 pb-4">
+              <Card className="rounded-[2rem] border-none shadow-xl overflow-hidden bg-surface">
+                 <CardHeader data-tour="s-google" className="p-6 md:p-8 pb-4">
                     <CardTitle className="text-base md:text-lg font-black uppercase tracking-tight flex items-center gap-2"><Globe className="w-5 h-5 text-primary" /> Avaliações no Google</CardTitle>
                     <CardDescription className="text-xs font-medium">Conecte seu perfil do Google Maps para convidar clientes a avaliar e para ler e responder às avaliações.</CardDescription>
                  </CardHeader>

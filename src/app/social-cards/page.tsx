@@ -1,5 +1,7 @@
 'use client';
 
+import { cardsTour } from '@/lib/page-tours';
+
 import { Wrench } from 'lucide-react';
 import { vocabFor, capFirst } from '@/lib/business';
 import { AppSideMenu } from '@/components/app-menu';
@@ -71,7 +73,7 @@ import { PageSkeleton } from '@/components/page-skeleton';
 import { ScrollBar } from '@/components/ui/scroll-area';
 import { getAvailableTemplates, type TemplateMetadata } from '@/app/actions/template-actions';
 import { SocialCardArt, CARD_SIZES, type CardFormat } from '@/components/social-card-art';
-import { OnboardingTour, type TourStep } from '@/components/onboarding-tour';
+import { OnboardingTour } from '@/components/onboarding-tour';
 import { usePageTour } from '@/hooks/use-page-tour';
 import { ppPlanOf, ppCaps } from '@/lib/pp-plans';
 
@@ -163,12 +165,7 @@ export default function SocialCardsPage() {
   const availH = isMobileView ? Math.max(180, vh * 0.44) : Math.min(500, Math.max(220, vh * 0.5));
   const cardScale = Math.min(1, availW / cardSize.w, availH / cardSize.h);
 
-  const tourSteps: TourStep[] = useMemo(() => [
-    { title: 'Social Card Studio ✨', text: 'Aqui você transforma depoimentos aprovados em artes prontas para Instagram, Stories e outras redes. Vamos ver como funciona.' },
-    { target: 'cards-search', title: 'Encontre o depoimento', text: `Pesquise pelo nome do ${vocab.cliente} ou por um trecho do relato.` },
-    { target: 'cards-grid', title: 'Escolha e toque em "Criar Card"', text: 'Ao tocar, abre o estúdio: escolha formato, template, como o nome aparece e ajuste o texto. Depois baixe a arte em alta qualidade ou compartilhe direto do celular. Depoimentos em vídeo geram uma capa com botão de play.' },
-    { title: 'Sua marca no card', text: `O card leva o nome e o logo da ${vocab.suaEmpresa} (definidos no editor da página pública) e a nota real do ${vocab.cliente}. Templates VIP são dos planos Premium e PRO.` },
-  ] as TourStep[], [vocab]);
+
 
   const isPremiumUser = useMemo(() => {
     const status = userData?.membershipStatus;
@@ -437,7 +434,7 @@ export default function SocialCardsPage() {
         </div>
       </header>
 
-      {tour.open && <OnboardingTour steps={tourSteps} onFinish={tour.finish} />}
+      {tour.open && <OnboardingTour steps={cardsTour} onFinish={tour.finish} />}
       <AppSideMenu companySlug={userData?.companySlug} open={isMenuOpen} onOpenChange={setIsMenuOpen} toggleRef={toggleButtonRef} companyName={userData?.companyName} membershipLabel={membershipLabel} isAdmin={userData?.isAdmin === true} />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-8 pt-24 md:pt-32 pb-20">
@@ -458,15 +455,15 @@ export default function SocialCardsPage() {
             />
           </div>
 
-          <div data-tour="cards-grid" className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {filteredTestimonials.length === 0 ? (
               <div className="col-span-full py-32 text-center opacity-30 border-2 border-dashed rounded-[3rem] bg-muted/10">
                 <MessageSquare className="w-16 h-16 mx-auto mb-4" />
                 <p className="text-sm font-black uppercase tracking-widest">Nenhum depoimento qualificado</p>
               </div>
             ) : (
-              filteredTestimonials.slice(0, visibleCount).map((t: any) => (
-                <Card key={t.id} className="rounded-[2.5rem] border-none shadow-sm hover:shadow-2xl transition-all cursor-pointer group bg-card overflow-hidden active:scale-[0.98]" onClick={() => openShareDialog(t)}>
+              filteredTestimonials.slice(0, visibleCount).map((t: any, index: number) => (
+                <Card data-tour={index === 0 ? 'cards-grid' : undefined} key={t.id} className="rounded-[2.5rem] border-none shadow-sm hover:shadow-2xl transition-all cursor-pointer group bg-card overflow-hidden active:scale-[0.98]" onClick={() => openShareDialog(t)}>
                    <CardContent className="p-6 space-y-5">
                       <div className="flex items-center justify-between">
                          <div className="flex items-center gap-3">
