@@ -196,9 +196,9 @@ export default function SocialCardsPage() {
   const { data: googleReviews } = useCollection(googleQuery);
   const googleCards = useMemo(
     () => (googleReviews || [])
-      .filter((r: any) => Number(r.rating) >= 4 && String(r.text || '').trim().length > 0 && !isReviewExpired(r))
+      .filter((r: any) => !!business?.googlePlaceId && r.placeId === business.googlePlaceId && Number(r.rating) >= 4 && String(r.text || '').trim().length > 0 && !isReviewExpired(r))
       .map((r: any) => ({ id: `g-${r.id}`, userName: r.authorName || 'Cliente Google', text: r.text, rating: r.rating, source: 'google' })),
-    [googleReviews]
+    [googleReviews, business?.googlePlaceId]
   );
 
   // Carrega templates

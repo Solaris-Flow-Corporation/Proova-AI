@@ -1,5 +1,5 @@
 import { adminDb } from '@/lib/firebase-admin';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { ppPlanOf, AI_MONTHLY_LIMIT } from '@/lib/pp-plans';
 
 /**
@@ -19,23 +19,37 @@ export const DEMO_AI_LIMIT = 10;
 export type QuotaResult = { ok: boolean; used: number; limit: number; remaining: number };
 
 /** Reserva `n` respostas da cota. Se não couber, não reserva nada e devolve ok:false. */
-export async function reserveAiReplies(uid: string, membershipStatus: string | undefined | null, n = 1): Promise<QuotaResult> {
+export async function reserveAiReplies(
+  uid: string,
+  membershipStatus: string | undefined | null,
+  n = 1,
+): Promise<QuotaResult> {
+  return adminDb().runTransaction((tx) => reserveInTransaction(tx, uid, membershipStatus, n, monthKey()));
+}
+
+export async function reserveInTransaction(
+  tx: Transaction,
+  uid: string,
+  membershipStatus: string | undefined | null,
+  n: number,
+  month: string,
+): Promise<QuotaResult> {
   // Demo (piloto): tem os benefícios do PRO, mas com um teto curto por demo para o custo de IA ficar sob controle.
   const limit = membershipStatus === 'pilot' ? DEMO_AI_LIMIT : AI_MONTHLY_LIMIT[ppPlanOf(membershipStatus)];
-  const ref = adminDb().doc(`users/${uid}/usage/${monthKey()}`);
-  return adminDb().runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const used = Number(snap.data()?.aiReplies) || 0;
-    if (used + n > limit) return { ok: false, used, limit, remaining: Math.max(0, limit - used) };
-    tx.set(ref, { aiReplies: used + n, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    return { ok: true, used: used + n, limit, remaining: limit - used - n };
-  });
+  const ref = adminDb().doc(`users/${uid}/usage/${month}`);
+  const snap = await tx.get(ref);
+  const used = Number(snap.data()?.aiReplies) || 0;
+  if (used + n > limit) return { ok: false, used, limit, remaining: Math.max(0, limit - used) };
+  tx.set(ref, { aiReplies: used + n, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  return { ok: true, used: used + n, limit, remaining: limit - used - n };
 }
 
 /** Devolve respostas reservadas quando a IA falha (ninguém paga por resposta que não saiu). */
 export async function releaseAiReplies(uid: string, n = 1): Promise<void> {
   try {
-    await adminDb().doc(`users/${uid}/usage/${monthKey()}`).set({ aiReplies: FieldValue.increment(-n) }, { merge: true });
+    await adminDb()
+      .doc(`users/${uid}/usage/${monthKey()}`)
+      .set({ aiReplies: FieldValue.increment(-n) }, { merge: true });
   } catch (e) {
     console.error('[ai-quota] não consegui devolver a cota:', (e as Error).message);
   }
