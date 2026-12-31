@@ -42,6 +42,7 @@ export function normalizeApifyItems(items: unknown): NormalizedReview[] {
       : [[item, str(item.placeId)]];
     for (const [raw, placeId] of candidates) {
       const review = raw && typeof raw === 'object' ? toReview(raw, placeId) : null;
+      if (review && placeId && review.placeId !== placeId) continue;
       if (review && !out.has(review.reviewId)) out.set(review.reviewId, review);
     }
   }
@@ -80,7 +81,7 @@ function token(): string {
 }
 
 /** Inicia a busca de forma assíncrona; o resultado chega no webhook. */
-export async function startApifyRun(opts: RunOptions): Promise<{ runId: string }> {
+export async function startApifyRun(opts: RunOptions): Promise<{ runId: string; datasetId: string }> {
   const { body, webhooks } = buildRunRequest(opts);
   const res = await fetch(`${API}/actors/${ACTOR}/runs?webhooks=${encodeURIComponent(webhooks)}`, {
     method: 'POST',
@@ -94,7 +95,8 @@ export async function startApifyRun(opts: RunOptions): Promise<{ runId: string }
     throw new Error(message);
   }
   const json = await res.json();
-  return { runId: json.data.id };
+  if (!json.data?.id || !json.data.defaultDatasetId) throw new Error('Apify não identificou a execução e o dataset.');
+  return { runId: json.data.id, datasetId: json.data.defaultDatasetId };
 }
 
 /** Lê o resultado de uma execução pelo id do dataset. */

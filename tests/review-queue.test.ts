@@ -63,7 +63,7 @@ test(
     process.env.APIFY_WEBHOOK_SECRET = 'mock';
     let status = 429;
     const mock = t.mock.method(globalThis, 'fetch', async () =>
-      Response.json({ data: { id: 'fake' } }, { status }),
+      Response.json({ data: { id: 'fake', defaultDatasetId: 'fake-dataset' } }, { status }),
     );
     await due();
     await assert.rejects(run());

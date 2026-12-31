@@ -239,8 +239,8 @@ export default function DashPage() {
   const { data: googleReviews, loading: isLoadingApi } = useCollection(googleReviewsQuery);
   // Só as que ainda precisam de atenção do dono
   const apiSuggestions = useMemo(
-    () => (googleReviews || []).filter((r: any) => (r.status === 'pending' || r.status === 'copied') && !reviewExpired(r)),
-    [googleReviews]
+    () => (googleReviews || []).filter((r: any) => !!business?.googlePlaceId && r.placeId === business.googlePlaceId && (r.status === 'pending' || r.status === 'copied') && !reviewExpired(r)),
+    [googleReviews, business?.googlePlaceId]
   );
 
   // Deep Linking Logic
@@ -902,7 +902,7 @@ export default function DashPage() {
                            <div className="flex gap-2 shrink-0">
                               <button
                                 onClick={() => handleRegenerateResponse(r.id, r.authorName, r.text || '', r.rating, true)}
-                                disabled={isRegenerating === r.id}
+                                disabled={isRegenerating === r.id || (r.aiPending && Date.now() - r.fetchedAt?.toMillis?.() < 60000)}
                                 className="p-2 rounded-xl bg-surface border shadow-sm hover:bg-muted transition-all active:scale-95 disabled:opacity-50"
                                 title="Regerar Resposta"
                               >

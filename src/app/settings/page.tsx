@@ -473,8 +473,6 @@ export default function SettingsPage() {
         city: city.trim(),
         contactWhatsapp: waNormalized || '',
         state: state.trim().toUpperCase(),
-        googlePlaceId: googlePlaceId.trim(),
-        googleMapsUrl: googleMapsUrl.trim(),
         updatedAt: serverTimestamp()
       };
 
@@ -527,14 +525,6 @@ export default function SettingsPage() {
       setCreateBizError(err.message || 'Não foi possível criar a empresa agora. Tente novamente.');
     } finally {
       setIsCreatingBiz(false);
-    }
-  };
-
-  const handleSelectGoogleLocation = (loc: any) => {
-    if (loc.placeId) {
-      setGooglePlaceId(loc.placeId);
-      setGoogleMapsUrl(`https://search.google.com/local/writereview?placeid=${loc.placeId}`);
-      toast({ title: "Local Selecionado", description: "Clique em salvar para confirmar." });
     }
   };
 
@@ -1001,7 +991,7 @@ export default function SettingsPage() {
                         <Label className="text-[10px] font-black uppercase ml-1 opacity-60">Empresas Localizadas na sua Conta Google:</Label>
                         <div className="grid gap-3">
                           {googleLocations.map((loc: any) => (
-                            <div key={loc.name} onClick={() => handleSelectGoogleLocation(loc)} className={cn(
+                            <div key={loc.name} onClick={() => loc.placeId && handleSelectPlace({place_id: loc.placeId})} className={cn(
                               "p-4 rounded-xl border-2 transition-all cursor-pointer flex items-center justify-between group",
                               googlePlaceId === loc.placeId ? "bg-primary/5 border-primary" : "bg-muted/10 border-transparent hover:border-primary/20"
                             )}>

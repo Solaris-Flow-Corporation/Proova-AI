@@ -1,3 +1,4 @@
+import { recoverReviewCredits } from '@/lib/reviews/credits';
 import { REVIEW_QUEUE, seedQueue } from '@/lib/reviews/queue';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
@@ -15,6 +16,10 @@ export async function GET(req: Request) {
   }
   const db = adminDb();
   let started = 0, failed = 0, skipped = 0;
+  await recoverReviewCredits(db).catch(error => {
+    failed++;
+    console.error('[cron reviews] créditos', error.message);
+  });
   const seeded = await seedQueue(db, t0).catch(error => {
     failed++;
     console.error('[cron reviews] seed', error.message);

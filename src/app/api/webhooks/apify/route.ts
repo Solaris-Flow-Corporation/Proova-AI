@@ -11,14 +11,26 @@ export async function POST(req: Request) {
   }
   const businessId = url.searchParams.get('biz');
   let datasetId: string | undefined;
+  let runId: string | undefined;
   try {
     const body = await req.json();
     datasetId = body?.resource?.defaultDatasetId;
+    runId = body?.resource?.id ?? body?.eventData?.actorRunId;
+    if (body?.resource?.status && body.resource.status !== 'SUCCEEDED')
+      return NextResponse.json({ ok: true, ignored: true });
   } catch {}
-  if (!businessId || !datasetId) return NextResponse.json({ error: 'bad request' }, { status: 400 });
+  if (
+    !businessId ||
+    businessId.includes('/') ||
+    !runId ||
+    typeof runId !== 'string' ||
+    !datasetId ||
+    typeof datasetId !== 'string'
+  )
+    return NextResponse.json({ error: 'bad request' }, { status: 400 });
 
   try {
-    const result = await ingestDataset(businessId, datasetId);
+    const result = await ingestDataset(businessId, runId, datasetId);
     console.log('[reviews] webhook', businessId, result);
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {

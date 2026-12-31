@@ -72,6 +72,9 @@ export async function POST(req: Request) {
       tx.update(businessRef, { ...update, ...(setup && { initialSetupPending: false }) });
       if (setup) tx.update(adminDb().doc(`users/${uid}`), { initialSetupDraft: FieldValue.delete() });
       if ('googlePlaceId' in update && current.googlePlaceId !== update.googlePlaceId) {
+        // Mantém o intervalo e a cota diária da empresa, mesmo ao trocar ou remover o local.
+        tx.delete(adminDb().collection('review_imports').doc(biz.id));
+        tx.update(businessRef, {reviewsBackfilled:false, lastReviewRunId:FieldValue.delete()});
         scheduleCompany(tx, adminDb(), biz.id, {...current, ...update});
       }
       return true;
