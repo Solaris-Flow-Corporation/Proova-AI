@@ -31,12 +31,12 @@ export async function POST(req: Request) {
   let ticket: FirebaseFirestore.DocumentData | undefined;
   let first = false;
   try {
-    await db.runTransaction(async (tx) => {
+    first = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       ticket = snap.data();
-      if (!ticket || ticket.userId !== uid || ticket.adminNotifiedAt) return;
+      if (!ticket || ticket.userId !== uid || ticket.adminNotifiedAt) return false;
       tx.update(ref, { adminNotifiedAt: new Date() });
-      first = true;
+      return true;
     });
   } catch (e) {
     console.error('[support-alert api]', e);

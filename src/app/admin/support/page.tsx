@@ -1,5 +1,7 @@
 'use client';
 
+import { activeTickets } from '@/lib/support-ticket';
+
 import { notFound } from 'next/navigation';
 import { useAdminBase } from '@/lib/admin-path';
 import { useState, useMemo } from 'react';
@@ -43,9 +45,10 @@ export default function AdminSupportPage() {
 
   const filteredTickets = useMemo(() => {
     if (!ticketsList) return [];
-    if (!searchTerm.trim()) return ticketsList;
+    const open = activeTickets(ticketsList as any[]);
+    if (!searchTerm.trim()) return open;
     const term = searchTerm.toLowerCase();
-    return ticketsList.filter((t: any) => 
+    return open.filter((t: any) =>
       t.userName?.toLowerCase().includes(term) || 
       t.userId?.toLowerCase().includes(term)
     );

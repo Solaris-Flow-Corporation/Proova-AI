@@ -1,5 +1,6 @@
 'use client';
 
+import { activeTickets } from '@/lib/support-ticket';
 import { notFound } from 'next/navigation';
 import { useAdminBase } from '@/lib/admin-path';
 import { useState, useMemo, useEffect } from 'react';
@@ -231,7 +232,7 @@ export default function AdminPage() {
                    <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tickets Abertos</CardTitle>
                 </CardHeader>
                 <CardContent>
-                   <div className="text-3xl font-black">{ticketsList?.length || 0}</div>
+                   <div className="text-3xl font-black">{activeTickets((ticketsList || []) as any[]).length}</div>
                 </CardContent>
              </Card>
              <Card className="rounded-2xl border-none shadow-sm bg-primary/5">

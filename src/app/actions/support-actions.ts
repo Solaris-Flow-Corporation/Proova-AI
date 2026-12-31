@@ -78,3 +78,9 @@ export async function notifySupportPresence(targetUserId: string, adminIdToken: 
     return { success: false };
   }
 }
+
+export async function requestSupportTicket(token: string, reason?: string) {
+  const { uid } = await adminAuth().verifyIdToken(token);
+  const { openSupportTicket } = await import('@/lib/support-open');
+  return openSupportTicket(adminDb(), uid, reason);
+}

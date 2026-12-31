@@ -1,5 +1,8 @@
 'use client';
 
+import { closeSupportTicket, supportPresence, replyToTicket } from '@/lib/support-close';
+import { useSupportHistory } from '@/lib/use-support-history';
+
 import { useAdminBase } from '@/lib/admin-path';
 import { useState, useMemo, useEffect, useRef, use } from 'react';
 import Image from 'next/image';
@@ -21,21 +24,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useFirestore, useCollection, useDoc, useUser } from '@/firebase';
-import { 
-  collection, 
-  addDoc, 
-  serverTimestamp, 
-  query, 
-  orderBy, 
-  limit, 
-  doc, 
-  where, 
-  getDocs,
-  updateDoc,
-  Timestamp,
-  writeBatch
-} from 'firebase/firestore';
+import { useFirestore, useDoc, useUser } from '@/firebase';
+import { collection, doc, updateDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { notifySupportPresence } from '@/app/actions/support-actions';
@@ -44,8 +34,13 @@ import { toast } from '@/hooks/use-toast';
 import { PageSkeleton } from '@/components/page-skeleton';
 
 export default function AdminChatPage({ params }: { params: Promise<{ userId: string }> }) {
-  const adminBase = useAdminBase();
+
   const { userId } = use(params);
+  return <Chat key={userId} userId={userId} />;
+}
+
+function Chat({userId}:{userId:string}) {
+  const adminBase = useAdminBase();
   const db = useFirestore();
   const router = useRouter();
   const { user: adminUser } = useUser();
@@ -61,143 +56,69 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
   const targetBizRef = useMemo(() => (db && targetUserData?.activeBusinessId ? doc(db, 'businesses', targetUserData.activeBusinessId) : null), [db, targetUserData?.activeBusinessId]);
   const { data: targetBizData } = useDoc(targetBizRef);
 
-  // Ticket para monitorar digitação e presença
-  const ticketQuery = useMemo(() => {
-    if (!db || !userId) return null;
-    return query(collection(db, 'support_tickets'), where('userId', '==', userId), limit(1));
-  }, [db, userId]);
-
-  const { data: tickets } = useCollection(ticketQuery);
-  const activeTicket = tickets?.[0] as any;
-  const isUserTyping = activeTicket?.isUserTyping === true;
-
-  const messagesQuery = useMemo(() => {
-    if (!db || !userId) return null;
-    return query(
-      collection(db, 'users', userId, 'support_messages'),
-      orderBy('createdAt', 'asc'),
-      limit(100)
-    );
-  }, [db, userId]);
-
-  const { data: messages, loading: messagesLoading } = useCollection(messagesQuery);
-
-  useEffect(() => {
-    if (!db || !userId || !adminUser) return;
-
-    async function setPresence() {
-      const ticketsRef = collection(db, 'support_tickets');
-      const q = query(ticketsRef, where('userId', '==', userId), limit(1));
-      const snap = await getDocs(q);
-
-      if (!snap.empty) {
-        const ticketDoc = snap.docs[0];
-        await updateDoc(ticketDoc.ref, { 
-          isSupportInChat: true,
-          supportEnteredAt: serverTimestamp()
-        });
-
-        if (!ticketDoc.data().supportEnteredAt) {
-          await addDoc(collection(db, 'users', userId, 'support_messages'), {
-            text: "Um consultor humano acaba de entrar no chat para te atender. 🎧",
-            sender: 'support',
-            createdAt: serverTimestamp(),
-            isSystem: true
-          });
-          adminUser?.getIdToken().then((tk) => notifySupportPresence(userId, tk)).catch(() => {});
-        }
-      }
-    }
-
-    setPresence();
-
-    return () => {
-      const clearPresence = async () => {
-        const q = query(collection(db, 'support_tickets'), where('userId', '==', userId), limit(1));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          await updateDoc(snap.docs[0].ref, { 
-            isSupportInChat: false, 
-            isSupportTyping: false 
-          });
-        }
-      };
-      clearPresence();
+  const history=useSupportHistory(db,userId,scrollRef);
+  const {ticket:activeTicket,messages,loading:messagesLoading}=history;
+  const ticketId=activeTicket?.id;
+  const isUserTyping=activeTicket?.isUserTyping === true;
+  const lastId=messages.at(-1)?.id;
+  useEffect(()=>{
+    if(!ticketId || !adminUser || isResolving || history.error) return;
+    const session=doc(collection(db,'support_tickets')).id;
+    const entered=supportPresence(db,userId,ticketId,session,true);
+    entered.then(first=>{
+      if(first) return adminUser.getIdToken().then(token=>notifySupportPresence(userId,token));
+    }).catch(()=>toast({variant:'destructive',title:'Falha ao registrar presença no chat.'}));
+    return ()=>{
+      if(typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      void entered.then(()=>supportPresence(db,userId,ticketId,session,false)).catch(()=>{});
     };
-  }, [db, userId, adminUser]);
+  },[db,userId,ticketId,adminUser,isResolving,history.error]);
 
-  useEffect(() => {
-    if (scrollRef.current) {
-      const viewport = scrollRef.current.querySelector('[data-radix-scroll-area-viewport]');
-      if (viewport) viewport.scrollTop = viewport.scrollHeight;
-    }
-  }, [messages, isUserTyping]);
+  useEffect(()=>{
+    if(userLoading || messagesLoading) return;
+    const el = scrollRef.current?.querySelector('[data-radix-scroll-area-viewport]');
+    if (el && (el.scrollHeight-el.scrollTop-el.clientHeight<200 || el.scrollTop===0)) el.scrollTop=el.scrollHeight;
+  },[lastId,isUserTyping,userLoading,messagesLoading]);
 
   const handleTyping = () => {
     if (!activeTicket || !db) return;
 
     if (!activeTicket.isSupportTyping) {
-      updateDoc(doc(db, 'support_tickets', activeTicket.id), { isSupportTyping: true });
+      void updateDoc(doc(db, 'support_tickets', activeTicket.id), { isSupportTyping: true }).catch(() => {});
     }
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
 
     typingTimeoutRef.current = setTimeout(() => {
-      updateDoc(doc(db, 'support_tickets', activeTicket.id), { isSupportTyping: false });
+      void updateDoc(doc(db, 'support_tickets', activeTicket.id), { isSupportTyping: false }).catch(() => {});
     }, 3000);
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!message.trim() || !db || isSending) return;
+    if (!message.trim() || !db || !activeTicket || isResolving || isSending) return;
 
     const text = message.trim();
     setIsSending(true);
     setMessage('');
 
-    if (activeTicket) {
-      updateDoc(doc(db, 'support_tickets', activeTicket.id), { isSupportTyping: false });
-    }
-
     try {
-      await addDoc(collection(db, 'users', userId, 'support_messages'), {
-        text,
-        sender: 'support',
-        createdAt: serverTimestamp()
-      });
+      await replyToTicket(db, userId, activeTicket.id, text);
     } catch (err) {
-      console.error(err);
+      setMessage(current=>current || text);
+      toast({variant:'destructive',title:'Não foi possível enviar a resposta.'});
     } finally {
       setIsSending(false);
     }
   };
 
   const handleResolveSupport = async () => {
-    if (!db || isResolving) return;
+    if (!db || !ticketId || isResolving) return;
     setIsResolving(true);
 
     try {
-      const q = query(collection(db, 'support_tickets'), where('userId', '==', userId), limit(1));
-      const snap = await getDocs(q);
-      
-      const batch = writeBatch(db);
-      
-      const messagesRef = collection(db, 'users', userId, 'support_messages');
-      batch.set(doc(messagesRef), {
-        text: "O atendimento humano foi concluído com sucesso. ✅\nO **Consultor Proova AI** foi reativado para te auxiliar. Como posso ajudar?",
-        sender: 'support',
-        createdAt: serverTimestamp(),
-        isSystem: true
-      });
-
-      if (!snap.empty) {
-        batch.delete(snap.docs[0].ref);
-      }
-
-      await batch.commit();
-      toast({ title: "Atendimento Concluído", description: "O ticket foi resolvido e o bot reativado." });
-      
-      // Redireciona instantaneamente para a fila de suporte
+      await closeSupportTicket(db,userId,ticketId);
+      toast({title:'Atendimento concluído'});
       router.push(`${adminBase}/support`);
     } catch (err) {
       toast({ variant: "destructive", title: "Erro ao concluir" });
@@ -205,6 +126,7 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
     }
   };
 
+  if (history.error) return <div className="p-8 text-center">Não foi possível carregar a conversa. <Button onClick={()=>location.reload()}>Tentar novamente</Button></div>;
   if (userLoading || messagesLoading) {
     return <PageSkeleton />;
   }
@@ -234,7 +156,7 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
             variant="outline" 
             className="hidden sm:flex h-10 rounded-xl gap-2 font-bold text-green-600 border-green-600/20 hover:bg-green-50"
             onClick={handleResolveSupport}
-            disabled={isResolving}
+            disabled={isResolving || !activeTicket}
           >
             {isResolving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
             Concluir Atendimento
@@ -244,7 +166,7 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
             size="icon" 
             className="sm:hidden text-green-600"
             onClick={handleResolveSupport}
-            disabled={isResolving}
+            disabled={isResolving || !activeTicket}
           >
             <CheckCircle2 className="w-5 h-5" />
           </Button>
@@ -260,8 +182,9 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
           
           <ScrollArea ref={scrollRef} className="flex-1 px-4 py-6 md:p-10">
             <div className="space-y-6">
+                {history.more && <Button className="flex mx-auto" variant="outline" disabled={history.expanding} onClick={history.loadMore}>{history.expanding ? 'Carregando…' : 'Ver mensagens anteriores'}</Button>}
               {messages?.map((msg: any) => (
-                <div key={msg.id} className={cn("flex animate-in fade-in zoom-in-95 duration-500", msg.sender === 'support' ? "justify-end" : "justify-start")}>
+                <div data-message={msg.id} key={msg.id} className={cn("flex animate-in fade-in zoom-in-95 duration-500", msg.sender === 'support' ? "justify-end" : "justify-start")}>
                   <div className={cn("flex gap-2 md:gap-3 max-w-[90%] sm:max-w-[80%]", msg.sender === 'support' ? "flex-row-reverse" : "flex-row")}>
                     <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0 mt-1 shadow-md", msg.sender === 'support' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
                       {msg.sender === 'support' ? <Shield className="w-4 h-4" /> : <User className="w-4 h-4" />}
@@ -316,13 +239,13 @@ export default function AdminChatPage({ params }: { params: Promise<{ userId: st
                  }}
                  placeholder="Digite sua resposta técnica ou estratégica..."
                  className="h-12 md:h-14 rounded-xl md:rounded-2xl bg-muted/20 border-transparent focus:ring-primary/20 text-xs md:text-sm font-medium"
-                 disabled={isSending || isResolving}
+                 disabled={!activeTicket || isSending || isResolving}
                />
                <Button 
                 type="submit" 
                 size="icon" 
                 className="h-12 w-12 md:h-14 md:w-14 rounded-xl md:rounded-2xl shadow-xl bg-primary hover:bg-primary/90 shrink-0"
-                disabled={!message.trim() || isSending || isResolving}
+                disabled={!activeTicket || !message.trim() || isSending || isResolving}
                >
                  {isSending ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
                </Button>

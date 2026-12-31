@@ -1,5 +1,7 @@
 'use client';
 
+import { requestSupportTicket } from '@/app/actions/support-actions';
+import { useSupportHistory } from '@/lib/use-support-history';
 import { supportTour } from '@/lib/page-tours';
 
 import { AppSideMenu } from '@/components/app-menu';
@@ -24,19 +26,15 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { useUser, useFirestore, useCollection, useDoc, useAuth } from '@/firebase';
+import { useUser, useFirestore, useDoc, useAuth } from '@/firebase';
 import { 
   collection, 
   addDoc, 
   serverTimestamp, 
   query, 
-  orderBy, 
-  limit, 
   doc, 
   where, 
-  Timestamp, 
   getDocs, 
-  deleteDoc, 
   writeBatch,
   updateDoc 
 } from 'firebase/firestore';
@@ -75,6 +73,11 @@ import { formatMessage } from '@/components/support/format-message';
 import { SupportInfoPanel, SUPPORT_TOPICS } from '@/components/support/support-info-panel';
 
 export default function SupportPage() {
+  const { user } = useUser();
+  return <Conversation key={user?.uid} />;
+}
+
+function Conversation() {
   const { user, loading: authLoading } = useUser();
   const db = useFirestore();
   const auth = useAuth();
@@ -87,7 +90,7 @@ export default function SupportPage() {
   const [isCreatingTicket, setIsCreatingTicket] = useState(false);
   const [isEndingChat, setIsEndingChat] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const [localMessages, setLocalMessages] = useState<any[]>([]);
+
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -102,58 +105,28 @@ export default function SupportPage() {
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   const { data: userData, loading: userDataLoading } = useDoc(userDocRef);
   const tour = usePageTour(userDocRef, userData, 'supportTourDone', { autoStart: false });
-  const supportTicketQuery = useMemo(() => {
-    if (!db || !user) return null;
-    return query(collection(db, 'support_tickets'), where('userId', '==', user.uid), limit(1));
-  }, [db, user]);
-
-  const { data: activeTickets } = useCollection(supportTicketQuery);
-  const activeTicket = activeTickets?.[0] as any;
+  const history = useSupportHistory(db, user?.uid, listRef, true);
+  const {ticket:activeTicket,messages:localMessages}=history;
+  const humanRef = useRef(false);
+  useEffect(() => {
+    humanRef.current = activeTicket?.isSupportInChat === true;
+  }, [activeTicket?.isSupportInChat]);
+  useEffect(() => () => {
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      if (activeTicket?.id) void updateDoc(doc(db,'support_tickets',activeTicket.id),{isUserTyping:false}).catch(()=>{});
+      typingTimeoutRef.current=null;
+    }
+  }, [activeTicket?.id, db]);
   const isHumanSupportPresent = activeTicket?.isSupportInChat === true;
   const isSupportTyping = activeTicket?.isSupportTyping === true;
-
-  const messagesQuery = useMemo(() => {
-    if (!db || !user) return null;
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    return query(
-      collection(db, 'users', user.uid, 'support_messages'),
-      where('createdAt', '>=', Timestamp.fromDate(twentyFourHoursAgo)),
-      orderBy('createdAt', 'asc'),
-      limit(100)
-    );
-  }, [db, user]);
-
-  const { data: remoteMessages, loading: messagesLoading } = useCollection(messagesQuery);
-
+  const latest=localMessages.at(-1);
+  const busy = history.loading || authLoading || userDataLoading || !userData;
   useEffect(() => {
     if (user) {
-      const cacheKey = `proova_support_v1_${user.uid}`;
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          const now = Date.now();
-          const validMessages = parsed.filter((m: any) => {
-            const time = m.createdAt?.seconds ? m.createdAt.seconds * 1000 : (m.createdAt || Date.now());
-            return (now - Number(time)) < (24 * 60 * 60 * 1000);
-          });
-          setLocalMessages(validMessages);
-        } catch (e) {
-          console.error("Erro no cache:", e);
-        }
-      }
+      try { localStorage.removeItem(`proova_support_v1_${user.uid}`); } catch {}
     }
-  }, [user]);
-
-  useEffect(() => {
-    if (remoteMessages && user) {
-      setLocalMessages(remoteMessages);
-      localStorage.setItem(`proova_support_v1_${user.uid}`, JSON.stringify(remoteMessages));
-    } else if (remoteMessages?.length === 0) {
-      setLocalMessages([]);
-      localStorage.removeItem(`proova_support_v1_${user?.uid}`);
-    }
-  }, [remoteMessages, user]);
+  },[user]);
 
   useEffect(() => {
     if (!authLoading && !user) router.replace('/login');
@@ -166,10 +139,10 @@ export default function SupportPage() {
 
   // Acompanha a conversa só se a pessoa já estiver perto do fim; senão mostra o botão "novas mensagens".
   useEffect(() => {
-    const last = localMessages[localMessages.length - 1];
-    if (nearBottomRef.current || last?.sender === 'user') { scrollToBottom(); setShowJump(false); }
+    if (busy) return;
+    if (nearBottomRef.current || latest?.sender === 'user') { scrollToBottom(); setShowJump(false); }
     else setShowJump(true);
-  }, [localMessages, isAiThinking, isSupportTyping]);
+  }, [busy, latest?.id, latest?.sender, isAiThinking, isSupportTyping]);
 
   const onListScroll = () => {
     const el = listRef.current;
@@ -215,45 +188,27 @@ export default function SupportPage() {
   const handleTyping = () => {
     if (!activeTicket || !db) return;
     if (!activeTicket.isUserTyping) {
-      updateDoc(doc(db, 'support_tickets', activeTicket.id), { isUserTyping: true });
+      void updateDoc(doc(db, 'support_tickets', activeTicket.id), { isUserTyping: true }).catch(() => {});
     }
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
-      updateDoc(doc(db, 'support_tickets', activeTicket.id), { isUserTyping: false });
+      void updateDoc(doc(db, 'support_tickets', activeTicket.id), { isUserTyping: false }).catch(() => {});
     }, 3000);
   };
 
   const handleCreateSupportTicket = async (aiReason?: string) => {
-    if (!user || !db || !userData || activeTicket) return; // já existe ticket aberto: não duplica
+    if (!user || !db || !userData || activeTicket || isCreatingTicket || isEndingChat) return; // já existe ticket aberto: não duplica
     setIsCreatingTicket(true);
     try {
-      const ticketRef = await addDoc(collection(db, 'support_tickets'), {
-        userId: user.uid,
-        userName: userData.name || 'Usuário Proova',
-        membershipStatus: userData.membershipStatus || 'base',
-        createdAt: serverTimestamp(),
-        status: 'open',
-        isSupportInChat: false,
-        isUserTyping: false,
-        isSupportTyping: false,
-        ...(aiReason ? { aiReason } : {}),
-      });
-      const plan = ppPlanOf(userData.membershipStatus);
-      const planMessage = plan === 'pro' ? "Você está na **fila prioritária**." : (plan === 'premium' ? "Você está na **fila de espera** para o suporte." : "Aguarde até **2 horas** em horário comercial para obter sua resposta.");
-      // Avisa os admins (e-mail + push). Falha aqui não afeta o ticket.
-      auth?.currentUser?.getIdToken().then((tk) => fetch('/api/support-alert', {
+      const tk = await user.getIdToken();
+      const ticket = await requestSupportTicket(tk, aiReason);
+      if (ticket.created) void fetch('/api/support-alert', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` },
-        body: JSON.stringify({ ticketId: ticketRef.id }),
-      })).catch((e) => console.error('[support-alert]', e));
-      const finalBotMsg = `Seu ticket foi criado com sucesso! 🎟️\nProtocolo: **${ticketRef.id}**\n\n${planMessage}`;
-      await addDoc(collection(db, 'users', user.uid, 'support_messages'), {
-        text: finalBotMsg,
-        sender: 'support',
-        createdAt: serverTimestamp()
-      });
-    } catch (err) {
-      console.error(err);
+        body: JSON.stringify({ ticketId: ticket.id }),
+      }).catch((e) => console.error('[support-alert]', e));
+    } catch {
+      toast({ variant:'destructive', title:'Não foi possível abrir o chamado. Tente novamente.' });
     } finally {
       setIsCreatingTicket(false);
     }
@@ -263,16 +218,14 @@ export default function SupportPage() {
     if (!user || !db || isEndingChat) return;
     setIsEndingChat(true);
     try {
-      const batch = writeBatch(db);
-      const messagesRef = collection(db, 'users', user.uid, 'support_messages');
-      const messagesSnap = await getDocs(messagesRef);
-      messagesSnap.forEach(docSnap => batch.delete(docSnap.ref));
-      const ticketsRef = collection(db, 'support_tickets');
-      const ticketsSnap = await getDocs(query(ticketsRef, where('userId', '==', user.uid)));
-      ticketsSnap.forEach(docSnap => batch.delete(docSnap.ref));
-      await batch.commit();
-      localStorage.removeItem(`proova_support_v1_${user.uid}`);
-      setLocalMessages([]);
+      const messages = await getDocs(collection(db,'users',user.uid,'support_messages'));
+      const tickets = await getDocs(query(collection(db,'support_tickets'),where('userId','==',user.uid)));
+      const docs = [...messages.docs,...tickets.docs];
+      for(let i=0;i<docs.length;i+=400){
+        const batch=writeBatch(db);
+        docs.slice(i,i+400).forEach(d=>batch.delete(d.ref));
+        await batch.commit();
+      }
       setComposerOpen(false);
       setMessage('');
       setDismissedOffers([]);
@@ -293,7 +246,7 @@ export default function SupportPage() {
     setIsSending(true);
     if (fromInput) setMessage('');
     if (activeTicket) {
-      updateDoc(doc(db, 'support_tickets', activeTicket.id), { isUserTyping: false });
+      void updateDoc(doc(db, 'support_tickets', activeTicket.id), { isUserTyping: false }).catch(() => {});
     }
     try {
       await addDoc(collection(db, 'users', user.uid, 'support_messages'), {
@@ -301,7 +254,7 @@ export default function SupportPage() {
         sender: 'user',
         createdAt: serverTimestamp()
       });
-      if (isHumanSupportPresent) {
+      if (humanRef.current) {
         setIsSending(false);
         return;
       }
@@ -310,7 +263,7 @@ export default function SupportPage() {
       const wantsClose = /^sim$/i.test(userMsg) && String(lastBot?.text || '').includes('Confirmação de Encerramento');
       if (wantsClose) {
         setIsSending(false);
-        await handleFinalCleanup();
+        setIsConfirmOpen(true);
         return;
       }
       setIsAiThinking(true);
@@ -343,6 +296,7 @@ export default function SupportPage() {
             offerTicket = !activeTicket;
           }
         }
+        if (humanRef.current) return;
         await addDoc(collection(db, 'users', user.uid, 'support_messages'), {
           text: botResponse,
           sender: 'support',
@@ -350,14 +304,15 @@ export default function SupportPage() {
           ...(offerTicket ? { offerTicket: true, offerReason: (reason || '').slice(0, 300) } : {}),
         });
         if (openTicket) await handleCreateSupportTicket(reason);
-      } catch (e) {
-        console.error(e);
+      } catch {
+        toast({variant:'destructive', title:'Não foi possível obter a resposta. Tente novamente.'});
       } finally {
         setIsAiThinking(false);
         setIsSending(false);
       }
     } catch (err) {
-      console.error(err);
+      if (fromInput) setMessage(current=>current || userMsg);
+      toast({variant:'destructive', title:'Não foi possível enviar sua mensagem.'});
       setIsSending(false);
       setIsAiThinking(false);
     }
@@ -422,7 +377,9 @@ export default function SupportPage() {
         text: 'Claro! Escreva sua dúvida aqui embaixo. Eu respondo na hora e, se precisar de uma pessoa da equipe, abro um chamado para você. 💬',
         sender: 'support', createdAt: serverTimestamp(),
       });
-    } catch (e) { console.error(e); }
+    } catch {
+      toast({variant:'destructive',title:'Não foi possível iniciar a conversa.'});
+    }
   };
   const TOPIC_SHOWN: Record<string, string> = { '0': 'Menu principal', '6': 'Falar com atendente', ...Object.fromEntries(SUPPORT_TOPICS.map((t) => [t.key, t.label])) };
   const onTopic = (key: string) => { if (key === 'other') return openOther(); setIsInfoOpen(false); sendText(key, false, TOPIC_SHOWN[key]); };
@@ -456,7 +413,8 @@ export default function SupportPage() {
     </span>
   );
 
-  if (authLoading || userDataLoading || (user && !userData)) {
+  if (history.error) return <div className="p-8 text-center">Não foi possível carregar a conversa. <Button onClick={() => location.reload()}>Tentar novamente</Button></div>;
+  if (busy) {
     return <PageSkeleton />;
   }
 
@@ -503,6 +461,7 @@ export default function SupportPage() {
             {/* Mensagens */}
             <div className="relative flex-1 min-h-0">
               <div ref={listRef} onScroll={onListScroll} className="h-full overflow-y-auto overscroll-contain px-3 sm:px-6 py-5 space-y-1">
+                {history.more && <Button variant="outline" className="mx-auto flex" disabled={history.expanding} onClick={history.loadMore}>{history.expanding ? 'Carregando…' : 'Ver mensagens anteriores'}</Button>}
                 {localMessages.length === 0 && (
                   <div className="max-w-xl mx-auto py-4 space-y-5 animate-in fade-in duration-500">
                     <div className="text-center space-y-2">
@@ -549,7 +508,7 @@ export default function SupportPage() {
                   const next = localMessages[idx + 1];
                   const lastOfGroup = !next || next.sender !== msg.sender;
                   return (
-                    <div key={msg.id || idx}>
+                    <div data-message={msg.id} key={msg.id || idx}>
                       {newDay && d && (
                         <div className="flex justify-center py-3">
                           <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground bg-muted/50 rounded-full px-3 py-1">{dayLabel(d)}</span>
@@ -675,7 +634,7 @@ export default function SupportPage() {
              <div className="space-y-2">
                 <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">Finalizar Atendimento?</AlertDialogTitle>
                 <AlertDialogDescription className="text-xs font-medium leading-relaxed">
-                  Isso apagará permanentemente o seu histórico de mensagens desta sessão e encerrará qualquer ticket ativo.
+                  Isso apagará permanentemente todo o histórico de suporte desta conta e encerrará qualquer ticket ativo.
                 </AlertDialogDescription>
              </div>
           </AlertDialogHeader>
