@@ -1,3 +1,4 @@
+import { scheduleCompany } from '@/lib/reviews/queue';
 import { validLocation, needsInitialSetup } from '@/lib/initial-setup';
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -65,20 +66,17 @@ export async function POST(req: Request) {
     if (!biz || (setup && biz.id !== body.businessId)) return NextResponse.json({ error: 'no_business' }, { status: 404 });
     const businessRef = adminDb().doc(`businesses/${biz.id}`);
     update.updatedAt = FieldValue.serverTimestamp();
-    if (setup) {
-      // Só a confirmação final publica os dados e apaga o rascunho.
-      // Uma segunda aba atrasada não pode substituir a configuração concluída.
-      const saved = await adminDb().runTransaction(async tx => {
-        const current = (await tx.get(businessRef)).data();
-        if (!current || current.ownerUid !== uid || !needsInitialSetup(current, 1)) return false;
-        tx.update(businessRef, { ...update, initialSetupPending: false });
-        tx.update(adminDb().doc(`users/${uid}`), { initialSetupDraft: FieldValue.delete() });
-        return true;
-      });
-      if (!saved) return NextResponse.json({ error: 'setup_closed' }, { status: 409 });
-    } else {
-      await businessRef.update(update);
-    }
+    const saved = await adminDb().runTransaction(async tx => {
+      const current = (await tx.get(businessRef)).data();
+      if (!current || current.ownerUid !== uid || (setup && !needsInitialSetup(current, 1))) return false;
+      tx.update(businessRef, { ...update, ...(setup && { initialSetupPending: false }) });
+      if (setup) tx.update(adminDb().doc(`users/${uid}`), { initialSetupDraft: FieldValue.delete() });
+      if ('googlePlaceId' in update && current.googlePlaceId !== update.googlePlaceId) {
+        scheduleCompany(tx, adminDb(), biz.id, {...current, ...update});
+      }
+      return true;
+    });
+    if (!saved) return NextResponse.json({ error: 'setup_closed' }, { status: 409 });
     return NextResponse.json({ ok: true, setupSaved: setup, googlePlaceId: update.googlePlaceId ?? null, googleMapsUrl: update.googleMapsUrl ?? null });
   } catch (e) {
     console.error('[google-place] falha ao gravar:', (e as Error).message);

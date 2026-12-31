@@ -1,3 +1,4 @@
+import { scheduleCompany } from '@/lib/reviews/queue';
 import { adminDb } from '@/lib/firebase-admin';
 import { ppPlanOf, type PPPlan } from '@/lib/pp-plans';
 import { isAccessLocked } from '@/lib/trial';
@@ -28,7 +29,10 @@ export async function syncBusinessesPlan(uid: string): Promise<void> {
     const batch = db.batch();
     mine.docs.forEach((d) => {
       const cur = d.data();
-      if (cur.ownerPlan !== fields.ownerPlan || cur.ownerLocked !== fields.ownerLocked) batch.set(d.ref, fields, { merge: true });
+      if (cur.ownerPlan !== fields.ownerPlan || cur.ownerLocked !== fields.ownerLocked) {
+        batch.set(d.ref, fields, { merge: true });
+        scheduleCompany(batch, db, d.id, {...cur, ...fields});
+      }
     });
     await batch.commit();
   } catch (e) {
