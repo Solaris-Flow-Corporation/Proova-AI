@@ -13,11 +13,11 @@ Este roteiro consolida as entregas da revisão do aplicativo. As últimas três 
 | 7 | Métricas por empresa e relatório semanal | #221 |
 | 8 | Privacidade dos contatos e retenção do Inbox | #222 |
 | 9 | Avisos de assinatura, lembretes e expiração de testes antigos | #223 |
-| 10 | Histórico de suporte e seleção de chamados | Em revisão |
+| 10 | Histórico de suporte e seleção de chamados | #224 e painel #24 |
+| 11 | Seleção de depoimentos nos widgets | Em revisão |
 
 ## Trabalho proposto
 
-11. **Widgets.** Conferir a seleção exibida no site quando um depoimento selecionado é removido ou deixa de ser aprovado. A tela pública pode substituir a seleção por outros dez depoimentos. Testar alinhamento entre editor, prévia e incorporação.
 12. **Social Cards e regressão final.** Corrigir a paginação por data sem desempate, o limite de 30 avaliações do Google e a busca sem resultados que oculta o botão para carregar mais. Manter a restrição de manutenção até a decisão de lançamento. Revalidar os fluxos principais no celular e no desktop com contas de teste.
 
 ## Operação da etapa 9
@@ -37,3 +37,9 @@ O cliente vê a janela móvel das últimas 24 horas. O atendente mantém acesso 
 A fila mostra o chamado aberto mais recente por conta, com desempate pelo ID. Concluir um protocolo pelo painel conserva os demais. Se houver outro aberto, ele volta à fila. A exclusão solicitada pelo cliente exige confirmação e abrange o histórico da conta.
 
 Para validar, abra o suporte em dois aparelhos de teste, solicite um atendente nos dois e confira o protocolo. No painel, responda após 100 mensagens, carregue mensagens anteriores e conclua o protocolo. Confirme no aplicativo a chegada da resposta e do aviso de conclusão.
+
+## Widgets na etapa 11
+
+Selecione dois depoimentos em ordem inversa à lista, salve e compare a prévia com a incorporação. Retire a aprovação de um deles. Apenas o outro deve aparecer. Remova o último e confira se o widget fica oculto mesmo com outros depoimentos aprovados na empresa.
+
+Um depoimento que recuperar a aprovação antes de salvar novamente pode voltar a aparecer. Ao salvar, o editor grava apenas os itens selecionados e aprovados naquele momento. A edição da seleção e o salvamento aguardam a sincronização dos depoimentos com o Firestore.
