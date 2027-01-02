@@ -1,3 +1,4 @@
+import { concurrentOperation } from './emulator-contention';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
@@ -158,7 +159,7 @@ test(
     await db
       .collection('review_ai_holds')
       .add({ review, usage: oldMonth, runId: 'timeout', expiresAt: new Date(0) });
-    await Promise.all([recoverReviewCredits(db), recoverReviewCredits(db)]);
+    await Promise.all([1, 2].map(() => concurrentOperation(() => recoverReviewCredits(db))));
     assert.equal((await oldMonth.get()).get('aiReplies'), 0);
     assert.equal((await review.get()).get('aiPending'), false);
     assert.equal(await credits(), 1000);

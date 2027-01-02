@@ -1,3 +1,4 @@
+import { queueGoogle, runGoogle } from '@/lib/google-purchase';
 import { paymentDate } from '@/lib/billing/renewal';
 import { queueSwitch, runSwitch } from '@/lib/billing/switches';
 import { after } from 'next/server';
@@ -135,6 +136,7 @@ export async function POST(request: Request) {
               tx.create(pending.doc(order), {
                 attribution: paymentOrigin(null, data), event, email: email.toLowerCase(), plan:sale.plan,
                 subscription, productName:data.product?.name || null, orderId:order, paymentStatus:'paid',
+                amount:data.amount ?? null, recurrence:data.recurrence ?? null,
                 paidAt:paymentDate(data.paidAt), nextPaymentAt:paymentDate(data.subscription?.next_payment_date),
                 status:'open', createdAt:FieldValue.serverTimestamp(),
               });
@@ -186,9 +188,16 @@ export async function POST(request: Request) {
               value && String(value).trim().toLowerCase() === email?.toLowerCase()) ? email || '' : '',
             order, subscription, plan:decision.plan,
           });
-          return {payment, blocked, switchId, expected: typeof recorded === 'string' ? undefined : recorded.priceCents};
+          const googleId = blocked || payment === 'renewed' ? undefined : queueGoogle(tx, db, {
+            uid: account.id, order, event, paidAt, amount: data.amount, recurrence: data.recurrence,
+            existing: !!binding.subscription || !!previousPaidAt || !!latest.get('planActivatedAt'),
+          });
+          return {payment, blocked, switchId, googleId, expected: typeof recorded === 'string' ? undefined : recorded.priceCents};
         });
-        const {switchId} = result;
+        const {switchId, googleId} = result;
+        if (googleId) after(async () => {
+          await runGoogle(db, googleId).catch(() => console.error('[google-ads] Falha na fila'));
+        });
         if (switchId) after(async () => { await runSwitch(db, switchId); });
         founderResult = result.payment;
         if (founderResult === 'renewed') alert = priceAlert(data, decision.plan, result.expected);

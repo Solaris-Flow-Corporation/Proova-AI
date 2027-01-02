@@ -1,3 +1,4 @@
+import { googleEvent } from './google-ads';
 import { pixel } from './meta-pixel';
 import { getAttribution, markQr } from '@/lib/attribution';
 
@@ -11,6 +12,7 @@ export function disableTracking() { try { localStorage.setItem(OFF, '1'); } catc
 export function trackEvent(event: string, cta?: string, accountSource?: string) {
   try {
     if (typeof window === 'undefined' || localStorage.getItem(OFF)) return;
+    if (event !== 'landing_view' && event !== 'qr_view') googleEvent(event);
     if (event === 'signup_done') pixel('CompleteRegistration');
     if (event === 'checkout_click') pixel('InitiateCheckout');
     if (event === 'qr_generate' || event === 'qr_download') markQr(event);
