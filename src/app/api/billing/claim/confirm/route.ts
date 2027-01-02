@@ -1,3 +1,4 @@
+import { queueGoogle, runGoogle } from '@/lib/google-purchase';
 import { queueSwitch, runSwitch } from '@/lib/billing/switches';
 import { closedRef, identity, ledgerPath, readLedger, retirePrevious } from '@/lib/billing/founders';
 import { isPaid, type Plan } from '@/lib/billing/cakto';
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
 
   type Result = {
     switchId?: string;
+    googleId?: string;
     status: number;
     body: Record<string, unknown>;
     order?: string;
@@ -138,10 +140,18 @@ export async function POST(req: Request) {
     tx.update(userRef, update);
     tx.update(pending.ref, { status: 'claimed', claimedBy: uid, claimedAt: FieldValue.serverTimestamp() });
     tx.delete(claimRef);
-    return { switchId, status: 200, body: { ok: true, plan }, order, attribution };
+    const googleId = queueGoogle(tx, db, {
+      uid, order, event, paidAt: paidAt ?? pending.get('createdAt')?.toMillis() ?? null,
+      amount: pending.get('amount'), recurrence: pending.get('recurrence'),
+      existing: !!previous || !!profile.planPaidAt || !!profile.planActivatedAt,
+    });
+    return { googleId, switchId, status: 200, body: { ok: true, plan }, order, attribution };
   });
 
-  const { switchId } = result;
+  const { switchId, googleId } = result;
+  if (googleId) after(async () => {
+    await runGoogle(db, googleId).catch(() => console.error('[google-ads] Falha na fila'));
+  });
   if (switchId)
     after(async () => {
       await runSwitch(db, switchId);

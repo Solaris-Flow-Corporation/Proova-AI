@@ -112,7 +112,7 @@ export default function RootLayout({
               {children}
               <BottomNav />
             </TrialGate>
-            <MetaConsent />
+            <MetaConsent googleLive={process.env.VERCEL_ENV === 'production' && process.env.GOOGLE_ADS_MODE === 'live'} />
             <AttributionCapture />
             <PageTracker />
             <PilotBar />

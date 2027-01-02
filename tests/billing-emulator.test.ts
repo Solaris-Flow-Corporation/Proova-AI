@@ -40,6 +40,7 @@ test(
       throw Error('network disabled');
     });
     process.env.CAKTO_WEBHOOK_SECRET = 'test';
+    process.env.GOOGLE_ADS_MODE = 'validate';
     process.env.CAKTO_AUTO_CANCEL_PREVIOUS = 'false';
     const hook = require('../src/app/api/webhook/cakto/route').POST;
     const request = require('../src/app/api/billing/claim/request/route').POST;
@@ -66,6 +67,7 @@ test(
           data: {
             id,
             status,
+            amount: 19.99,
             external_id,
             customer: { email },
             subscription: { id: sub },
@@ -111,5 +113,15 @@ test(
     await fire('replacement', 'c', 'Starter', 'canceled', 'subscription_canceled');
     assert.equal((await user.get()).get('membershipStatus'), 'enterprise');
     assert.equal((await db.collection('cakto_switches').get()).size, 0);
+    // Resgate seguido de troca, renovação e reenvio gera apenas uma aquisição.
+    const jobs = db.collection('google_ads_purchases');
+    const first = await jobs.get();
+    assert.equal(first.size, 1);
+    assert.equal(first.docs[0].get('value'), 19.99);
+    const newUid = 'new-user';
+    await db.doc('users/' + newUid).set({membershipStatus:'base',email});
+    assert.equal(await fire('new-order', 'new-sub', 'Starter', 'paid', 'purchase_approved', newUid), 'activated');
+    assert.equal(await fire('new-order', 'new-sub', 'Starter', 'paid', 'purchase_approved', newUid), 'duplicate');
+    assert.equal((await jobs.get()).size, 2);
   },
 );

@@ -41,6 +41,7 @@ import {
 , Rocket } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { syncMeta } from '@/lib/meta-pixel';
+import { syncGoogle } from '@/lib/google-ads';
 import { useUser, useAuth, useFirestore, useDoc } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
@@ -228,7 +229,7 @@ export default function PricingPage() {
         sessionStorage.removeItem('proova-choice');
         sessionStorage.setItem('proova_checkout', String(Date.now()));
       } catch {}
-      await syncMeta(user, true);
+      await Promise.all([syncMeta(user, true), syncGoogle(user, true)]);
       window.location.assign(url);
     } catch { setNotice('Não foi possível abrir o checkout. Tente novamente.'); }
     finally { setBusy(false); }

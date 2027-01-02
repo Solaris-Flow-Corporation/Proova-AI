@@ -1,3 +1,4 @@
+import { concurrentOperation } from './emulator-contention';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase/app';
@@ -136,7 +137,7 @@ test('Abertura em dois aparelhos cria um único chamado e um protocolo', { skip 
   try {
     await db.doc('users/client').set({ name: 'Teste', membershipStatus: 'starter' });
     await db.doc('support_tickets/old').set({ userId: 'client', status: 'closed' });
-    const results = await Promise.all([openSupportTicket(db, 'client'), openSupportTicket(db, 'client')]);
+    const results = await Promise.all([1, 2].map(() => concurrentOperation(() => openSupportTicket(db, 'client'))));
     assert.equal(results.filter((r) => r.created).length, 1);
     assert.equal(results[0].id, results[1].id);
     assert.equal((await db.collection('users/client/support_messages').get()).size, 1);
