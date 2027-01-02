@@ -441,7 +441,7 @@ export default function CollectionClient({ slug }: { slug: string }) {
                         {recordedVideoUrl ? (
                           <video src={recordedVideoUrl} className="w-full h-full object-cover" controls />
                         ) : (
-                          <img src={recordedPhotoUrl!} className="w-full h-full object-cover" alt="Prévia" />
+                          <Image src={recordedPhotoUrl!} fill unoptimized className="object-cover" alt="Prévia" />
                         )}
                     </div>
                     <div className="absolute top-3 right-3">

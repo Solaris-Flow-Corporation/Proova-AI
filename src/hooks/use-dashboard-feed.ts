@@ -39,7 +39,8 @@ export function useDashboardFeed(
 ) {
   const [revision, reload] = useState(0);
   const queries = useMemo(
-    () => (id ? dashboardQueries(db, id, place, period, Date.now()) : null),
+    // Cada tentativa cria novas consultas, mesmo com os mesmos filtros.
+    () => (id ? { ...dashboardQueries(db, id, place, period, Date.now()), revision } : null),
     [db, id, place, period, revision],
   );
   const proova = usePages(queries?.proova ?? null);

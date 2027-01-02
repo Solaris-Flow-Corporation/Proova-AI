@@ -455,7 +455,7 @@ const PublicPageSettings = ({
                         isVideoLogo ? (
                           <video src={logoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
                         ) : (
-                          <img src={logoUrl} alt="Logo" className="w-full h-full object-cover" />
+                          <Image src={logoUrl} fill unoptimized alt="Logo" className="object-cover" />
                         )
                       ) : (
                         isUploading ? <Loader2 className="animate-spin text-primary" /> : <Upload className="w-6 h-6 text-primary" />
