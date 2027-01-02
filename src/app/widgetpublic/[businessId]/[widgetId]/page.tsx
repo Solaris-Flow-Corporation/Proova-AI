@@ -1,8 +1,10 @@
 'use client';
 
+import { useWidget } from '@/hooks/use-widget';
+
 import { useState, useMemo, useEffect, use } from 'react';
 import { useFirestore } from '@/firebase';
-import { doc, onSnapshot, collection, query, where, getDoc } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { Star, CheckCircle2, User } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -14,68 +16,23 @@ import { cn } from '@/lib/utils';
  */
 export default function WidgetPublicPage({ params }: { params: Promise<{ businessId: string, widgetId: string }> }) {
   const { businessId, widgetId } = use(params);
+  return <Embed key={JSON.stringify([businessId, widgetId])} businessId={businessId} widgetId={widgetId} />;
+}
+
+function Embed({ businessId, widgetId }: { businessId: string; widgetId: string }) {
   const db = useFirestore();
 
-  const [widgetData, setWidgetData] = useState<any>(null);
+  const { widgetData, filteredTestimonials, loading: isLoading } = useWidget(db, businessId, widgetId);
   const [userData, setUserData] = useState<any>(null);
-  const [allTestimonials, setAllTestimonials] = useState<any[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // Forçar transparência absoluta IMEDIATA e impedir qualquer flash de cor
-  useEffect(() => {
-    const root = document.documentElement;
-    const body = document.body;
-    
-    const setTransparent = () => {
-      root.style.setProperty('background', 'transparent', 'important');
-      root.style.setProperty('background-color', 'transparent', 'important');
-      body.style.setProperty('background', 'transparent', 'important');
-      body.style.setProperty('background-color', 'transparent', 'important');
-      body.style.setProperty('opacity', '1', 'important');
-    };
-
-    setTransparent();
-    const interval = setInterval(setTransparent, 50);
-    
-    return () => {
-      clearInterval(interval);
-    };
-  }, []);
 
   useEffect(() => {
-    if (!db || !businessId || !widgetId) return;
-
-    const fetchUser = async () => {
-      const uSnap = await getDoc(doc(db, 'businesses', businessId));
-      if (uSnap.exists()) setUserData(uSnap.data());
-    };
-    fetchUser();
-
-    const widgetRef = doc(db, 'businesses', businessId, 'widgets', widgetId);
-    const unsubWidget = onSnapshot(widgetRef, (docSnap) => {
-      if (docSnap.exists()) {
-        setWidgetData(docSnap.data());
-      }
-      setIsLoading(false);
-    }, () => setIsLoading(false));
-
-    const testimonialsRef = collection(db, 'businesses', businessId, 'testimonials');
-    const tQuery = query(testimonialsRef, where('status', '==', 'approved'));
-    const unsubTestimonials = onSnapshot(tQuery, (snapshot) => {
-      setAllTestimonials(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
-
-    return () => { unsubWidget(); unsubTestimonials(); };
-  }, [db, businessId, widgetId]);
-
-  const filteredTestimonials = useMemo(() => {
-    if (!widgetData || !allTestimonials.length) return [];
-    const selectedIds = widgetData.selectedTestimonialIds || [];
-    const filtered = allTestimonials.filter(t => selectedIds.includes(t.id));
-    return filtered.length > 0 ? filtered : allTestimonials.slice(0, 10);
-  }, [widgetData, allTestimonials]);
+    if (!db || !businessId) return;
+    return onSnapshot(doc(db, 'businesses', businessId),
+      snap => setUserData(snap.data() ?? null),
+      () => setUserData(null));
+  }, [db, businessId]);
 
   const themeColor = widgetData?.themeColor || '#f97316';
   const companyName = userData?.companyName || 'nossa empresa';
@@ -84,11 +41,14 @@ export default function WidgetPublicPage({ params }: { params: Promise<{ busines
   useEffect(() => {
     if (filteredTestimonials.length === 0) return;
 
+    let hide: ReturnType<typeof setTimeout>;
+    let advance: ReturnType<typeof setTimeout>;
+    setIsVisible(false);
     const cycle = () => {
       setIsVisible(true);
-      setTimeout(() => {
+      hide = setTimeout(() => {
         setIsVisible(false);
-        setTimeout(() => {
+        advance = setTimeout(() => {
           setCurrentIndex((prev) => (prev + 1) % filteredTestimonials.length);
         }, 800);
       }, 6500);
@@ -98,6 +58,8 @@ export default function WidgetPublicPage({ params }: { params: Promise<{ busines
     const interval = setInterval(cycle, 10000);
     
     return () => {
+      clearTimeout(hide);
+      clearTimeout(advance);
       clearTimeout(initialTimer);
       clearInterval(interval);
     };
@@ -111,7 +73,7 @@ export default function WidgetPublicPage({ params }: { params: Promise<{ busines
     );
   }
 
-  const t = filteredTestimonials[currentIndex];
+  const t = filteredTestimonials[currentIndex % filteredTestimonials.length];
 
   return (
     <div className="h-screen w-full bg-transparent p-2 font-body overflow-hidden flex items-end justify-start">

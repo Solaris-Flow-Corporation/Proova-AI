@@ -1,5 +1,7 @@
 'use client';
 
+import { useWidget } from '@/hooks/use-widget';
+
 import { PageOffline } from '@/components/page-offline';
 import { sanitizeHtml, safeUrl } from '@/lib/safe-html';
 import { useState, useMemo, useEffect, use } from 'react';
@@ -10,8 +12,6 @@ import {
   where, 
   getDocs, 
   limit, 
-  doc, 
-  onSnapshot,
 } from 'firebase/firestore';
 import { Card } from '@/components/ui/card';
 import { Star, User, Loader2, MessageSquare, MessageCircle, Globe, ArrowRight, ArrowLeft, Clock, Play, CheckCircle2, FileVideo } from 'lucide-react';
@@ -28,13 +28,15 @@ import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function PublicPage({ params }: { params: Promise<{ slug: string, widgetId: string }> }) {
   const { slug: rawSlug, widgetId } = use(params);
+  return <PublicWidget key={JSON.stringify([rawSlug, widgetId])} rawSlug={rawSlug} widgetId={widgetId} />;
+}
+
+function PublicWidget({ rawSlug, widgetId }: { rawSlug: string; widgetId: string }) {
   const db = useFirestore();
   const { user } = useUser();
 
   const [isLoading, setIsLoading] = useState(true);
   const [companyData, setCompanyData] = useState<any>(null);
-  const [widgetData, setWidgetData] = useState<any>(null);
-  const [allTestimonials, setAllTestimonials] = useState<any[]>([]);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [muralIndex, setMuralIndex] = useState(0);
   const [api, setApi] = useState<CarouselApi>();
@@ -94,35 +96,7 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
     findCompany();
   }, [db, rawSlug]);
 
-  // Carregar dados do Widget e Testemunhos após encontrar o businessId
-  useEffect(() => {
-    if (!db || !businessId || !widgetId) return;
-
-    const widgetRef = doc(db, 'businesses', businessId, 'widgets', widgetId);
-    const unsubWidget = onSnapshot(widgetRef, (docSnap) => {
-      if (docSnap.exists()) {
-        setWidgetData(docSnap.data());
-      }
-    });
-
-    const testimonialsRef = collection(db, 'businesses', businessId, 'testimonials');
-    const tQuery = query(testimonialsRef, where('status', '==', 'approved'));
-    const unsubTestimonials = onSnapshot(tQuery, (snapshot) => {
-      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      setAllTestimonials(docs);
-    });
-
-    return () => {
-      unsubWidget();
-      unsubTestimonials();
-    };
-  }, [db, businessId, widgetId]);
-
-  const filteredTestimonials = useMemo(() => {
-    if (!widgetData || !allTestimonials.length) return [];
-    const selectedIds = widgetData.selectedTestimonialIds || [];
-    return allTestimonials.filter(t => selectedIds.includes(t.id));
-  }, [widgetData, allTestimonials]);
+  const { widgetData, filteredTestimonials, loading } = useWidget(db, businessId, widgetId);
 
   const layout = widgetData?.layout || 'grid';
   const themeColor = widgetData?.themeColor || '#f97316';
@@ -179,9 +153,9 @@ export default function PublicPage({ params }: { params: Promise<{ slug: string,
     return filteredTestimonials;
   }, [filteredTestimonials, muralIndex, layout]);
 
-  if (!isLoading && companyData?.ownerLocked === true) return <PageOffline />;
+  if (!isLoading && (!businessId || companyData?.ownerLocked === true || (!loading && !widgetData))) return <PageOffline />;
 
-  if (isLoading) {
+  if (isLoading || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-muted/20 px-4 font-body">
         <Loader2 className="animate-spin h-10 w-10 text-primary mx-auto" />

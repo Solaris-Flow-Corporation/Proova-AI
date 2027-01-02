@@ -1,5 +1,8 @@
 'use client';
 
+import { widgetIds, widgetSelection } from '@/lib/widget-selection';
+import { useWidget } from '@/hooks/use-widget';
+
 import { useState, useMemo, useEffect, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -44,8 +47,8 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useActiveBusiness } from '@/hooks/use-business';
-import { useUser, useFirestore, useDoc, useCollection, useAuth } from '@/firebase';
-import { doc, updateDoc, collection, query, where, getDoc, serverTimestamp } from 'firebase/firestore';
+import { useUser, useFirestore, useAuth } from '@/firebase';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { toast } from '@/hooks/use-toast';
 import Link from 'next/link';
@@ -83,6 +86,11 @@ type LayoutType = 'grid' | 'mural' | 'carousel' | 'popup';
 
 export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId: string }> }) {
   const { widgetId } = use(params);
+  const active = useActiveBusiness();
+  return <Editor key={JSON.stringify([active.businessId, widgetId])} widgetId={widgetId} active={active} />;
+}
+
+function Editor({ widgetId, active }: { widgetId: string; active: ReturnType<typeof useActiveBusiness> }) {
   const { user, loading: authLoading } = useUser();
   const db = useFirestore();
   const auth = useAuth();
@@ -91,19 +99,11 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
 
   const userDocRef = useMemo(() => (db && user ? doc(db, 'users', user.uid) : null), [db, user]);
   // Empresa ativa: os widgets pertencem a ela. userData = perfil da pessoa (plano) + empresa.
-  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = useActiveBusiness();
+  const { userData: person, business, businessId, loading: userDataLoading, hasNoBusiness } = active;
   const userData = useMemo(() => (person ? { ...person, ...(business || {}) } : person), [person, business]);
   useEffect(() => { if (hasNoBusiness) router.replace('/settings?aba=empresa'); }, [hasNoBusiness, router]);
 
-  const widgetRef = useMemo(() => (db && businessId ? doc(db, 'businesses', businessId, 'widgets', widgetId) : null), [db, businessId, widgetId]);
-  const { data: widgetData, loading: widgetLoading } = useDoc(widgetRef);
-
-  const testimonialsQuery = useMemo(() => {
-    if (!db || !user || !businessId) return null;
-    return query(collection(db, 'businesses', businessId, 'testimonials'), where('status', '==', 'approved'));
-  }, [db, user, businessId]);
-
-  const { data: approvedTestimonials, loading: testimonialsLoading } = useCollection(testimonialsQuery);
+  const { widgetData, approvedTestimonials, loading: widgetLoading, synced } = useWidget(db, businessId, widgetId);
 
   const [name, setName] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -129,33 +129,38 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
   useEffect(() => {
     if (widgetData) {
       setName(widgetData.name || '');
-      setSelectedIds(widgetData.selectedTestimonialIds || []);
+      setSelectedIds(widgetIds(widgetData.selectedTestimonialIds));
       setThemeColor(widgetData.themeColor || '#f97316');
       setSecondaryColor(widgetData.secondaryColor || '');
       setLayout(widgetData.layout || 'grid');
     }
   }, [widgetData]);
 
+  const currentSelection = useMemo(() =>
+    widgetSelection(selectedIds, approvedTestimonials ?? []), [approvedTestimonials, selectedIds]);
+  const activeIds = currentSelection.map(row => row.id);
+
   useEffect(() => {
-    if ((layout === 'mural' || layout === 'popup' || layout === 'carousel') && selectedIds.length > 0) {
+    if ((layout === 'mural' || layout === 'popup' || layout === 'carousel') && currentSelection.length > 0) {
+      let transition: ReturnType<typeof setTimeout>;
       const interval = setInterval(() => {
         setIsAnimating(true);
-        setTimeout(() => {
-          setMuralIndex(prev => (prev + 1) % selectedIds.length);
+        transition = setTimeout(() => {
+          setMuralIndex(prev => (prev + 1) % currentSelection.length);
           setIsAnimating(false);
         }, 500);
       }, layout === 'popup' ? 8000 : 6000);
-      return () => clearInterval(interval);
+      return () => { clearTimeout(transition); clearInterval(interval); };
     }
-  }, [layout, selectedIds]);
+  }, [layout, currentSelection.length]);
 
   const handleSave = async () => {
-    if (!db || !user || !widgetId) return;
+    if (!db || !user || !widgetId || !businessId || !synced || !widgetData) return;
     setIsSaving(true);
     try {
-      await updateDoc(doc(db, 'businesses', businessId!, 'widgets', widgetId), {
+      await updateDoc(doc(db, 'businesses', businessId, 'widgets', widgetId), {
         name,
-        selectedTestimonialIds: selectedIds,
+        selectedTestimonialIds: activeIds,
         themeColor,
         secondaryColor,
         layout,
@@ -170,19 +175,14 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
   };
 
   const toggleSelection = (id: string) => {
-    setSelectedIds(prev => {
-      const isRemoving = prev.includes(id);
-      if (!isRemoving && prev.length >= SELECTION_LIMIT) {
-        toast({ variant: "destructive", title: "Limite atingido", description: `Seu plano permite até ${SELECTION_LIMIT} depoimentos ativos.` });
-        return prev;
-      }
-      return isRemoving ? prev.filter(i => i !== id) : [...prev, id];
-    });
+    if (!synced || isSaving) return;
+    const removing = activeIds.includes(id);
+    if (!removing && activeIds.length >= SELECTION_LIMIT) {
+      toast({ variant: "destructive", title: "Limite atingido", description: `Seu plano permite até ${SELECTION_LIMIT} depoimentos ativos.` });
+      return;
+    }
+    setSelectedIds(removing ? activeIds.filter(item => item !== id) : [...activeIds, id]);
   };
-
-  const currentSelection = useMemo(() => {
-    return approvedTestimonials?.filter(t => selectedIds.includes(t.id)) || [];
-  }, [approvedTestimonials, selectedIds]);
 
   const visibleTestimonialsPreview = useMemo(() => {
     if (currentSelection.length === 0) return [];
@@ -232,9 +232,10 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
     return 'SEM PLANO';
   }, [userData]);
 
-  if (authLoading || userDataLoading || widgetLoading || testimonialsLoading) {
+  if (authLoading || userDataLoading || widgetLoading) {
     return <PageSkeleton />;
   }
+  if (!widgetData) return <div className="p-8">Mural indisponível. <Link href="/widgets" className="underline">Voltar aos murais</Link></div>;
 
   return (
     <div className="h-screen flex flex-col font-body w-full overflow-hidden bg-background text-foreground">
@@ -255,7 +256,7 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
           <Button variant="outline" className="hidden sm:flex h-10 md:h-12 px-4 rounded-xl font-bold gap-2 border-primary/20 text-primary hover:bg-primary/5 transition-all" onClick={() => setIsEmbedDialogOpen(true)}>
              <Code className="w-4 h-4" /> Gerar Embed
           </Button>
-          <Button onClick={handleSave} disabled={isSaving} className="flex h-10 md:h-12 px-4 md:px-8 rounded-xl font-black uppercase tracking-widest gap-2 shadow-xl bg-primary hover:bg-primary/90 text-white transition-all active:scale-95">
+          <Button onClick={handleSave} disabled={isSaving || !synced} className="flex h-10 md:h-12 px-4 md:px-8 rounded-xl font-black uppercase tracking-widest gap-2 shadow-xl bg-primary hover:bg-primary/90 text-white transition-all active:scale-95">
             {isSaving ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />} Salvar
           </Button>
           <DropdownMenu>
@@ -346,9 +347,14 @@ export default function EmbedEditorPage({ params }: { params: Promise<{ widgetId
                    <TabsContent value="selecao" className="mt-0 space-y-6 outline-none">
                       <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/10">
                         <p className="text-[10px] font-black uppercase text-primary">Ativos no Mural</p>
-                        <Badge className="bg-primary text-white border-none font-black text-[10px]">{selectedIds.length} / {SELECTION_LIMIT === Infinity ? '∞' : SELECTION_LIMIT}</Badge>
+                        <Badge className="bg-primary text-white border-none font-black text-[10px]">{currentSelection.length} / {SELECTION_LIMIT === Infinity ? '∞' : SELECTION_LIMIT}</Badge>
                       </div>
 
+                      {!synced && <p role="status" className="text-sm text-muted-foreground">Aguardando conexão para confirmar os depoimentos e liberar a edição da seleção.</p>}
+                      {selectedIds.length > activeIds.length && synced && (
+                        <p className="text-sm text-muted-foreground">Depoimentos removidos ou sem aprovação ficarão fora da seleção ao salvar.</p>
+                      )}
+                      {!activeIds.length && <p className="text-sm text-muted-foreground">Sem depoimentos selecionados, o widget fica oculto no site.</p>}
                       <div className="space-y-3">
                         {approvedTestimonials?.map((t: any) => {
                           const isSelected = selectedIds.includes(t.id);
