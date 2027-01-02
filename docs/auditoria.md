@@ -1,6 +1,6 @@
 # Revisão do Proova AI
 
-Este roteiro consolida as entregas da revisão do aplicativo. As últimas três etapas são uma estimativa de trabalho a partir da etapa 9, sujeita aos resultados dos testes.
+Este roteiro consolida as entregas da revisão do aplicativo.
 
 | Etapa | Entrega | PR |
 | --- | --- | --- |
@@ -14,11 +14,8 @@ Este roteiro consolida as entregas da revisão do aplicativo. As últimas três 
 | 8 | Privacidade dos contatos e retenção do Inbox | #222 |
 | 9 | Avisos de assinatura, lembretes e expiração de testes antigos | #223 |
 | 10 | Histórico de suporte e seleção de chamados | #224 e painel #24 |
-| 11 | Seleção de depoimentos nos widgets | Em revisão |
-
-## Trabalho proposto
-
-12. **Social Cards e regressão final.** Corrigir a paginação por data sem desempate, o limite de 30 avaliações do Google e a busca sem resultados que oculta o botão para carregar mais. Manter a restrição de manutenção até a decisão de lançamento. Revalidar os fluxos principais no celular e no desktop com contas de teste.
+| 11 | Seleção de depoimentos nos widgets | #225 |
+| 12 | Social Cards e regressão dos fluxos principais | Em revisão |
 
 ## Operação da etapa 9
 
@@ -43,3 +40,19 @@ Para validar, abra o suporte em dois aparelhos de teste, solicite um atendente n
 Selecione dois depoimentos em ordem inversa à lista, salve e compare a prévia com a incorporação. Retire a aprovação de um deles. Apenas o outro deve aparecer. Remova o último e confira se o widget fica oculto mesmo com outros depoimentos aprovados na empresa.
 
 Um depoimento que recuperar a aprovação antes de salvar novamente pode voltar a aparecer. Ao salvar, o editor grava apenas os itens selecionados e aprovados naquele momento. A edição da seleção e o salvamento aguardam a sincronização dos depoimentos com o Firestore.
+
+## Social Cards na etapa 12
+
+A página continua em manutenção para contas comuns. A conta administradora pode testar em `/social-cards`. A paginação reaproveita as consultas do dashboard e o cursor pelo documento completo, inclusive em datas iguais. Cada fonte carrega blocos de 15, com um registro extra para detectar a próxima página. Cada página carregada mantém um listener enquanto a tela estiver aberta.
+
+A busca considera os relatos já carregados. Use **Carregar mais** até encontrar o item ou esgotar as páginas. Uma página do Google pode não acrescentar cards se todas as avaliações estiverem sem texto ou com nota inferior a quatro. O perfil deve ser o vinculado à empresa e o prazo de retenção continua em 30 dias.
+
+### Roteiro de regressão em ambiente de teste
+
+- Verificar entrada, retomada do cadastro, bloqueio sem assinatura e acesso após ativação simulada.
+- Comparar filtros do dashboard e Inbox, alternar empresas e conferir o histórico do suporte.
+- Verificar o mural vazio e a retirada de aprovação ao vivo.
+- Usar duas fontes com datas empatadas e buscar um termo presente apenas na terceira página. Conferir a limpeza da busca, o fim da lista, a prévia e o download de uma arte.
+- Conferir a manutenção com conta comum e a navegação dos tours em tela estreita e larga.
+
+Os testes locais usam dados simulados. Uma compra real, o login de um provedor externo e o compartilhamento pelo sistema operacional ficam fora da suíte.

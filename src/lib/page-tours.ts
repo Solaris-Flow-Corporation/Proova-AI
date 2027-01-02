@@ -210,7 +210,7 @@ export const cardsTour: TourStep[] = [
   {
     target: 'cards-search',
     title: 'Encontre um depoimento',
-    text: 'Pesquise pelo nome ou por uma frase do relato aprovado. Se a lista estiver vazia, confira a busca e os depoimentos disponíveis.',
+    text: 'Pesquise por nome ou trecho do relato. A busca considera os cards carregados. Use “Carregar mais” para buscar também nos anteriores.',
   },
   {
     target: 'cards-grid',
