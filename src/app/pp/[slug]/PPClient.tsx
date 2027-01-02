@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 import { PageOffline } from '@/components/page-offline';
 import { sanitizeHtml, safeUrl } from '@/lib/safe-html';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -433,7 +435,7 @@ export default function PPClient({ slug, initial }: { slug: string; initial?: Pu
                     {isVideoLogo ? (
                        <video src={logoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline preload="metadata" />
                     ) : (
-                       <img src={logoUrl} width={112} height={112} decoding="async" fetchPriority="high" className="w-full h-full object-cover" alt={`Logo de ${companyName || 'empresa'}`} />
+                       <Image src={logoUrl} width={112} height={112} unoptimized loading="eager" fetchPriority="high" className="w-full h-full object-cover" alt={`Logo de ${companyName || 'empresa'}`} />
                     )}
                   </div>
                 </Reveal>

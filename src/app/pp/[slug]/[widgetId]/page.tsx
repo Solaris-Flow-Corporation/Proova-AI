@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 import { useWidget } from '@/hooks/use-widget';
 
 import { PageOffline } from '@/components/page-offline';
@@ -271,7 +273,7 @@ function PublicWidget({ rawSlug, widgetId }: { rawSlug: string; widgetId: string
                       {isVideoLogo ? (
                         <video src={logoUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
                       ) : (
-                        <img src={logoUrl} className="w-full h-full object-cover" alt="Logo" />
+                        <Image src={logoUrl} fill unoptimized className="object-cover" alt="Logo" />
                       )}
                     </div>
                   </div>
