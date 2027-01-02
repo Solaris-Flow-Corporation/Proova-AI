@@ -11,7 +11,7 @@ import {
   type FeedState,
 } from '@/lib/dashboard-feed';
 
-function usePages(query: Query | null) {
+export function usePages(query: Query | null) {
   const [state, setState] = useState<{ query: Query; feed: FeedState }>();
   const controller = useRef<ReturnType<typeof watchPages> | null>(null);
   useEffect(() => {
